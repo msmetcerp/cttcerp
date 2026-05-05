@@ -68,8 +68,8 @@ class FormSubmissionsTable
                     ->url(fn ($record) => "/admin/forms/{$record->form_id}/edit?activeRelationManager=0"),
             ])
             ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                \Filament\Actions\BulkActionGroup::make([
+                    \Filament\Actions\DeleteBulkAction::make(),
                 ]),
             ]);
     }

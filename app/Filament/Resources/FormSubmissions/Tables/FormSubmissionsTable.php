@@ -61,7 +61,7 @@ class FormSubmissionsTable
             ])
             ->recordActions([
                 ViewAction::make(),
-                Tables\Actions\Action::make('go_to_spreadsheet')
+                \Filament\Actions\Action::make('go_to_spreadsheet')
                     ->label('Spreadsheet View')
                     ->icon('heroicon-o-table-cells')
                     ->color('success')

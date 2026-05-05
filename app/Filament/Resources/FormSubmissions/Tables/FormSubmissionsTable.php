@@ -28,6 +28,14 @@ class FormSubmissionsTable
                     ->label('Response Summary')
                     ->formatStateUsing(function ($state) {
                         if (!$state) return 'No data';
+                        
+                        // If it's a string, try to decode it
+                        if (is_string($state)) {
+                            $state = json_decode($state, true);
+                        }
+
+                        if (!is_array($state)) return 'Invalid data';
+
                         $summary = [];
                         foreach ($state as $key => $value) {
                             if (is_array($value)) $value = implode(', ', $value);

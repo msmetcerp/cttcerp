@@ -12,6 +12,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\View;
+use DefStudio\SearchableInput\Forms\Components\SearchableInput;
 
 class FormForm
 {
@@ -106,12 +107,19 @@ class FormForm
         return null;
     }
     
-    public static function getTableData(string $tableName, string $displayColumn, ?string $valueColumn = null): array
+    public static function getTableData(string $tableName, string $displayColumn, ?string $valueColumn = null, string $sortOrder = 'default'): array
     {
         try {
             $query = \DB::table($tableName)->select($displayColumn);
             if ($valueColumn && $valueColumn !== $displayColumn) {
                 $query->addSelect($valueColumn);
+            }
+            
+            // Apply sorting
+            if ($sortOrder === 'asc') {
+                $query->orderBy($displayColumn, 'asc');
+            } elseif ($sortOrder === 'desc') {
+                $query->orderBy($displayColumn, 'desc');
             }
             
             $results = $query->get();
@@ -340,7 +348,24 @@ class FormForm
                                                     ->visible(fn ($get) => $get('options_source') === 'database' && $get('table_name')),
                                             ])
                                             ->visible(fn ($get) => $get('options_source') === 'database'),
-                                        Toggle::make('required'),
+                                        Grid::make(3)
+                                            ->schema([
+                                                Toggle::make('enable_search')
+                                                    ->label('Enable Search')
+                                                    ->default(false)
+                                                    ->helperText('Allow users to search options')
+                                                    ->visible(fn ($get) => $get('options_source') === 'database'),
+                                                Select::make('sort_order')
+                                                    ->label('Sort Order')
+                                                    ->options([
+                                                        'default' => 'Default (Database Order)',
+                                                        'asc' => 'Ascending (A-Z)',
+                                                        'desc' => 'Descending (Z-A)',
+                                                    ])
+                                                    ->default('default')
+                                                    ->visible(fn ($get) => $get('options_source') === 'database'),
+                                                Toggle::make('required'),
+                                            ]),
                                     ]),
 
                                 Builder\Block::make('database_dropdown')
@@ -371,7 +396,58 @@ class FormForm
                                             ->searchable()
                                             ->helperText('Leave empty to use display column as value')
                                             ->visible(fn ($get) => $get('table_name')),
-                                        Toggle::make('required'),
+                                        Grid::make(3)
+                                            ->schema([
+                                                Toggle::make('enable_search')
+                                                    ->label('Enable Search')
+                                                    ->default(false)
+                                                    ->helperText('Allow users to search options'),
+                                                Select::make('sort_order')
+                                                    ->label('Sort Order')
+                                                    ->options([
+                                                        'default' => 'Default (Database Order)',
+                                                        'asc' => 'Ascending (A-Z)',
+                                                        'desc' => 'Descending (Z-A)',
+                                                    ])
+                                                    ->default('default'),
+                                                Toggle::make('required'),
+                                            ]),
+                                    ]),
+
+                                Builder\Block::make('searchable_select')
+                                    ->label('Searchable Select')
+                                    ->icon('heroicon-o-magnifying-glass')
+                                    ->schema([
+                                        TextInput::make('label')
+                                            ->label('Question')
+                                            ->required(),
+                                        Grid::make(2)
+                                            ->schema([
+                                                Select::make('table_name')
+                                                    ->label('Database Table')
+                                                    ->options(fn () => self::getDatabaseTables())
+                                                    ->searchable()
+                                                    ->live()
+                                                    ->required(),
+                                                Select::make('column_name')
+                                                    ->label('Search/Display Column')
+                                                    ->options(fn ($get) => self::getTableColumns($get('table_name')))
+                                                    ->searchable()
+                                                    ->required()
+                                                    ->visible(fn ($get) => $get('table_name')),
+                                            ]),
+                                        Grid::make(2)
+                                            ->schema([
+                                                Select::make('sort_order')
+                                                    ->label('Sort Order')
+                                                    ->options([
+                                                        'default' => 'Default (Database Order)',
+                                                        'asc' => 'Ascending (A-Z)',
+                                                        'desc' => 'Descending (Z-A)',
+                                                    ])
+                                                    ->default('default'),
+                                                Toggle::make('required'),
+                                            ]),
                                     ]),
 
                                 Builder\Block::make('date')

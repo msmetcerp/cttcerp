@@ -58,33 +58,95 @@
                                 {{ ($field['data']['required'] ?? false) ? 'required' : '' }}
                                 class="w-full border border-gray-300 rounded p-2 outline-none focus:ring-2 focus:ring-purple-200">
                                 <option value="">Choose</option>
-                                @foreach($field['data']['options'] ?? [] as $option)
-                                    <option value="{{ $option['option'] }}">{{ $option['option'] }}</option>
+                                @php
+                                    $optionsSource = $field['data']['options_source'] ?? 'manual';
+                                    if ($optionsSource === 'database' && !empty($field['data']['table_name']) && !empty($field['data']['column_name'])) {
+                                        $options = \App\Filament\Resources\Forms\Schemas\FormForm::getTableData(
+                                            $field['data']['table_name'], 
+                                            $field['data']['column_name']
+                                        );
+                                    } else {
+                                        $options = [];
+                                        foreach ($field['data']['options'] ?? [] as $opt) {
+                                            $options[$opt['option']] = $opt['option'];
+                                        }
+                                    }
+                                @endphp
+                                @foreach($options as $value => $label)
+                                    <option value="{{ $value }}">{{ $label }}</option>
                                 @endforeach
                             </select>
 
                         @elseif($type === 'multiple_choice')
+                            @php
+                                $mcOptionsSource = $field['data']['options_source'] ?? 'manual';
+                                if ($mcOptionsSource === 'database' && !empty($field['data']['table_name']) && !empty($field['data']['column_name'])) {
+                                    $mcOptions = \App\Filament\Resources\Forms\Schemas\FormForm::getTableData(
+                                        $field['data']['table_name'], 
+                                        $field['data']['column_name']
+                                    );
+                                } else {
+                                    $mcOptions = [];
+                                    foreach ($field['data']['options'] ?? [] as $opt) {
+                                        $mcOptions[$opt['option']] = $opt['option'];
+                                    }
+                                }
+                            @endphp
                             <div class="space-y-3">
-                                @foreach($field['data']['options'] ?? [] as $option)
+                                @foreach($mcOptions as $value => $label)
                                     <label class="flex items-center space-x-3 cursor-pointer group">
-                                        <input type="radio" name="q_{{ $loop->parent->index }}" value="{{ $option['option'] }}"
+                                        <input type="radio" name="q_{{ $loop->index }}" value="{{ $value }}"
                                             {{ ($field['data']['required'] ?? false) ? 'required' : '' }}
                                             class="h-4 w-4 text-purple-600 border-gray-300 focus:ring-purple-500">
-                                        <span class="text-gray-700 group-hover:text-black">{{ $option['option'] }}</span>
+                                        <span class="text-gray-700 group-hover:text-black">{{ $label }}</span>
                                     </label>
                                 @endforeach
                             </div>
 
                         @elseif($type === 'checkboxes')
+                            @php
+                                $cbOptionsSource = $field['data']['options_source'] ?? 'manual';
+                                if ($cbOptionsSource === 'database' && !empty($field['data']['table_name']) && !empty($field['data']['column_name'])) {
+                                    $cbOptions = \App\Filament\Resources\Forms\Schemas\FormForm::getTableData(
+                                        $field['data']['table_name'], 
+                                        $field['data']['column_name']
+                                    );
+                                } else {
+                                    $cbOptions = [];
+                                    foreach ($field['data']['options'] ?? [] as $opt) {
+                                        $cbOptions[$opt['option']] = $opt['option'];
+                                    }
+                                }
+                            @endphp
                             <div class="space-y-3">
-                                @foreach($field['data']['options'] ?? [] as $option)
+                                @foreach($cbOptions as $value => $label)
                                     <label class="flex items-center space-x-3 cursor-pointer group">
-                                        <input type="checkbox" name="q_{{ $loop->parent->index }}[]" value="{{ $option['option'] }}"
+                                        <input type="checkbox" name="q_{{ $loop->index }}[]" value="{{ $value }}"
                                             class="h-4 w-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500">
-                                        <span class="text-gray-700 group-hover:text-black">{{ $option['option'] }}</span>
+                                        <span class="text-gray-700 group-hover:text-black">{{ $label }}</span>
                                     </label>
                                 @endforeach
                             </div>
+
+                        @elseif($type === 'database_dropdown')
+                            @php
+                                $dbOptions = [];
+                                if (!empty($field['data']['table_name']) && !empty($field['data']['column_name'])) {
+                                    $dbOptions = \App\Filament\Resources\Forms\Schemas\FormForm::getTableData(
+                                        $field['data']['table_name'], 
+                                        $field['data']['column_name'],
+                                        $field['data']['value_column'] ?? null
+                                    );
+                                }
+                            @endphp
+                            <select name="q_{{ $loop->index }}" 
+                                {{ ($field['data']['required'] ?? false) ? 'required' : '' }}
+                                class="w-full border border-gray-300 rounded p-2 outline-none focus:ring-2 focus:ring-purple-200">
+                                <option value="">Choose</option>
+                                @foreach($dbOptions as $value => $label)
+                                    <option value="{{ $value }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
 
                         @elseif($type === 'date')
                             <input type="date" name="q_{{ $loop->index }}" 

@@ -3,8 +3,12 @@
 namespace App\Filament\Pages;
 
 use BackedEnum;
+use Filament\Forms\Components\Grid;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Filament\Forms\Components\Section;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\TextEntry;
 use UnitEnum;
 
 class Report extends Page
@@ -18,6 +22,11 @@ class Report extends Page
     public static function getNavigationLabel(): string
     {
         return 'Reports';
+    }
+
+    protected function getHeaderWidgets(): array
+    {
+        return [];
     }
 
     public function getView(): string

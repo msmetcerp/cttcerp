@@ -15,6 +15,119 @@ use Filament\Schemas\Components\View;
 
 class FormForm
 {
+    public static function getDatabaseTables(): array
+    {
+        $tables = [];
+        $excludedTables = ['migrations', 'password_resets', 'password_reset_tokens', 'failed_jobs', 'personal_access_tokens', 'cache', 'cache_locks', 'jobs', 'job_batches', 'sessions'];
+        
+        try {
+            $databaseName = \DB::getDatabaseName();
+            $tableNames = \DB::select("SELECT table_name FROM information_schema.tables WHERE table_schema = ?", [$databaseName]);
+            
+            foreach ($tableNames as $table) {
+                $tableName = $table->table_name;
+                if (!in_array($tableName, $excludedTables) && !str_starts_with($tableName, 'telescope')) {
+                    $tables[$tableName] = ucwords(str_replace('_', ' ', $tableName));
+                }
+            }
+        } catch (\Exception $e) {
+            // Fallback: get tables from models
+            $modelsPath = app_path('Models');
+            if (is_dir($modelsPath)) {
+                foreach (glob($modelsPath . '/*.php') as $file) {
+                    $className = 'App\\Models\\' . basename($file, '.php');
+                    if (class_exists($className)) {
+                        try {
+                            $model = new $className;
+                            $table = $model->getTable();
+                            $tables[$table] = ucwords(str_replace('_', ' ', $table));
+                        } catch (\Exception $e) {
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+        
+        return $tables;
+    }
+    
+    public static function getTableColumns(?string $tableName): array
+    {
+        if (!$tableName) {
+            return [];
+        }
+        
+        $columns = [];
+        
+        try {
+            $columnList = \DB::select("SELECT column_name FROM information_schema.columns WHERE table_name = ? AND table_schema = ?", [$tableName, \DB::getDatabaseName()]);
+            
+            foreach ($columnList as $column) {
+                $columnName = $column->column_name;
+                $columns[$columnName] = ucwords(str_replace(['_', '-'], ' ', $columnName));
+            }
+        } catch (\Exception $e) {
+            // Fallback: try to get from model
+            $modelClass = self::getModelClassForTable($tableName);
+            if ($modelClass && class_exists($modelClass)) {
+                $model = new $modelClass;
+                $fillable = $model->getFillable();
+                foreach ($fillable as $column) {
+                    $columns[$column] = ucwords(str_replace(['_', '-'], ' ', $column));
+                }
+            }
+        }
+        
+        return $columns;
+    }
+    
+    protected static function getModelClassForTable(string $tableName): ?string
+    {
+        $modelsPath = app_path('Models');
+        if (!is_dir($modelsPath)) {
+            return null;
+        }
+        
+        foreach (glob($modelsPath . '/*.php') as $file) {
+            $className = 'App\\Models\\' . basename($file, '.php');
+            if (class_exists($className)) {
+                try {
+                    $model = new $className;
+                    if ($model->getTable() === $tableName) {
+                        return $className;
+                    }
+                } catch (\Exception $e) {
+                    continue;
+                }
+            }
+        }
+        
+        return null;
+    }
+    
+    public static function getTableData(string $tableName, string $displayColumn, ?string $valueColumn = null): array
+    {
+        try {
+            $query = \DB::table($tableName)->select($displayColumn);
+            if ($valueColumn && $valueColumn !== $displayColumn) {
+                $query->addSelect($valueColumn);
+            }
+            
+            $results = $query->get();
+            $options = [];
+            
+            foreach ($results as $row) {
+                $key = $valueColumn ? $row->{$valueColumn} : $row->{$displayColumn};
+                $options[$key] = $row->{$displayColumn};
+            }
+            
+            return $options;
+        } catch (\Exception $e) {
+            return [];
+        }
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -111,6 +224,14 @@ class FormForm
                                         TextInput::make('label')
                                             ->label('Question')
                                             ->required(),
+                                        Select::make('options_source')
+                                            ->label('Options Source')
+                                            ->options([
+                                                'manual' => 'Manual Options',
+                                                'database' => 'From Database Table',
+                                            ])
+                                            ->default('manual')
+                                            ->live(),
                                         Repeater::make('options')
                                             ->label('Options')
                                             ->schema([
@@ -118,7 +239,23 @@ class FormForm
                                             ])
                                             ->reorderable()
                                             ->addActionLabel('Add Option')
-                                            ->grid(1),
+                                            ->grid(1)
+                                            ->visible(fn ($get) => $get('options_source') === 'manual'),
+                                        Grid::make(2)
+                                            ->schema([
+                                                Select::make('table_name')
+                                                    ->label('Database Table')
+                                                    ->options(fn () => \App\Filament\Resources\Forms\Schemas\FormForm::getDatabaseTables())
+                                                    ->searchable()
+                                                    ->live()
+                                                    ->visible(fn ($get) => $get('options_source') === 'database'),
+                                                Select::make('column_name')
+                                                    ->label('Column (for options)')
+                                                    ->options(fn ($get) => \App\Filament\Resources\Forms\Schemas\FormForm::getTableColumns($get('table_name')))
+                                                    ->searchable()
+                                                    ->visible(fn ($get) => $get('options_source') === 'database' && $get('table_name')),
+                                            ])
+                                            ->visible(fn ($get) => $get('options_source') === 'database'),
                                         Toggle::make('required'),
                                     ]),
 
@@ -129,6 +266,14 @@ class FormForm
                                         TextInput::make('label')
                                             ->label('Question')
                                             ->required(),
+                                        Select::make('options_source')
+                                            ->label('Options Source')
+                                            ->options([
+                                                'manual' => 'Manual Options',
+                                                'database' => 'From Database Table',
+                                            ])
+                                            ->default('manual')
+                                            ->live(),
                                         Repeater::make('options')
                                             ->label('Options')
                                             ->schema([
@@ -136,7 +281,23 @@ class FormForm
                                             ])
                                             ->reorderable()
                                             ->addActionLabel('Add Option')
-                                            ->grid(1),
+                                            ->grid(1)
+                                            ->visible(fn ($get) => $get('options_source') === 'manual'),
+                                        Grid::make(2)
+                                            ->schema([
+                                                Select::make('table_name')
+                                                    ->label('Database Table')
+                                                    ->options(fn () => \App\Filament\Resources\Forms\Schemas\FormForm::getDatabaseTables())
+                                                    ->searchable()
+                                                    ->live()
+                                                    ->visible(fn ($get) => $get('options_source') === 'database'),
+                                                Select::make('column_name')
+                                                    ->label('Column (for options)')
+                                                    ->options(fn ($get) => \App\Filament\Resources\Forms\Schemas\FormForm::getTableColumns($get('table_name')))
+                                                    ->searchable()
+                                                    ->visible(fn ($get) => $get('options_source') === 'database' && $get('table_name')),
+                                            ])
+                                            ->visible(fn ($get) => $get('options_source') === 'database'),
                                         Toggle::make('required'),
                                     ]),
 
@@ -147,6 +308,14 @@ class FormForm
                                         TextInput::make('label')
                                             ->label('Question')
                                             ->required(),
+                                        Select::make('options_source')
+                                            ->label('Options Source')
+                                            ->options([
+                                                'manual' => 'Manual Options',
+                                                'database' => 'From Database Table',
+                                            ])
+                                            ->default('manual')
+                                            ->live(),
                                         Repeater::make('options')
                                             ->label('Options')
                                             ->schema([
@@ -154,7 +323,54 @@ class FormForm
                                             ])
                                             ->reorderable()
                                             ->addActionLabel('Add Option')
-                                            ->grid(1),
+                                            ->grid(1)
+                                            ->visible(fn ($get) => $get('options_source') === 'manual'),
+                                        Grid::make(2)
+                                            ->schema([
+                                                Select::make('table_name')
+                                                    ->label('Database Table')
+                                                    ->options(fn () => \App\Filament\Resources\Forms\Schemas\FormForm::getDatabaseTables())
+                                                    ->searchable()
+                                                    ->live()
+                                                    ->visible(fn ($get) => $get('options_source') === 'database'),
+                                                Select::make('column_name')
+                                                    ->label('Column (for options)')
+                                                    ->options(fn ($get) => \App\Filament\Resources\Forms\Schemas\FormForm::getTableColumns($get('table_name')))
+                                                    ->searchable()
+                                                    ->visible(fn ($get) => $get('options_source') === 'database' && $get('table_name')),
+                                            ])
+                                            ->visible(fn ($get) => $get('options_source') === 'database'),
+                                        Toggle::make('required'),
+                                    ]),
+
+                                Builder\Block::make('database_dropdown')
+                                    ->label('Dynamic Database Dropdown')
+                                    ->icon('heroicon-o-circle-stack')
+                                    ->schema([
+                                        TextInput::make('label')
+                                            ->label('Question')
+                                            ->required(),
+                                        Grid::make(2)
+                                            ->schema([
+                                                Select::make('table_name')
+                                                    ->label('Database Table')
+                                                    ->options(fn () => \App\Filament\Resources\Forms\Schemas\FormForm::getDatabaseTables())
+                                                    ->searchable()
+                                                    ->live()
+                                                    ->required(),
+                                                Select::make('column_name')
+                                                    ->label('Display Column')
+                                                    ->options(fn ($get) => \App\Filament\Resources\Forms\Schemas\FormForm::getTableColumns($get('table_name')))
+                                                    ->searchable()
+                                                    ->required()
+                                                    ->visible(fn ($get) => $get('table_name')),
+                                            ]),
+                                        Select::make('value_column')
+                                            ->label('Value Column (optional)')
+                                            ->options(fn ($get) => \App\Filament\Resources\Forms\Schemas\FormForm::getTableColumns($get('table_name')))
+                                            ->searchable()
+                                            ->helperText('Leave empty to use display column as value')
+                                            ->visible(fn ($get) => $get('table_name')),
                                         Toggle::make('required'),
                                     ]),
 

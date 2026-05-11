@@ -22,6 +22,10 @@ class EmployeeForm
                         TextInput::make('name')->required(),
                         TextInput::make('email')->email()->required()->unique('users', 'email'),
                         TextInput::make('password')->password()->required()->default('password')->dehydrateStateUsing(fn ($state) => bcrypt($state)),
+                        Select::make('roles')
+                            ->multiple()
+                            ->relationship('roles', 'name')
+                            ->preload(),
                     ]),
                 TextInput::make('employee_id')
                     ->label('Employee ID / Faculty Code')
@@ -33,6 +37,11 @@ class EmployeeForm
                 Select::make('designation_id')
                     ->relationship('designation', 'title')
                     ->required(),
+                Select::make('reports_to_id')
+                    ->label('Reports To (Manager/Coordinator)')
+                    ->relationship('reportsTo', 'name')
+                    ->searchable()
+                    ->preload(),
                 DatePicker::make('joining_date')
                     ->required()
                     ->default(now()),

@@ -15,51 +15,61 @@ class FormSubmissionsTable
 {
     public static function configure(Table $table): Table
     {
-        return $table
-            ->columns([
-                TextColumn::make('form.title')
-                    ->label('Form')
-                    ->searchable()
-                    ->sortable()
-                    ->weight('bold')
-                    ->color('primary'),
+        $columns = [
+            TextColumn::make('form.title')
+                ->label('Form')
+                ->searchable()
+                ->sortable()
+                ->weight('bold')
+                ->color('primary')
+                ->visible(fn (\Livewire\Component $livewire) => empty($livewire->activeTab) || $livewire->activeTab === 'all'),
+        ];
+
+        // Dynamically add columns for all forms
+        try {
+            $forms = \App\Models\Form::all();
+            foreach ($forms as $form) {
+                if (empty($form->fields)) continue;
                 
-                TextColumn::make('content')
-                    ->label('Response Summary')
-                    ->formatStateUsing(function ($state) {
-                        if (!$state) return 'No data';
-                        
-                        // If it's a string, try to decode it
-                        if (is_string($state)) {
-                            $state = json_decode($state, true);
-                        }
+                foreach ($form->fields as $index => $field) {
+                    $label = $field['data']['label'] ?? "Question " . ($index + 1);
+                    $key = "q_" . $index;
 
-                        if (!is_array($state)) return 'Invalid data';
+                    $columns[] = TextColumn::make("form_{$form->id}_q_{$index}")
+                        ->label(fn (\Livewire\Component $livewire) => ($livewire->activeTab === 'all' || empty($livewire->activeTab)) ? "{$form->title} - {$label}" : $label)
+                        ->getStateUsing(function ($record) use ($key) {
+                            $data = is_string($record->content) ? json_decode($record->content, true) : $record->content;
+                            if (!is_array($data)) return '';
+                            $value = $data[$key] ?? '';
+                            return is_array($value) ? implode(', ', $value) : $value;
+                        })
+                        ->visible(fn (\Livewire\Component $livewire) => empty($livewire->activeTab) || $livewire->activeTab === 'all' || $livewire->activeTab === $form->slug)
+                        ->wrap()
+                        ->limit(50)
+                        ->toggleable();
+                }
+            }
+        } catch (\Exception $e) {
+            // Ignore during migrations or initial setup
+        }
 
-                        $summary = [];
-                        foreach ($state as $key => $value) {
-                            if (is_array($value)) $value = implode(', ', $value);
-                            $summary[] = $value;
-                            if (count($summary) >= 3) break;
-                        }
-                        return implode(' | ', $summary) . (count($state) > 3 ? '...' : '');
-                    })
-                    ->wrap()
-                    ->limit(50),
+        // Add standard columns at the end
+        $columns[] = TextColumn::make('user.name')
+            ->label('Submitted By')
+            ->default('Guest User')
+            ->badge()
+            ->color('gray')
+            ->searchable();
 
-                TextColumn::make('user.name')
-                    ->label('Submitted By')
-                    ->default('Guest User')
-                    ->badge()
-                    ->color('gray')
-                    ->searchable(),
+        $columns[] = TextColumn::make('created_at')
+            ->label('Date')
+            ->dateTime()
+            ->sortable()
+            ->description(fn ($record) => $record->created_at->diffForHumans())
+            ->toggleable();
 
-                TextColumn::make('created_at')
-                    ->label('Submission Date')
-                    ->dateTime()
-                    ->sortable()
-                    ->description(fn ($record) => $record->created_at->diffForHumans()),
-            ])
+        return $table
+            ->columns($columns)
             ->filters([
                 SelectFilter::make('form_id')
                     ->label('Filter by Form')
@@ -69,11 +79,7 @@ class FormSubmissionsTable
             ])
             ->recordActions([
                 ViewAction::make(),
-                \Filament\Actions\Action::make('go_to_spreadsheet')
-                    ->label('Spreadsheet View')
-                    ->icon('heroicon-o-table-cells')
-                    ->color('success')
-                    ->url(fn ($record) => "/admin/forms/{$record->form_id}/edit?activeRelationManager=0"),
+                EditAction::make(),
             ])
             ->bulkActions([
                 \Filament\Actions\BulkActionGroup::make([

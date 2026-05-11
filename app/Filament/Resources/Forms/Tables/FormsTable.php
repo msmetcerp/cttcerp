@@ -44,6 +44,11 @@ class FormsTable
                     ->color('info')
                     ->url(fn ($record): string => route('forms.show', $record->slug))
                     ->openUrlInNewTab(),
+                \Filament\Actions\Action::make('view_submissions')
+                    ->label('View Submissions')
+                    ->icon('heroicon-o-chat-bubble-left-right')
+                    ->color('success')
+                    ->url(fn ($record): string => "/admin/form-submissions?activeTab={$record->slug}"),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

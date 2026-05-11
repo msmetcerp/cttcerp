@@ -13,12 +13,47 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use UnitEnum;
+
+use Illuminate\Database\Eloquent\Builder;
+use App\Models\Employee;
 
 class FormSubmissionResource extends Resource
 {
     protected static ?string $model = FormSubmission::class;
 
+    public static function getEloquentQuery(): Builder
+    {
+        $user = auth()->user();
+        $query = parent::getEloquentQuery();
+
+        if ($user->hasRole('Admin')) {
+            return $query;
+        }
+
+        $subordinateUserIds = self::getSubordinateUserIds($user->id);
+
+        return $query->where(function (Builder $q) use ($user, $subordinateUserIds) {
+            $q->whereIn('user_id', array_merge([$user->id], $subordinateUserIds))
+              ->orWhereNull('user_id');
+        });
+    }
+
+    protected static function getSubordinateUserIds($userId): array
+    {
+        $subordinates = Employee::where('reports_to_id', $userId)->pluck('user_id')->toArray();
+        
+        $allSubordinates = $subordinates;
+        foreach ($subordinates as $subId) {
+            $allSubordinates = array_merge($allSubordinates, self::getSubordinateUserIds($subId));
+        }
+        
+        return array_unique($allSubordinates);
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Forms Management';
 
     public static function form(Schema $schema): Schema
     {

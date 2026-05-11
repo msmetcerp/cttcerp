@@ -34,13 +34,24 @@ class FormSubmissionForm
 
                 Section::make('Responses')
                     ->description('Answers provided by the user.')
-                    ->schema([
-                        KeyValue::make('content')
-                            ->label('Answers')
-                            ->keyLabel('Question Key')
-                            ->valueLabel('Answer')
-                            ->disabled(),
-                    ]),
+                    ->schema(function (?\App\Models\FormSubmission $record) {
+                        if (!$record || !$record->form) {
+                            return [
+                                KeyValue::make('content')->disabled(),
+                            ];
+                        }
+                        
+                        $fields = [];
+                        foreach ($record->form->fields as $index => $field) {
+                            $label = $field['data']['label'] ?? "Question " . ($index + 1);
+                            $key = "content.q_" . $index;
+                            
+                            $fields[] = TextInput::make($key)
+                                ->label($label)
+                                ->required($field['data']['required'] ?? false);
+                        }
+                        return $fields;
+                    }),
             ]);
     }
 }

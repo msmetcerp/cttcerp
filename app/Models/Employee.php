@@ -12,6 +12,7 @@ class Employee extends Model
         'employee_id',
         'department_id',
         'designation_id',
+        'reports_to_id',
         'joining_date',
         'salary',
         'status'
@@ -35,5 +36,10 @@ class Employee extends Model
     public function designation(): BelongsTo
     {
         return $this->belongsTo(Designation::class);
+    }
+
+    public function reportsTo(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reports_to_id');
     }
 }

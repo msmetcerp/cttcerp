@@ -19,11 +19,14 @@
             @if(!empty($item['submissions']))
                 @foreach($item['submissions'] as $sub)
                     <div class="{{ !$loop->first ? 'entry-divider' : '' }}">
-                        <div class="subject-name text-blue-400">{{ strtoupper($sub->content['q_3'] ?? 'COURSE NOT SPECIFIED') }}</div>
+                        <div class="subject-name text-blue-400">{{ strtoupper($sub->content['q_5'] ?? 'COURSE NOT SPECIFIED') }}</div>
                         <div class="details space-y-1">
                             <div><span class="text-zinc-500">FACULTY:</span> {{ $sub->content['q_1'] ?? 'N/A' }}</div>
-                            <div><span class="text-zinc-500">SHIFT:</span> {{ $sub->content['q_2'] ?? 'N/A' }}</div>
-                            <div class="text-yellow-500 font-bold">TRAINEES: {{ $sub->content['q_4'] ?? '0' }}</div>
+                            <div>
+                                <span class="text-zinc-500">SHIFT:</span> {{ $sub->content['q_2'] ?? 'N/A' }}
+                                <span class="ml-2 text-yellow-500 font-bold">({{ $sub->content['q_3'] ?? '' }} - {{ $sub->content['q_4'] ?? '' }})</span>
+                            </div>
+                            <div class="text-emerald-500 font-bold">TRAINEES: {{ $sub->content['q_6'] ?? '0' }}</div>
                             <div class="text-[10px] text-zinc-600 italic">Reported at {{ $sub->created_at->format('H:i') }}</div>
                         </div>
                     </div>

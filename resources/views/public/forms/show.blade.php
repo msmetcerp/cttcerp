@@ -79,9 +79,16 @@
                             if (auth()->check() && (str_contains($fieldLabel, 'faculty name') || str_contains($fieldLabel, 'your name'))) {
                                 $defaultValue = auth()->user()->name;
                             }
+
+                            // Auto-fill logic for Start Time
+                            if ($type === 'time' && str_contains($fieldLabel, 'start time')) {
+                                $defaultValue = now()->format('H:i');
+                            }
                             
                             // Check if URL has a value for this field (overrides auto-fill)
-                            $defaultValue = request()->query($fieldName, $defaultValue);
+                            $isFacultyField = auth()->check() && (str_contains($fieldLabel, 'faculty name') || str_contains($fieldLabel, 'your name'));
+                            $isRoomField = str_contains($fieldLabel, 'lab/room number');
+                            $isLockedField = ($isFacultyField || $isRoomField) && !(auth()->check() && auth()->user()->hasRole('super_admin'));
                         @endphp
 
                         @if($type === 'text_input')
@@ -89,7 +96,8 @@
                                 value="{{ $defaultValue }}"
                                 placeholder="{{ $field['data']['placeholder'] ?? 'Short answer text' }}"
                                 {{ ($field['data']['required'] ?? false) ? 'required' : '' }}
-                                class="w-full border-b border-gray-300 focus:border-purple-600 outline-none py-2 transition-colors">
+                                {{ $isLockedField ? 'readonly' : '' }}
+                                class="w-full border-b border-gray-300 focus:border-purple-600 outline-none py-2 transition-colors {{ $isLockedField ? 'bg-gray-50 text-gray-500 cursor-not-allowed' : '' }}">
                         
                         @elseif($type === 'textarea')
                             <textarea name="{{ $fieldName }}" 
@@ -121,13 +129,17 @@
                             @endphp
                             
                             <select name="{{ $fieldName }}" 
-                                class="tom-select w-full"
-                                {{ ($field['data']['required'] ?? false) ? 'required' : '' }}>
+                                class="{{ $isLockedField ? '' : 'tom-select' }} w-full"
+                                {{ ($field['data']['required'] ?? false) ? 'required' : '' }}
+                                {{ $isLockedField ? 'disabled' : '' }}>
                                 <option value="">Choose</option>
                                 @foreach($options as $value => $label)
                                     <option value="{{ $value }}" {{ (string)$value === (string)$defaultValue ? 'selected' : '' }}>{{ $label }}</option>
                                 @endforeach
                             </select>
+                            @if($isLockedField)
+                                <input type="hidden" name="{{ $fieldName }}" value="{{ $defaultValue }}">
+                            @endif
 
                         @elseif($type === 'multiple_choice')
                             @php
@@ -212,13 +224,17 @@
                             @endphp
                             
                             <select name="{{ $fieldName }}" 
-                                class="tom-select w-full"
-                                {{ ($field['data']['required'] ?? false) ? 'required' : '' }}>
+                                class="{{ $isLockedField ? '' : 'tom-select' }} w-full"
+                                {{ ($field['data']['required'] ?? false) ? 'required' : '' }}
+                                {{ $isLockedField ? 'disabled' : '' }}>
                                 <option value="">Choose</option>
                                 @foreach($dbOptions as $value => $label)
                                     <option value="{{ $value }}" {{ (string)$value === (string)$defaultValue ? 'selected' : '' }}>{{ $label }}</option>
                                 @endforeach
                             </select>
+                            @if($isLockedField)
+                                <input type="hidden" name="{{ $fieldName }}" value="{{ $defaultValue }}">
+                            @endif
 
                         @elseif($type === 'searchable_select')
                             @php
@@ -236,13 +252,17 @@
                             @endphp
                             
                             <select name="{{ $fieldName }}" 
-                                class="tom-select w-full"
-                                {{ ($field['data']['required'] ?? false) ? 'required' : '' }}>
+                                class="{{ $isLockedField ? '' : 'tom-select' }} w-full"
+                                {{ ($field['data']['required'] ?? false) ? 'required' : '' }}
+                                {{ $isLockedField ? 'disabled' : '' }}>
                                 <option value="">Type to search...</option>
                                 @foreach($ssOptions as $value => $label)
                                     <option value="{{ $value }}" {{ (string)$value === (string)$defaultValue ? 'selected' : '' }}>{{ $label }}</option>
                                 @endforeach
                             </select>
+                            @if($isLockedField)
+                                <input type="hidden" name="{{ $fieldName }}" value="{{ $defaultValue }}">
+                            @endif
 
                         @elseif($type === 'date')
                             <input type="date" name="{{ $fieldName }}" 
@@ -251,6 +271,7 @@
                         
                         @elseif($type === 'time')
                             <input type="time" name="{{ $fieldName }}" 
+                                value="{{ $defaultValue }}"
                                 {{ ($field['data']['required'] ?? false) ? 'required' : '' }}
                                 class="border border-gray-300 rounded p-2 outline-none focus:ring-2 focus:ring-purple-200">
                         @endif

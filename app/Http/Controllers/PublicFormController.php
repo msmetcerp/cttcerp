@@ -8,13 +8,18 @@ use Illuminate\Http\Request;
 
 class PublicFormController extends Controller
 {
-    public function show($slug)
+    public function show(Request $request, $slug)
     {
         $form = Form::where('slug', $slug)->where('is_active', true)->firstOrFail();
 
         if ($form->requires_auth && !auth()->check()) {
             session()->put('url.intended', url()->full());
             return redirect('/admin/login');
+        }
+
+        // Security check for Capacity Planning: Must have Room Number in URL
+        if ($slug === 'cttc-capacity-planning' && !$request->has('q_0')) {
+            return redirect('/');
         }
 
         return view('public.forms.show', compact('form'));

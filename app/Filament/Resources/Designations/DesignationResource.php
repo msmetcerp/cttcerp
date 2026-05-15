@@ -18,7 +18,11 @@ class DesignationResource extends Resource
 {
     protected static ?string $model = Designation::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Human Resources';
+
+    protected static ?int $navigationSort = 3;
 
     public static function form(Schema $schema): Schema
     {

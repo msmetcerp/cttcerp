@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Lab Status - CTTC ERP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: 'Roboto Condensed', sans-serif;
+            overflow: hidden;
+        }
+        .section-title {
+            color: #ffd700;
+            font-size: 2rem;
+            font-weight: 700;
+            text-align: center;
+            padding: 1.5rem 0;
+            background: #111;
+            border-bottom: 2px solid #ffd700;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .centre-column {
+            height: 100vh;
+            overflow-y: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+        }
+        .centre-column::-webkit-scrollbar { display: none; }
+        .lab-card {
+            border-bottom: 1px solid #222;
+            padding: 1.25rem;
+            transition: all 0.3s;
+        }
+        .lab-card.running {
+            background: #1a0f00;
+            border-left: 5px solid #ff0000;
+        }
+        .lab-card.from-form {
+            background: #000d1a;
+            border-left: 5px solid #0099ff;
+        }
+        .lab-card.available {
+            border-left: 5px solid #444;
+            background: #111;
+            opacity: 0.6;
+        }
+        .room-name {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #ffd700;
+            margin-bottom: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .status-badge {
+            font-size: 0.75rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+        .status-running { background: #ff0000; color: #fff; animation: pulse 2s infinite; }
+        .status-form { background: #0099ff; color: #fff; }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+        .subject-name {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 5px;
+        }
+        .details {
+            color: #888;
+            font-size: 0.85rem;
+        }
+        .column-border {
+            border-right: 1px solid #333;
+        }
+        .entry-divider {
+            border-top: 1px dashed #333;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="grid grid-cols-1 lg:grid-cols-{{ $centers->count() }} h-screen">
+        @foreach($centers as $centre)
+            <div class="centre-column {{ !$loop->last ? 'column-border' : '' }}" id="col-{{ $centre->id }}" data-centre-id="{{ $centre->id }}">
+                @include('public.partials.announcement_column', ['centre' => $centre, 'dataByCentre' => $dataByCentre])
+            </div>
+        @endforeach
+    </div>
+
+    <script>
+        async function refreshCentreData(column) {
+            const centreId = column.getAttribute('data-centre-id');
+            try {
+                const response = await fetch(`?centre_id=${centreId}`, {
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    }
+                });
+                if (response.ok) {
+                    const html = await response.text();
+                    // Update content while preserving scroll position if needed (but we are at bottom/top anyway)
+                    column.innerHTML = html;
+                    return true;
+                }
+            } catch (error) {
+                console.error('Failed to refresh data for centre', centreId, error);
+            }
+            return false;
+        }
+
+        function initIndependentScroll() {
+            const delayStart = 4000;
+            const pauseAtBottom = 2000;
+            
+            document.querySelectorAll('.centre-column').forEach(column => {
+                let currentScroll = 0;
+                let isPaused = false;
+                
+                const getScrollStep = () => {
+                    const maxScroll = column.scrollHeight - column.clientHeight;
+                    // Dynamic speed: Faster for long lists, slower for short ones.
+                    // Minimum 0.7, adds speed proportional to the amount of content.
+                    return 0.7 + (maxScroll / 2500);
+                };
+
+                let scrollStep = getScrollStep();
+                
+                const scrollFunc = async () => {
+                    if (isPaused) return;
+                    const maxScroll = column.scrollHeight - column.clientHeight;
+                    
+                    if (maxScroll <= 0) {
+                        isPaused = true;
+                        setTimeout(async () => {
+                            await refreshCentreData(column);
+                            isPaused = false;
+                        }, 10000);
+                        return;
+                    }
+
+                    if (currentScroll >= maxScroll) {
+                        isPaused = true;
+                        setTimeout(async () => {
+                            await refreshCentreData(column);
+                            scrollStep = getScrollStep(); // Recalculate speed for new content
+                            currentScroll = 0;
+                            column.scrollTo({ top: 0, behavior: 'smooth' });
+                            setTimeout(() => { isPaused = false; }, 2000);
+                        }, pauseAtBottom);
+                        return;
+                    }
+                    currentScroll += scrollStep;
+                    column.scrollTo({ top: currentScroll, behavior: 'auto' });
+                };
+                setTimeout(() => { setInterval(scrollFunc, 30); }, delayStart);
+            });
+        }
+        window.onload = initIndependentScroll;
+    </script>
+</body>
+</html>

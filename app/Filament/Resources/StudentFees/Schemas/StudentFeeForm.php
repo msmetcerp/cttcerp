@@ -21,6 +21,8 @@ class StudentFeeForm
                 Select::make('fee_type_id')
                     ->relationship('feeType', 'name')
                     ->required()
+                    ->searchable()
+                    ->preload()
                     ->live()
                     ->afterStateUpdated(fn ($state, $set) => $set('amount', \App\Models\FeeType::find($state)?->default_amount ?? 0)),
                 TextInput::make('amount')

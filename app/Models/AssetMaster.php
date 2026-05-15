@@ -7,7 +7,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AssetMaster extends Model
 {
-    protected $fillable = ['category_id', 'name', 'brand', 'description', 'specifications'];
+    protected $fillable = [
+        'category_id',
+        'name',
+        'type',
+        'unit',
+        'brand',
+        'description',
+        'specifications',
+    ];
 
     protected $casts = [
         'specifications' => 'array',

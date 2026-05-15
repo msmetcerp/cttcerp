@@ -13,6 +13,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\View;
 use DefStudio\SearchableInput\Forms\Components\SearchableInput;
+use Illuminate\Support\Str;
 
 class FormForm
 {
@@ -181,6 +182,10 @@ class FormForm
                         Toggle::make('is_active')
                             ->label('Accepting Responses')
                             ->default(true),
+                        Toggle::make('requires_auth')
+                            ->label('Requires Login')
+                            ->helperText('Only logged-in users can view and submit this form.')
+                            ->default(false),
                         TextInput::make('slug')
                             ->label('Public URL Slug')
                             ->prefix('/f/'),
@@ -191,10 +196,13 @@ class FormForm
                         Builder::make('fields')
                             ->hiddenLabel()
                             ->blocks([
-                                Builder\Block::make('text_input')
+                                 Builder\Block::make('text_input')
                                     ->label('Short Answer')
                                     ->icon('heroicon-o-chat-bubble-bottom-center-text')
                                     ->schema([
+                                        TextInput::make('id')
+                                            ->default(fn () => 'q_' . Str::random(8))
+                                            ->hidden(),
                                         TextInput::make('label')
                                             ->label('Question')
                                             ->placeholder('Enter your question here')
@@ -213,6 +221,9 @@ class FormForm
                                     ->label('Paragraph')
                                     ->icon('heroicon-o-bars-3-bottom-left')
                                     ->schema([
+                                        TextInput::make('id')
+                                            ->default(fn () => 'q_' . Str::random(8))
+                                            ->hidden(),
                                         TextInput::make('label')
                                             ->label('Question')
                                             ->required(),
@@ -229,6 +240,9 @@ class FormForm
                                     ->label('Multiple Choice')
                                     ->icon('heroicon-o-list-bullet')
                                     ->schema([
+                                        TextInput::make('id')
+                                            ->default(fn () => 'q_' . Str::random(8))
+                                            ->hidden(),
                                         TextInput::make('label')
                                             ->label('Question')
                                             ->required(),
@@ -271,6 +285,9 @@ class FormForm
                                     ->label('Checkboxes')
                                     ->icon('heroicon-o-check-circle')
                                     ->schema([
+                                        TextInput::make('id')
+                                            ->default(fn () => 'q_' . Str::random(8))
+                                            ->hidden(),
                                         TextInput::make('label')
                                             ->label('Question')
                                             ->required(),
@@ -313,6 +330,9 @@ class FormForm
                                     ->label('Dropdown')
                                     ->icon('heroicon-o-chevron-down')
                                     ->schema([
+                                        TextInput::make('id')
+                                            ->default(fn () => 'q_' . Str::random(8))
+                                            ->hidden(),
                                         TextInput::make('label')
                                             ->label('Question')
                                             ->required(),
@@ -372,6 +392,9 @@ class FormForm
                                     ->label('Dynamic Database Dropdown')
                                     ->icon('heroicon-o-circle-stack')
                                     ->schema([
+                                        TextInput::make('id')
+                                            ->default(fn () => 'q_' . Str::random(8))
+                                            ->hidden(),
                                         TextInput::make('label')
                                             ->label('Question')
                                             ->required(),
@@ -418,6 +441,9 @@ class FormForm
                                     ->label('Searchable Select')
                                     ->icon('heroicon-o-magnifying-glass')
                                     ->schema([
+                                        TextInput::make('id')
+                                            ->default(fn () => 'q_' . Str::random(8))
+                                            ->hidden(),
                                         TextInput::make('label')
                                             ->label('Question')
                                             ->required(),
@@ -454,6 +480,24 @@ class FormForm
                                     ->label('Date')
                                     ->icon('heroicon-o-calendar')
                                     ->schema([
+                                        TextInput::make('id')
+                                            ->default(fn () => 'q_' . Str::random(8))
+                                            ->hidden(),
+                                        TextInput::make('label')
+                                            ->label('Question')
+                                            ->required(),
+                                        Toggle::make('required')
+                                            ->label('Required field')
+                                            ->inline(false),
+                                    ]),
+                                
+                                Builder\Block::make('time')
+                                    ->label('Time')
+                                    ->icon('heroicon-o-clock')
+                                    ->schema([
+                                        TextInput::make('id')
+                                            ->default(fn () => 'q_' . Str::random(8))
+                                            ->hidden(),
                                         TextInput::make('label')
                                             ->label('Question')
                                             ->required(),

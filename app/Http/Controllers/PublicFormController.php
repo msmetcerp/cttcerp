@@ -11,12 +11,28 @@ class PublicFormController extends Controller
     public function show($slug)
     {
         $form = Form::where('slug', $slug)->where('is_active', true)->firstOrFail();
+
+        if ($form->requires_auth && !auth()->check()) {
+            session()->put('url.intended', url()->full());
+            return redirect('/admin/login');
+        }
+
         return view('public.forms.show', compact('form'));
+    }
+
+    public function login($slug)
+    {
+        session()->put('url.intended', route('forms.show', $slug));
+        return redirect('/admin/login');
     }
 
     public function submit(Request $request, $slug)
     {
         $form = Form::where('slug', $slug)->where('is_active', true)->firstOrFail();
+        
+        if ($form->requires_auth && !auth()->check()) {
+            return redirect('/admin/login');
+        }
         
         // Simple validation can be added here based on $form->fields
         

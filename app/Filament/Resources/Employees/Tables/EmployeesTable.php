@@ -16,6 +16,7 @@ class EmployeesTable
             ->columns([
                 TextColumn::make('user.name')
                     ->label('Name')
+                    ->description(fn ($record) => $record->user?->email)
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('employee_id')
@@ -29,6 +30,10 @@ class EmployeesTable
                 TextColumn::make('reportsTo.name')
                     ->label('Reports To')
                     ->sortable(),
+                TextColumn::make('gender')
+                    ->sortable(),
+                TextColumn::make('phone')
+                    ->searchable(),
                 TextColumn::make('status')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
@@ -39,7 +44,15 @@ class EmployeesTable
                     }),
             ])
             ->filters([
-                //
+                \Filament\Tables\Filters\SelectFilter::make('department_id')
+                    ->label('Department')
+                    ->relationship('department', 'name'),
+                \Filament\Tables\Filters\SelectFilter::make('status')
+                    ->options([
+                        'active' => 'Active',
+                        'inactive' => 'Inactive',
+                        'on_leave' => 'On Leave',
+                    ]),
             ])
             ->actions([
                 EditAction::make(),

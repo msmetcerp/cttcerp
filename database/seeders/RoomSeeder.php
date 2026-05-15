@@ -12,13 +12,34 @@ class RoomSeeder extends Seeder
      */
     public function run(): void
     {
-        $rooms = [
-            ['code' => 'LAB-1', 'name' => 'Computer Lab 1', 'capacity' => 30],
-            ['code' => 'LAB-2', 'name' => 'Computer Lab 2', 'capacity' => 30],
-            ['code' => 'LAB-3', 'name' => 'Networking Lab', 'capacity' => 25],
-            ['code' => 'LH-101', 'name' => 'Lecture Hall 1', 'capacity' => 60],
-            ['code' => 'LH-102', 'name' => 'Lecture Hall 2', 'capacity' => 60],
-        ];
+        $rooms = [];
+
+        // MAIN BUILDING HAVING LAB 1 TO LAB 30
+        for ($i = 1; $i <= 30; $i++) {
+            $rooms[] = [
+                'code' => 'LAB-' . $i,
+                'name' => 'Lab ' . $i . ' (Main Building)',
+                'capacity' => 30,
+            ];
+        }
+
+        // ELECTRONICS BLOCK HAVING EB-1 TO EB-30
+        for ($i = 1; $i <= 30; $i++) {
+            $rooms[] = [
+                'code' => 'EB-' . $i,
+                'name' => 'Electronics Block ' . $i,
+                'capacity' => 30,
+            ];
+        }
+
+        // DDUGKY HAVING DDU-31 TO DDU-37
+        for ($i = 31; $i <= 37; $i++) {
+            $rooms[] = [
+                'code' => 'DDU-' . $i,
+                'name' => 'DDUGKY ' . $i,
+                'capacity' => 30,
+            ];
+        }
 
         foreach ($rooms as $room) {
             \App\Models\Room::firstOrCreate(
@@ -26,7 +47,7 @@ class RoomSeeder extends Seeder
                 [
                     'name' => $room['name'],
                     'capacity' => $room['capacity'],
-                    'type' => str_contains(strtolower($room['name']), 'lab') ? 'lab' : 'classroom'
+                    'type' => 'lab'
                 ]
             );
         }

@@ -15,7 +15,9 @@ class Employee extends Model
         'reports_to_id',
         'joining_date',
         'salary',
-        'status'
+        'status',
+        'gender',
+        'phone',
     ];
 
     protected $casts = [

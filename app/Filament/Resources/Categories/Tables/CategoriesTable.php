@@ -18,8 +18,6 @@ class CategoriesTable
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('slug'),
-                TextColumn::make('type')
-                    ->badge(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

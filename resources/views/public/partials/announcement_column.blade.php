@@ -1,0 +1,47 @@
+@php $data = $dataByCentre[$centre->id]; @endphp
+<h2 class="section-title">{{ strtoupper($centre->name) }}</h2>
+
+<div class="divide-y divide-zinc-800">
+    @forelse($data['rooms'] as $item)
+        <div class="lab-card {{ !empty($item['submissions']) ? 'from-form' : (!$item['running_schedules']->isEmpty() ? 'running' : 'available') }}">
+            <div class="room-name">
+                <span>{{ $item['room']->name }}</span>
+                @if(!empty($item['submissions']))
+                    <span class="status-badge status-form">From ERP ({{ count($item['submissions']) }})</span>
+                @elseif(!$item['running_schedules']->isEmpty())
+                    <span class="status-badge status-running">Occupied ({{ $item['running_schedules']->count() }})</span>
+                @endif
+            </div>
+
+            @if(!empty($item['submissions']))
+                @foreach($item['submissions'] as $sub)
+                    <div class="{{ !$loop->first ? 'entry-divider' : '' }}">
+                        <div class="subject-name text-blue-400">{{ strtoupper($sub->content['q_3'] ?? 'COURSE NOT SPECIFIED') }}</div>
+                        <div class="details space-y-1">
+                            <div><span class="text-zinc-500">FACULTY:</span> {{ $sub->content['q_1'] ?? 'N/A' }}</div>
+                            <div><span class="text-zinc-500">SHIFT:</span> {{ $sub->content['q_2'] ?? 'N/A' }}</div>
+                            <div class="text-yellow-500 font-bold">TRAINEES: {{ $sub->content['q_4'] ?? '0' }}</div>
+                            <div class="text-[10px] text-zinc-600 italic">Reported at {{ $sub->created_at->format('H:i') }}</div>
+                        </div>
+                    </div>
+                @endforeach
+            @elseif(!$item['running_schedules']->isEmpty())
+                @foreach($item['running_schedules'] as $sched)
+                    <div class="{{ !$loop->first ? 'entry-divider' : '' }}">
+                        <div class="subject-name">{{ $sched->subject->name }}</div>
+                        <div class="details">
+                            <div>Time: {{ \Carbon\Carbon::parse($sched->timeSlot->start_time)->format('H:i') }} - {{ \Carbon\Carbon::parse($sched->timeSlot->end_time)->format('H:i') }}</div>
+                            <div>Faculty: {{ $sched->faculty->name }}</div>
+                            <div>Batch: {{ $sched->batch ?? 'N/A' }}</div>
+                        </div>
+                    </div>
+                @endforeach
+            @else
+                <div class="details text-zinc-700 italic">No classes running</div>
+            @endif
+        </div>
+    @empty
+        <div class="p-8 text-center text-zinc-600">No rooms configured for this center.</div>
+    @endforelse
+</div>
+<div class="h-32"></div>

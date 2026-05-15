@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 class Category extends Model
 {
-    protected $fillable = ['name', 'slug', 'type'];
+    protected $fillable = ['name', 'slug'];
 
     protected static function boot()
     {

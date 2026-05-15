@@ -13,49 +13,80 @@ class EmployeeForm
     {
         return $schema
             ->components([
-                Select::make('user_id')
-                    ->relationship('user', 'name')
-                    ->required()
-                    ->searchable()
-                    ->preload()
-                    ->createOptionForm([
-                        TextInput::make('name')->required(),
-                        TextInput::make('email')->email()->required()->unique('users', 'email'),
-                        TextInput::make('password')->password()->required()->default('password')->dehydrateStateUsing(fn ($state) => bcrypt($state)),
+                \Filament\Schemas\Components\Section::make('User Account')
+                    ->description('Manage the user credentials and basic information.')
+                    ->relationship('user')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('name')
+                            ->required()
+                            ->maxLength(255),
+                        TextInput::make('email')
+                            ->email()
+                            ->required()
+                            ->unique('users', 'email', ignoreRecord: true)
+                            ->maxLength(255),
+                        TextInput::make('username')
+                            ->required()
+                            ->unique('users', 'username', ignoreRecord: true)
+                            ->maxLength(255),
                         Select::make('roles')
                             ->multiple()
                             ->relationship('roles', 'name')
                             ->preload(),
+                        TextInput::make('password')
+                            ->password()
+                            ->required()
+                            ->visibleOn('create')
+                            ->default('password')
+                            ->dehydrateStateUsing(fn ($state) => bcrypt($state)),
                     ]),
-                TextInput::make('employee_id')
-                    ->label('Employee ID / Faculty Code')
-                    ->required()
-                    ->unique(ignoreRecord: true),
-                Select::make('department_id')
-                    ->relationship('department', 'name')
-                    ->required(),
-                Select::make('designation_id')
-                    ->relationship('designation', 'title')
-                    ->required(),
-                Select::make('reports_to_id')
-                    ->label('Reports To (Manager/Coordinator)')
-                    ->relationship('reportsTo', 'name')
-                    ->searchable()
-                    ->preload(),
-                DatePicker::make('joining_date')
-                    ->required()
-                    ->default(now()),
-                TextInput::make('salary')
-                    ->numeric()
-                    ->prefix('$'),
-                Select::make('status')
-                    ->options([
-                        'active' => 'Active',
-                        'inactive' => 'Inactive',
-                        'on_leave' => 'On Leave',
-                    ])
-                    ->default('active')
-                    ->required(),
+
+                \Filament\Schemas\Components\Section::make('Employee Details')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('employee_id')
+                            ->label('Employee ID / Faculty Code')
+                            ->required()
+                            ->unique(ignoreRecord: true),
+                        Select::make('department_id')
+                            ->relationship('department', 'name')
+                            ->required()
+                            ->searchable()
+                            ->preload(),
+                        Select::make('designation_id')
+                            ->relationship('designation', 'title')
+                            ->required()
+                            ->searchable()
+                            ->preload(),
+                        Select::make('reports_to_id')
+                            ->label('Reports To (Manager/Coordinator)')
+                            ->relationship('reportsTo', 'name')
+                            ->searchable()
+                            ->preload(),
+                        DatePicker::make('joining_date')
+                            ->required()
+                            ->default(now()),
+                        TextInput::make('salary')
+                            ->numeric()
+                            ->prefix('$'),
+                        Select::make('status')
+                            ->options([
+                                'active' => 'Active',
+                                'inactive' => 'Inactive',
+                                'on_leave' => 'On Leave',
+                            ])
+                            ->default('active')
+                            ->required(),
+                        Select::make('gender')
+                            ->options([
+                                'Male' => 'Male',
+                                'Female' => 'Female',
+                                'Other' => 'Other',
+                            ]),
+                        TextInput::make('phone')
+                            ->tel(),
+                    ]),
             ]);
     }
 }

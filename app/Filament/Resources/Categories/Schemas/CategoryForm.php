@@ -23,14 +23,6 @@ class CategoryForm
                     ->dehydrated()
                     ->required()
                     ->unique(ignoreRecord: true),
-                Select::make('type')
-                    ->options([
-                        'asset' => 'Asset Category',
-                        'room' => 'Room Type',
-                        'other' => 'Other',
-                    ])
-                    ->default('asset')
-                    ->required(),
             ]);
     }
 }

@@ -13,7 +13,16 @@ class ModulesTable
     {
         return $table
             ->columns([
-                //
+                \Filament\Tables\Columns\TextColumn::make('name')
+                    ->searchable()
+                    ->sortable(),
+                \Filament\Tables\Columns\TextColumn::make('code')
+                    ->searchable()
+                    ->sortable(),
+                \Filament\Tables\Columns\TextColumn::make('course.name')
+                    ->label('Course')
+                    ->searchable()
+                    ->sortable(),
             ])
             ->filters([
                 //

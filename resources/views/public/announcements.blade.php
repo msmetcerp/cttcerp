@@ -103,7 +103,7 @@
     </style>
 </head>
 <body>
-    <div class="grid grid-cols-1 lg:grid-cols-{{ $centers->count() }} h-screen">
+    <div class="grid grid-cols-{{ $centers->count() }} h-screen overflow-x-auto min-w-[1200px] lg:min-w-0">
         @foreach($centers as $centre)
             <div class="centre-column {{ !$loop->last ? 'column-border' : '' }}" id="col-{{ $centre->id }}" data-centre-id="{{ $centre->id }}">
                 @include('public.partials.announcement_column', ['centre' => $centre, 'dataByCentre' => $dataByCentre])

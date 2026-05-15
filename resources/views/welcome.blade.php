@@ -3,7 +3,20 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>CTTC ERP Portal</title>
+    
+    <!-- SEO Metadata -->
+    <title>CTTC ERP Portal - Central Tool Room & Training Centre</title>
+    <meta name="description" content="Official ERP Portal for Central Tool Room & Training Centre (CTTC). Manage academics, student records, faculty distributions, and NCVET reporting in one unified enterprise platform.">
+    <meta name="keywords" content="CTTC ERP, Central Tool Room, Academic Management System, NCVET Reporting, Faculty Management, Training Centre Portal">
+    <meta name="author" content="CTTC IT Department">
+    <link rel="canonical" href="{{ url()->current() }}">
+    
+    <!-- Open Graph / Social Media -->
+    <meta property="og:title" content="CTTC ERP Portal">
+    <meta property="og:description" content="Unified enterprise platform for Central Tool Room & Training Centre academics and management.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="{{ url('/') }}">
+    <meta property="og:image" content="{{ asset('images/og_image.jpg') }}">
     
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,10 +33,9 @@
     <style>
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #F8FAFC; /* Slate 50 */
-            color: #0F172A; /* Slate 900 */
+            background-color: #F8FAFC;
+            color: #0F172A;
         }
-        
         .animated-bg {
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -31,28 +43,24 @@
             overflow: hidden;
             background: #F8FAFC;
         }
-        
         .blob {
             position: absolute;
             filter: blur(90px);
             opacity: 0.5;
             animation: float 25s infinite ease-in-out alternate;
         }
-        
         .blob-1 {
             top: -10%; left: -10%;
             width: 50vw; height: 50vw;
-            background: #DBEAFE; /* Blue 100 */
+            background: #DBEAFE;
             animation-delay: 0s;
         }
-        
         .blob-2 {
             bottom: -10%; right: -10%;
             width: 40vw; height: 40vw;
-            background: #E0E7FF; /* Indigo 100 */
+            background: #E0E7FF;
             animation-delay: -5s;
         }
-        
         @keyframes float {
             0% { transform: translate(0, 0) scale(1); }
             100% { transform: translate(3%, 8%) scale(1.05); }
@@ -61,31 +69,27 @@
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-blue-200 selection:text-blue-900">
 
-    <!-- Subtle Background Animation -->
     <div class="animated-bg">
         <div class="blob blob-1 rounded-full"></div>
         <div class="blob blob-2 rounded-full"></div>
     </div>
 
-    <!-- Minimal Header -->
+    <!-- Header -->
     <header class="w-full p-6 md:p-10 flex justify-between items-center absolute top-0 z-10">
         <div class="flex items-center gap-3">
-            <img src="{{ asset('images/cttc_logo.png') }}" alt="CTTC Logo" class="w-12 h-12 object-contain" />
+            <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xl shadow-lg">C</div>
             <span class="font-semibold tracking-tight text-[#0F172A] text-xl">CTTC ERP</span>
         </div>
         
         <nav class="flex gap-6 items-center">
-            @if (Route::has('login'))
-                @auth
-                    <a href="{{ url('/dashboard') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">Dashboard</a>
-                @else
-                    <a href="{{ route('login') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors hidden sm:block">Log in</a>
-                @endauth
-            @endif
+            @auth
+                <a href="{{ url('/admin') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors">Go to Dashboard</a>
+            @else
+                <a href="{{ url('/admin/login') }}" class="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors hidden sm:block">Log in</a>
+            @endauth
         </nav>
     </header>
 
-    <!-- Main Content Area -->
     <main class="flex-grow flex items-center justify-center px-6 relative z-0 py-24">
         <div class="max-w-5xl w-full text-center flex flex-col items-center">
             
@@ -100,37 +104,32 @@
 
             <!-- Headline -->
             <h1 class="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight text-[#0F172A] mb-6 leading-[1.1]">
-                Centralized <br class="hidden sm:block" />
-                <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-indigo-600">Resource Planning.</span>
+                Unified <br class="hidden sm:block" />
+                <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-700 to-indigo-600 text-shadow-sm">Resource Planning.</span>
             </h1>
             
-            <!-- Subtitle -->
             <p class="text-lg md:text-xl text-slate-500 mb-12 max-w-2xl mx-auto font-normal leading-relaxed">
-                The unified enterprise platform for CTTC. Manage academics, NCVET reporting, faculties, and course distributions with absolute precision.
+                Empowering CTTC with absolute precision in academic management, faculty distribution, and NCVET compliance reporting.
             </p>
 
-            <!-- Call to Action -->
+            <!-- CTA -->
             <div class="flex flex-col sm:flex-row gap-4 justify-center items-center w-full sm:w-auto mb-16">
-                @if (Route::has('login'))
-                    @auth
-                        <a href="{{ url('/dashboard') }}" class="group relative px-8 py-4 bg-[#0F172A] text-white rounded-lg font-medium overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-xl w-full sm:w-auto flex items-center justify-center gap-2">
-                            <span>Enter Workspace</span>
-                            <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                            </svg>
-                        </a>
-                    @else
-                        <a href="{{ route('login') }}" class="group relative px-8 py-4 bg-[#0F172A] text-white rounded-lg font-medium overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-xl w-full sm:w-auto flex items-center justify-center gap-2">
-                            <span>Access Portal</span>
-                            <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                            </svg>
-                        </a>
-                    @endauth
-                @endif
+                <a href="{{ url('/admin/login') }}" class="group relative px-8 py-4 bg-[#0F172A] text-white rounded-lg font-medium overflow-hidden transition-all hover:-translate-y-0.5 hover:shadow-xl w-full sm:w-auto flex items-center justify-center gap-2">
+                    <span>{{ Auth::check() ? 'Go to Dashboard' : 'Login to Portal' }}</span>
+                    <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                    </svg>
+                </a>
+                <a href="{{ url('/current-announcement') }}" class="px-8 py-4 bg-white text-slate-700 border border-slate-200 rounded-lg font-medium hover:bg-slate-50 transition-colors w-full sm:w-auto flex items-center justify-center gap-2">
+                    <span>Live Announcements</span>
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                    </span>
+                </a>
             </div>
 
-            <!-- ERP Modules Minimal Display -->
+            <!-- Features -->
             <div class="grid grid-cols-2 md:grid-cols-4 gap-6 w-full max-w-4xl mx-auto border-t border-slate-200/60 pt-12">
                 <div class="flex flex-col items-center text-center">
                     <div class="w-12 h-12 rounded-full bg-blue-50 flex items-center justify-center text-blue-600 mb-4 shadow-sm border border-blue-100">
@@ -139,7 +138,6 @@
                         </svg>
                     </div>
                     <h3 class="text-sm font-semibold text-slate-800">Academics</h3>
-                    <p class="text-xs text-slate-500 mt-1">Courses & Batches</p>
                 </div>
                 
                 <div class="flex flex-col items-center text-center">
@@ -149,7 +147,6 @@
                         </svg>
                     </div>
                     <h3 class="text-sm font-semibold text-slate-800">Assessments</h3>
-                    <p class="text-xs text-slate-500 mt-1">Exams & Tabulation</p>
                 </div>
 
                 <div class="flex flex-col items-center text-center">
@@ -159,7 +156,6 @@
                         </svg>
                     </div>
                     <h3 class="text-sm font-semibold text-slate-800">Faculty</h3>
-                    <p class="text-xs text-slate-500 mt-1">Role Management</p>
                 </div>
 
                 <div class="flex flex-col items-center text-center">
@@ -169,16 +165,14 @@
                         </svg>
                     </div>
                     <h3 class="text-sm font-semibold text-slate-800">Reporting</h3>
-                    <p class="text-xs text-slate-500 mt-1">NCVET & Analytics</p>
                 </div>
             </div>
             
         </div>
     </main>
 
-    <!-- Minimal Footer -->
     <footer class="w-full p-8 text-center text-sm text-slate-400 font-normal z-10 relative mt-10">
-        &copy; {{ date('Y') }} CTTC ERP. All rights reserved. v{{ app()->version() }}
+        &copy; {{ date('Y') }} Central Tool Room & Training Centre. All rights reserved.
     </footer>
 
 </body>

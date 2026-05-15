@@ -1,5 +1,8 @@
 @php $data = $dataByCentre[$centre->id]; @endphp
-<h2 class="section-title">{{ strtoupper($centre->name) }}</h2>
+<h2 class="section-title">
+    <img src="{{ asset('images/cttc_logo.png') }}" alt="Logo" />
+    {{ strtoupper($centre->name) }}
+</h2>
 
 <div class="divide-y divide-zinc-800">
     @forelse($data['rooms'] as $item)

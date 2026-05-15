@@ -10,6 +10,7 @@
     <meta name="keywords" content="CTTC ERP, Central Tool Room, Academic Management System, NCVET Reporting, Faculty Management, Training Centre Portal">
     <meta name="author" content="CTTC IT Department">
     <link rel="canonical" href="{{ url()->current() }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/cttc_logo.png') }}">
     
     <!-- Open Graph / Social Media -->
     <meta property="og:title" content="CTTC ERP Portal">
@@ -77,7 +78,7 @@
     <!-- Header -->
     <header class="w-full p-6 md:p-10 flex justify-between items-center absolute top-0 z-10">
         <div class="flex items-center gap-3">
-            <div class="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-xl shadow-lg">C</div>
+            <img src="{{ asset('images/cttc_logo.png') }}" alt="CTTC Logo" class="w-12 h-12 object-contain" />
             <span class="font-semibold tracking-tight text-[#0F172A] text-xl">CTTC ERP</span>
         </div>
         

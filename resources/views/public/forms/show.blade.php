@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $form->title }} - Academic ERP</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/cttc_logo.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <link href="{{ asset('css/tom-select.css') }}" rel="stylesheet">
@@ -30,8 +31,14 @@
             </div>
         @else
             <div class="card form-header">
-                <div class="flex justify-between items-start mb-2">
-                    <h1 class="text-3xl font-bold text-gray-900">{{ $form->title }}</h1>
+                <div class="flex items-center gap-4 mb-4">
+                    <img src="{{ asset('images/cttc_logo.png') }}" alt="CTTC Logo" class="w-12 h-12 object-contain" />
+                    <div>
+                        <h1 class="text-3xl font-bold text-gray-900">{{ $form->title }}</h1>
+                        <p class="text-gray-500 text-sm">CTTC ERP Portal</p>
+                    </div>
+                </div>
+                <div class="flex justify-end items-start mb-2">
                     @auth
                         <div class="text-xs text-gray-500 text-right">
                             Logged in as<br><span class="font-semibold text-purple-700">{{ auth()->user()->name }}</span>

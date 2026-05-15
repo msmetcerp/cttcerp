@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Live Lab Status - CTTC ERP</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/cttc_logo.png') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;700&display=swap" rel="stylesheet">
     <style>
@@ -15,15 +16,24 @@
         }
         .section-title {
             color: #ffd700;
-            font-size: 2rem;
+            font-size: 1.8rem;
             font-weight: 700;
             text-align: center;
-            padding: 1.5rem 0;
+            padding: 1.25rem 0.5rem;
             background: #111;
             border-bottom: 2px solid #ffd700;
             position: sticky;
             top: 0;
             z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+        .section-title img {
+            width: 32px;
+            height: 32px;
+            object-contain;
         }
         .centre-column {
             height: 100vh;

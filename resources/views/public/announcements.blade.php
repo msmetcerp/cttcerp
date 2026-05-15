@@ -76,7 +76,7 @@
             text-transform: uppercase;
         }
         .status-running { background: #ff0000; color: #fff; animation: pulse 2s infinite; }
-        .status-form { background: #0099ff; color: #fff; }
+        .status-form { background: #ff0000; color: #fff; animation: pulse 1s infinite; }
         
         @keyframes pulse {
             0% { opacity: 1; }

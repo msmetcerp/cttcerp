@@ -10,7 +10,7 @@
             <div class="room-name">
                 <span>{{ $item['room']->name }}</span>
                 @if(!empty($item['submissions']))
-                    <span class="status-badge status-form">From ERP ({{ count($item['submissions']) }})</span>
+                    <span class="status-badge status-form">LIVE ({{ count($item['submissions']) }})</span>
                 @elseif(!$item['running_schedules']->isEmpty())
                     <span class="status-badge status-running">Occupied ({{ $item['running_schedules']->count() }})</span>
                 @endif

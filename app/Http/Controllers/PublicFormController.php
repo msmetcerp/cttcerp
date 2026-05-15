@@ -17,8 +17,9 @@ class PublicFormController extends Controller
             return redirect('/admin/login');
         }
 
-        // Security check for Capacity Planning: Must have Room Number in URL
-        if ($slug === 'cttc-capacity-planning' && !$request->has('q_0')) {
+        // Security check for Capacity Planning: Must have Room Number in URL (except for Super Admins)
+        $isSuperAdmin = auth()->check() && auth()->user()->hasRole('super_admin');
+        if ($slug === 'cttc-capacity-planning' && !$request->has('q_0') && !$isSuperAdmin) {
             return redirect('/');
         }
 

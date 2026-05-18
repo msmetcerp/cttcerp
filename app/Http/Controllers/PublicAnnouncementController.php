@@ -40,8 +40,20 @@ class PublicAnnouncementController extends Controller
         $submissionsByRoom = [];
         foreach ($formSubmissions as $submission) {
             $roomName = $submission->content['q_0'] ?? null;
-            if ($roomName) {
-                $submissionsByRoom[$roomName][] = $submission;
+            $startTime = $submission->content['q_3'] ?? null;
+            $endTime = $submission->content['q_4'] ?? null;
+
+            if ($roomName && $startTime && $endTime) {
+                try {
+                    $start = \Carbon\Carbon::parse($todayDate . ' ' . $startTime);
+                    $end = \Carbon\Carbon::parse($todayDate . ' ' . $endTime);
+
+                    if ($now->between($start, $end)) {
+                        $submissionsByRoom[$roomName][] = $submission;
+                    }
+                } catch (\Exception $e) {
+                    // Skip if parsing fails
+                }
             }
         }
 

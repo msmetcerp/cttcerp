@@ -139,7 +139,20 @@
             document.querySelectorAll('.centre-column').forEach(column => {
                 let currentScroll = 0;
                 let isPaused = false;
+                let isManuallyPaused = false;
                 
+                column.style.cursor = 'pointer';
+                
+                column.addEventListener('click', () => {
+                    isManuallyPaused = !isManuallyPaused;
+                    if (isManuallyPaused) {
+                        column.style.border = '2px solid rgba(255, 215, 0, 0.5)';
+                    } else {
+                        column.style.border = 'none';
+                        currentScroll = column.scrollTop; // Sync after resume
+                    }
+                });
+
                 const getScrollStep = () => {
                     const maxScroll = column.scrollHeight - column.clientHeight;
                     // Dynamic speed: Faster for long lists, slower for short ones.
@@ -150,7 +163,12 @@
                 let scrollStep = getScrollStep();
                 
                 const scrollFunc = async () => {
+                    if (isManuallyPaused) {
+                        currentScroll = column.scrollTop;
+                        return;
+                    }
                     if (isPaused) return;
+                    
                     const maxScroll = column.scrollHeight - column.clientHeight;
                     
                     if (maxScroll <= 0) {

@@ -40,6 +40,7 @@ class AdminPanelProvider extends PanelProvider
                 Report::class,
                 CttcCapacityPlanningReport::class,
             ])
+            ->profile()
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
                 AccountWidget::class,

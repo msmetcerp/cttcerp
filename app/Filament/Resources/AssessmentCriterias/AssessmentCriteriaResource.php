@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\AssessmentCriterias;
 
+use App\Filament\Resources\Concerns\SkillGapSetupResource;
 use App\Filament\Resources\AssessmentCriterias\Pages\CreateAssessmentCriteria;
 use App\Filament\Resources\AssessmentCriterias\Pages\EditAssessmentCriteria;
 use App\Filament\Resources\AssessmentCriterias\Pages\ListAssessmentCriterias;
@@ -16,6 +17,8 @@ use Filament\Tables\Table;
 
 class AssessmentCriteriaResource extends Resource
 {
+    use SkillGapSetupResource;
+
     protected static ?string $model = AssessmentCriteria::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;

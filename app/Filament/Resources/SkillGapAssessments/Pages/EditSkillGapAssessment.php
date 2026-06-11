@@ -3,11 +3,14 @@
 namespace App\Filament\Resources\SkillGapAssessments\Pages;
 
 use App\Filament\Resources\SkillGapAssessments\SkillGapAssessmentResource;
+use App\Support\SkillGapAuthorization;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\Page;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 class EditSkillGapAssessment extends Page
 {
+    use AuthorizesRequests;
     protected static string $resource = SkillGapAssessmentResource::class;
     protected string $view = 'filament.resources.skill-gap-assessments.pages.edit-skill-gap-assessment';
 
@@ -16,6 +19,7 @@ class EditSkillGapAssessment extends Page
     public function mount($record): void
     {
         $this->record = \App\Models\SkillGapAssessment::findOrFail($record);
+        $this->authorize('view', $this->record);
     }
 
     protected function getHeaderActions(): array
@@ -23,6 +27,7 @@ class EditSkillGapAssessment extends Page
         return [
             DeleteAction::make()
                 ->record($this->record)
+                ->visible(fn () => SkillGapAuthorization::isSuperAdmin(auth()->user()))
                 ->successRedirectUrl(SkillGapAssessmentResource::getUrl('index')),
         ];
     }

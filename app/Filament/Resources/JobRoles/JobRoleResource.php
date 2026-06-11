@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\JobRoles;
 
+use App\Filament\Resources\Concerns\SkillGapSetupResource;
 use App\Filament\Resources\JobRoles\Pages\CreateJobRole;
 use App\Filament\Resources\JobRoles\Pages\EditJobRole;
 use App\Filament\Resources\JobRoles\Pages\ListJobRoles;
@@ -16,6 +17,8 @@ use Filament\Tables\Table;
 
 class JobRoleResource extends Resource
 {
+    use SkillGapSetupResource;
+
     protected static ?string $model = JobRole::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;

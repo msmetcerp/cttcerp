@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\VendorEmployees;
 
+use App\Filament\Resources\Concerns\SkillGapSetupResource;
 use App\Filament\Resources\VendorEmployees\Pages\CreateVendorEmployee;
 use App\Filament\Resources\VendorEmployees\Pages\EditVendorEmployee;
 use App\Filament\Resources\VendorEmployees\Pages\ListVendorEmployees;
@@ -16,6 +17,8 @@ use Filament\Tables\Table;
 
 class VendorEmployeeResource extends Resource
 {
+    use SkillGapSetupResource;
+
     protected static ?string $model = VendorEmployee::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;

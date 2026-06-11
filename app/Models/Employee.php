@@ -18,11 +18,15 @@ class Employee extends Model
         'status',
         'gender',
         'phone',
+        'is_skill_gap_assessor',
+        'is_skill_gap_faculty',
     ];
 
     protected $casts = [
         'joining_date' => 'date',
         'salary' => 'decimal:2',
+        'is_skill_gap_assessor' => 'boolean',
+        'is_skill_gap_faculty' => 'boolean',
     ];
 
     public function user(): BelongsTo

@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\Employees\Schemas;
 
-use Filament\Schemas\Schema;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Select;
+use App\Support\SkillGapAuthorization;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Schema;
 
 class EmployeeForm
 {
@@ -86,6 +88,21 @@ class EmployeeForm
                             ]),
                         TextInput::make('phone')
                             ->tel(),
+                    ]),
+
+                \Filament\Schemas\Components\Section::make('Skill Gap Analysis')
+                    ->description('Nominate this employee as an assessor or faculty for skill gap assessments. Only super admins can change these settings.')
+                    ->columns(2)
+                    ->visible(fn () => SkillGapAuthorization::canManageSetup(auth()->user()))
+                    ->schema([
+                        Toggle::make('is_skill_gap_assessor')
+                            ->label('Nominated Assessor')
+                            ->helperText('Can create and edit their own skill gap assessments.')
+                            ->dehydrated(fn () => SkillGapAuthorization::canManageSetup(auth()->user())),
+                        Toggle::make('is_skill_gap_faculty')
+                            ->label('Nominated Faculty')
+                            ->helperText('Faculty members nominated to conduct skill gap assessments.')
+                            ->dehydrated(fn () => SkillGapAuthorization::canManageSetup(auth()->user())),
                     ]),
             ]);
     }

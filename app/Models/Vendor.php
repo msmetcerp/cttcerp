@@ -27,4 +27,9 @@ class Vendor extends Model
     {
         return $this->hasMany(VendorEmployee::class);
     }
+
+    public function skillGapAssignments()
+    {
+        return $this->hasMany(VendorSkillGapAssignment::class);
+    }
 }

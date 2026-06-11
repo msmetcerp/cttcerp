@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Vendors;
 
+use App\Filament\Resources\Concerns\SkillGapSetupResource;
 use App\Filament\Resources\Vendors\Pages\CreateVendor;
 use App\Filament\Resources\Vendors\Pages\EditVendor;
 use App\Filament\Resources\Vendors\Pages\ListVendors;
@@ -16,6 +17,8 @@ use Filament\Tables\Table;
 
 class VendorResource extends Resource
 {
+    use SkillGapSetupResource;
+
     protected static ?string $model = Vendor::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
@@ -33,7 +36,7 @@ class VendorResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            RelationManagers\SkillGapAssignmentsRelationManager::class,
         ];
     }
 

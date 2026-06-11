@@ -1,0 +1,279 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\SkillGapAssessment;
+use App\Models\User;
+use App\Models\VendorSkillGapAssignment;
+
+class SkillGapAuthorization
+{
+    public const SETUP_RESOURCES = [
+        'Vendor',
+        'VendorEmployee',
+        'JobRole',
+        'AssessmentCriteria',
+        'SkillCategory',
+        'SpecificSkill',
+    ];
+
+    public static function isSuperAdmin(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return $user->hasRole(['super_admin', 'Super Admin', 'Admin']);
+    }
+
+    public static function isNominatedAssessor(?User $user): bool
+    {
+        if (!$user || self::isSuperAdmin($user)) {
+            return false;
+        }
+
+        return (bool) $user->employee?->is_skill_gap_assessor;
+    }
+
+    public static function isNominatedFaculty(?User $user): bool
+    {
+        if (!$user || self::isSuperAdmin($user)) {
+            return false;
+        }
+
+        return (bool) $user->employee?->is_skill_gap_faculty;
+    }
+
+    public static function canManageSetup(?User $user): bool
+    {
+        return self::isSuperAdmin($user);
+    }
+
+    public static function hasShieldPermission(?User $user, string $permission): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        return $user->can($permission);
+    }
+
+    public static function hasAnySetupPermission(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        foreach (self::SETUP_RESOURCES as $resource) {
+            if ($user->can("ViewAny:{$resource}")) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static function canAccessSetupResource(?User $user, string $resource, string $action = 'viewAny'): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        $permission = match ($action) {
+            'view' => "View:{$resource}",
+            'create' => "Create:{$resource}",
+            'update' => "Update:{$resource}",
+            'delete' => "Delete:{$resource}",
+            'deleteAny' => "DeleteAny:{$resource}",
+            'restore' => "Restore:{$resource}",
+            'forceDelete' => "ForceDelete:{$resource}",
+            'forceDeleteAny' => "ForceDeleteAny:{$resource}",
+            'restoreAny' => "RestoreAny:{$resource}",
+            'replicate' => "Replicate:{$resource}",
+            'reorder' => "Reorder:{$resource}",
+            default => "ViewAny:{$resource}",
+        };
+
+        return $user->can($permission);
+    }
+
+    public static function hasAssignedAssessments(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return VendorSkillGapAssignment::query()
+            ->where('assessor_id', $user->id)
+            ->exists();
+    }
+
+    public static function hasReleasedAssessments(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return VendorSkillGapAssignment::query()
+            ->where('assessor_id', $user->id)
+            ->whereNotNull('signed_at')
+            ->whereIn('status', ['released', 'completed'])
+            ->exists();
+    }
+
+    public static function canAssess(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        if (self::hasAssignedAssessments($user)) {
+            return true;
+        }
+
+        if (self::isNominatedAssessor($user) || self::isNominatedFaculty($user)) {
+            return true;
+        }
+
+        return $user->can('ViewAny:SkillGapAssessment')
+            || $user->can('Create:SkillGapAssessment');
+    }
+
+    public static function canAccessSkillGapPanel(?User $user): bool
+    {
+        return self::canAssess($user)
+            || self::hasAnySetupPermission($user)
+            || self::hasAssignedAssessments($user);
+    }
+
+    public static function ensureAssessorPanelAccess(User $user): void
+    {
+        $roleName = 'panel_user';
+
+        if (!\Spatie\Permission\Models\Role::query()->where('name', $roleName)->exists()) {
+            \Spatie\Permission\Models\Role::firstOrCreate([
+                'name' => $roleName,
+                'guard_name' => config('auth.defaults.guard', 'web'),
+            ]);
+        }
+
+        if (!$user->hasRole($roleName)) {
+            $user->assignRole($roleName);
+        }
+    }
+
+    public static function canViewAssessment(?User $user, SkillGapAssessment $assessment): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        if ((int) $assessment->assessor_id === (int) $user->id) {
+            return true;
+        }
+
+        return VendorSkillGapAssignment::query()
+            ->where('assessor_id', $user->id)
+            ->where('skill_gap_assessment_id', $assessment->id)
+            ->exists();
+    }
+
+    public static function canEditVendorEmployeeDetails(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        return $user->can('Update:VendorEmployee');
+    }
+
+    public static function canEditVendorEmployeePhoto(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        if ($user->can('Update:VendorEmployee')) {
+            return true;
+        }
+
+        if (self::canAssess($user)) {
+            return true;
+        }
+
+        return $user->hasRole(['Skill Gap Assessor', 'Skill Gap Faculty']);
+    }
+
+    public static function assessorUserOptions(): array
+    {
+        return User::query()
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->all();
+    }
+
+    public static function canManageAssignments(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return self::isSuperAdmin($user)
+            || $user->can('Update:Vendor')
+            || $user->can('Create:Vendor');
+    }
+
+    public static function canModifyAssessment(?User $user, SkillGapAssessment $assessment): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        $canUpdate = $user->can('Update:SkillGapAssessment')
+            || self::isNominatedAssessor($user)
+            || self::isNominatedFaculty($user)
+            || self::hasAssignedAssessments($user);
+
+        if (!$canUpdate) {
+            return false;
+        }
+
+        if ($assessment->assessor_id === null) {
+            return true;
+        }
+
+        return (int) $assessment->assessor_id === (int) $user->id;
+    }
+}

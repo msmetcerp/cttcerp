@@ -215,6 +215,13 @@
     border-bottom: 1px solid #1a3c8f;
     background: #f8f8f8;
 }
+.sga-wrapper .sga-emp-input.sga-emp-readonly,
+.sga-wrapper .sga-emp-input.sga-emp-readonly:focus {
+    border-bottom: none;
+    background: transparent;
+    cursor: default;
+    pointer-events: none;
+}
 .sga-wrapper .sga-only-print {
     display: none;
 }
@@ -773,6 +780,12 @@
 
     {{-- ===== STEP 1: VENDOR + DATE SELECTOR ===== --}}
     <div class="sga-emp-selector">
+        @if($assignmentLocked)
+            <label>Vendor:</label>
+            <span style="font-weight:bold;">{{ $vendor?->name ?? '—' }}</span>
+            <label>Employee:</label>
+            <span style="font-weight:bold;">{{ $empName ?? '—' }}</span>
+        @else
         <label>Select Vendor:</label>
         <select wire:model.live="vendorId">
             <option value="">-- Select Vendor --</option>
@@ -789,6 +802,7 @@
                 <option value="{{ $emp->id }}">{{ $emp->name }} {{ $emp->employee_ref_no ? '(' . $emp->employee_ref_no . ')' : '' }}</option>
             @endforeach
         </select>
+        @endif
         @endif
 
         @if($employee)
@@ -834,23 +848,23 @@
         <div class="sga-emp-col">
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Employee Ref. No :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empRefNo" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empRefNo" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empRefNo ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Employee Name :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empName" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empName" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empName ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Gate Pass No :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empGatePassNo" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empGatePassNo" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empGatePassNo ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Gender :</label>
                 <div class="sga-no-print" style="width:100%;">
-                    <select wire:model="empGender" class="sga-emp-input sga-bp-select" style="max-width:100%;">
+                    <select wire:model="empGender" class="sga-emp-input sga-bp-select{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}" style="max-width:100%;"@if(!$canEditEmployeeDetails) disabled @endif>
                         <option value="">Select</option>
                         <option value="Male">Male</option>
                         <option value="Female">Female</option>
@@ -861,12 +875,12 @@
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Basic Qualification :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empBasicQualification" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empBasicQualification" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empBasicQualification ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Grade :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empGrade" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empGrade" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empGrade ?? 'N/A' }}</span>
             </div>
         </div>
@@ -890,22 +904,22 @@
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Plant Area / Location :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empPlantAreaLocation" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empPlantAreaLocation" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empPlantAreaLocation ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Department :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empDepartment" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empDepartment" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empDepartment ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Designation :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empDesignation" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empDesignation" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empDesignation ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Trade :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empTrade" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empTrade" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empTrade ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
@@ -931,23 +945,23 @@
         <div class="sga-emp-col">
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>ID Type :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empIdType" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empIdType" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empIdType ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>ID Proof No :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empIdProofNo" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empIdProofNo" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empIdProofNo ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Phone Number :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empPhoneNumber" class="sga-emp-input"></div>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empPhoneNumber" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
                 <span class="sga-only-print">{{ $empPhoneNumber ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell sga-flex-1" style="align-items: flex-start;">
                 <label>Address :</label>
                 <div class="sga-no-print" style="width:100%;">
-                    <textarea wire:model="empAddress" class="sga-emp-input" style="min-height:40px; resize:vertical;"></textarea>
+                    <textarea wire:model="empAddress" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}" style="min-height:40px; resize:vertical;"@if(!$canEditEmployeeDetails) readonly @endif></textarea>
                 </div>
                 <span class="sga-only-print">{{ $empAddress ?? 'N/A' }}</span>
             </div>
@@ -962,6 +976,7 @@
                 <div class="sga-photo-placeholder">No<br>Photo</div>
             @endif
 
+            @if($canEditEmployeePhoto)
             <div class="sga-photo-controls" style="position: absolute; bottom: 4px; left: 0; width: 100%; display: flex; justify-content: center; gap: 4px;">
                 <label style="cursor: pointer; background: rgba(26,60,143,0.85); color: #fff; padding: 4px 6px; font-size: 9px; border-radius: 3px; white-space: nowrap; text-align: center;">
                     <span x-show="!isUploadingFile">📁 Upload</span>
@@ -973,6 +988,7 @@
                     📷 Capture
                 </button>
             </div>
+            @endif
         </div>
     </div>
     

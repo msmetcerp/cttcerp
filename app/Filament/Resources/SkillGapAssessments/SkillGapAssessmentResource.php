@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SkillGapAssessments;
 
+use App\Support\SkillGapAuthorization;
 use App\Filament\Resources\SkillGapAssessments\Pages\CreateSkillGapAssessment;
 use App\Filament\Resources\SkillGapAssessments\Pages\EditSkillGapAssessment;
 use App\Filament\Resources\SkillGapAssessments\Pages\ListSkillGapAssessments;
@@ -13,12 +14,72 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class SkillGapAssessmentResource extends Resource
 {
     protected static ?string $model = SkillGapAssessment::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+
+    public static function getNavigationGroup(): ?string
+    {
+        return 'Skill Gap Analysis';
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        $user = auth()->user();
+
+        if (SkillGapAuthorization::isSuperAdmin($user)) {
+            return true;
+        }
+
+        // Assessors use the My Students queue; only show this list after they have submissions.
+        return SkillGapAssessment::query()
+            ->where('assessor_id', $user?->id)
+            ->exists();
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return SkillGapAuthorization::isSuperAdmin(auth()->user())
+            ? 'Skill Gap Assessments'
+            : 'My Assessments';
+    }
+
+    public static function getNavigationSort(): ?int
+    {
+        return 2;
+    }
+
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+
+        return SkillGapAuthorization::isSuperAdmin($user)
+            || SkillGapAuthorization::canAssess($user)
+            || SkillGapAuthorization::hasAssignedAssessments($user);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+        $user = auth()->user();
+
+        if (SkillGapAuthorization::isSuperAdmin($user)) {
+            return $query;
+        }
+
+        if (
+            SkillGapAuthorization::canAssess($user)
+            || SkillGapAuthorization::hasAssignedAssessments($user)
+        ) {
+            return $query->where('assessor_id', $user->id);
+        }
+
+        return $query->whereRaw('0 = 1');
+    }
 
     public static function form(Schema $schema): Schema
     {

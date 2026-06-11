@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SkillGapAssessments\Tables;
 
+use App\Support\SkillGapAuthorization;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -19,6 +20,13 @@ class SkillGapAssessmentsTable
                     ->label('Employee')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('vendorEmployee.vendor.name')
+                    ->label('Vendor')
+                    ->searchable()
+                    ->sortable(),
+                TextColumn::make('vendorEmployee.jobRole.name')
+                    ->label('Job role')
+                    ->placeholder('—'),
                 TextColumn::make('assessment_date')
                     ->date()
                     ->sortable(),
@@ -47,7 +55,8 @@ class SkillGapAssessmentsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->visible(fn () => SkillGapAuthorization::isSuperAdmin(auth()->user())),
                 ]),
             ]);
     }

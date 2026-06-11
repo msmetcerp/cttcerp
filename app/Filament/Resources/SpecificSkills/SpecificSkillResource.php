@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SpecificSkills;
 
+use App\Filament\Resources\Concerns\SkillGapSetupResource;
 use App\Filament\Resources\SpecificSkills\Pages\CreateSpecificSkill;
 use App\Filament\Resources\SpecificSkills\Pages\EditSpecificSkill;
 use App\Filament\Resources\SpecificSkills\Pages\ListSpecificSkills;
@@ -16,6 +17,8 @@ use Filament\Tables\Table;
 
 class SpecificSkillResource extends Resource
 {
+    use SkillGapSetupResource;
+
     protected static ?string $model = SpecificSkill::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;

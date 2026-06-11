@@ -17,15 +17,23 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // Create Roles
         $roles = [
+            'super_admin',
             'Admin',
             'Manager',
             'Course Coordinator',
             'Main Faculty',
             'Assistant Faculty',
+            'Skill Gap Assessor',
+            'panel_user',
         ];
 
+        $guard = config('auth.defaults.guard', 'web');
+
         foreach ($roles as $role) {
-            \Spatie\Permission\Models\Role::firstOrCreate(['name' => $role]);
+            \Spatie\Permission\Models\Role::firstOrCreate([
+                'name' => $role,
+                'guard_name' => $guard,
+            ]);
         }
     }
 }

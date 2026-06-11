@@ -21,7 +21,7 @@ class UserAndEmployeeSeeder extends Seeder
             ['email' => 'admin@cttc.edu.in'],
             ['name' => 'System Admin', 'password' => $password]
         );
-        $adminUser->assignRole('Admin');
+        $adminUser->assignRole(['Admin', 'super_admin']);
         $adminEmp = \App\Models\Employee::firstOrCreate(
             ['user_id' => $adminUser->id],
             ['employee_id' => 'EMP-001', 'department_id' => $adminDept->id ?? null, 'joining_date' => now(), 'status' => 'active']

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SkillCategories;
 
+use App\Filament\Resources\Concerns\SkillGapSetupResource;
 use App\Filament\Resources\SkillCategories\Pages\CreateSkillCategory;
 use App\Filament\Resources\SkillCategories\Pages\EditSkillCategory;
 use App\Filament\Resources\SkillCategories\Pages\ListSkillCategories;
@@ -16,6 +17,8 @@ use Filament\Tables\Table;
 
 class SkillCategoryResource extends Resource
 {
+    use SkillGapSetupResource;
+
     protected static ?string $model = SkillCategory::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;

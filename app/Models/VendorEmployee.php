@@ -25,4 +25,24 @@ class VendorEmployee extends Model
     {
         return $this->hasMany(SkillGapAssessment::class);
     }
+
+    public function skillGapAssignments()
+    {
+        return $this->hasMany(VendorSkillGapAssignment::class);
+    }
+
+    public function assignmentForAssessor(int $assessorId): ?VendorSkillGapAssignment
+    {
+        return $this->skillGapAssignments()
+            ->where('assessor_id', $assessorId)
+            ->first();
+    }
+
+    public function isAssessedByAssessor(int $assessorId): bool
+    {
+        return $this->skillGapAssignments()
+            ->where('assessor_id', $assessorId)
+            ->whereNotNull('skill_gap_assessment_id')
+            ->exists();
+    }
 }

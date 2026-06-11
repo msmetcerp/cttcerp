@@ -2,11 +2,14 @@
 
 namespace App\Livewire;
 
+use App\Support\SkillGapAuthorization;
 use App\Models\JobRole;
 use App\Models\SkillGapAssessment;
 use App\Models\SkillGapAssessmentCriteria;
 use App\Models\VendorEmployee;
 use App\Models\Vendor;
+use App\Models\VendorSkillGapAssignment;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Livewire\Component;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -15,9 +18,14 @@ use Livewire\WithFileUploads;
 
 class SkillGapAssessmentForm extends Component
 {
+    use AuthorizesRequests;
     use WithFileUploads;
 
     public ?int $recordId = null;
+
+    public ?int $assignmentId = null;
+
+    public bool $assignmentLocked = false;
 
     // Step 1: Vendor selection
     public ?int $vendorId = null;
@@ -69,36 +77,75 @@ class SkillGapAssessmentForm extends Component
 
     public function mount()
     {
-        if ($this->recordId) {
-            $assessment = SkillGapAssessment::with(['criteria', 'assessor'])->find($this->recordId);
-            if ($assessment) {
-                $emp = VendorEmployee::find($assessment->vendor_employee_id);
-                $this->vendorId = $emp ? $emp->vendor_id : null;
-                if ($this->vendorId) {
-                    $this->vendor = Vendor::find($this->vendorId);
-                }
+        if ($this->assignmentId) {
+            $assignment = VendorSkillGapAssignment::with(['vendorEmployee.vendor'])->findOrFail($this->assignmentId);
 
-                $this->vendorEmployeeId = $assessment->vendor_employee_id;
-                $this->companyBpName = $assessment->company_bp_name ?? '';
-                $this->assessmentDate = $assessment->assessment_date ? $assessment->assessment_date->format('Y-m-d') : null;
-                $this->strengthObserved = $assessment->strength_observed ?? '';
-                $this->areaOfImprovement = $assessment->area_of_improvement ?? '';
-                $this->overallCompetency = $assessment->overall_competency ?? '';
-                $this->trainingRecommended = $assessment->training_recommended ? '1' : '0';
-                
-                $needs = explode("\n", $assessment->training_needs ?? '');
-                $this->trainingNeeds = $needs[0] ?? '';
-                $this->secondTrainingNeed = $needs[1] ?? '';
-                
-                $this->participantRemarks = $assessment->participant_remarks ?? '';
-                $this->assessorPunchCode = $assessment->assessor?->username
-                    ?? auth()->user()?->username
-                    ?? '';
-
-                $this->loadEmployeeDetails($this->vendorEmployeeId);
-                $this->loadAssessmentCriteria($assessment);
+            if (
+                !SkillGapAuthorization::isSuperAdmin(auth()->user())
+                && (int) $assignment->assessor_id !== (int) auth()->id()
+            ) {
+                abort(403);
             }
+
+            if (!$assignment->isReleased()) {
+                abort(403, 'This assignment has not been signed and released by an admin yet.');
+            }
+
+            if ($assignment->skill_gap_assessment_id) {
+                $this->redirect('/admin/skill-gap-assessments/' . $assignment->skill_gap_assessment_id . '/edit');
+
+                return;
+            }
+
+            $this->authorize('create', SkillGapAssessment::class);
+            $this->assignmentLocked = true;
+            $this->vendorId = $assignment->vendor_id;
+            $this->vendor = Vendor::find($this->vendorId);
+            $this->vendorEmployeeId = $assignment->vendor_employee_id;
+            $this->assessmentDate = now()->format('Y-m-d');
+            $this->assessorPunchCode = auth()->user()?->username ?? '';
+            $this->loadEmployeeDetails($this->vendorEmployeeId);
+
+            if ($this->employee?->job_role_id) {
+                $this->selectedJobRoleId = $this->employee->job_role_id;
+                $this->initialJobRoleId = $this->selectedJobRoleId;
+                $this->loadCriteriaForJobRoleId($this->selectedJobRoleId);
+            }
+
+            return;
+        }
+
+        if ($this->recordId) {
+            $assessment = SkillGapAssessment::with(['criteria', 'assessor'])->findOrFail($this->recordId);
+            $this->authorize('update', $assessment);
+
+            $emp = VendorEmployee::find($assessment->vendor_employee_id);
+            $this->vendorId = $emp ? $emp->vendor_id : null;
+            if ($this->vendorId) {
+                $this->vendor = Vendor::find($this->vendorId);
+            }
+
+            $this->vendorEmployeeId = $assessment->vendor_employee_id;
+            $this->companyBpName = $assessment->company_bp_name ?? '';
+            $this->assessmentDate = $assessment->assessment_date ? $assessment->assessment_date->format('Y-m-d') : null;
+            $this->strengthObserved = $assessment->strength_observed ?? '';
+            $this->areaOfImprovement = $assessment->area_of_improvement ?? '';
+            $this->overallCompetency = $assessment->overall_competency ?? '';
+            $this->trainingRecommended = $assessment->training_recommended ? '1' : '0';
+
+            $needs = explode("\n", $assessment->training_needs ?? '');
+            $this->trainingNeeds = $needs[0] ?? '';
+            $this->secondTrainingNeed = $needs[1] ?? '';
+
+            $this->participantRemarks = $assessment->participant_remarks ?? '';
+            $this->assessorPunchCode = $assessment->assessor?->username
+                ?? auth()->user()?->username
+                ?? '';
+
+            $this->loadEmployeeDetails($this->vendorEmployeeId);
+            $this->loadAssessmentCriteria($assessment);
         } else {
+            $this->authorize('create', SkillGapAssessment::class);
             $this->assessmentDate = now()->format('Y-m-d');
             $this->assessorPunchCode = auth()->user()?->username ?? '';
         }
@@ -327,8 +374,24 @@ class SkillGapAssessmentForm extends Component
         $this->criteriaRows = $criteriaRows;
     }
 
+    public function getCanEditEmployeeDetailsProperty(): bool
+    {
+        return SkillGapAuthorization::canEditVendorEmployeeDetails(auth()->user());
+    }
+
+    public function getCanEditEmployeePhotoProperty(): bool
+    {
+        return SkillGapAuthorization::canEditVendorEmployeePhoto(auth()->user());
+    }
+
     public function updatedNewPhoto()
     {
+        if (!$this->canEditEmployeePhoto) {
+            $this->newPhoto = null;
+
+            return;
+        }
+
         $this->validate([
             'newPhoto' => 'image|max:5120', // 5MB Max
         ]);
@@ -353,7 +416,9 @@ class SkillGapAssessmentForm extends Component
 
     public function uploadCapturedPhoto($base64)
     {
-        if (!$this->employee || !$base64) return;
+        if (!$this->canEditEmployeePhoto || !$this->employee || !$base64) {
+            return;
+        }
 
         if (preg_match('/^data:image\/(\w+);base64,/', $base64, $type)) {
             $data = substr($base64, strpos($base64, ',') + 1);
@@ -514,6 +579,12 @@ class SkillGapAssessmentForm extends Component
 
     public function submit()
     {
+        if ($this->recordId) {
+            $this->authorize('update', SkillGapAssessment::findOrFail($this->recordId));
+        } else {
+            $this->authorize('create', SkillGapAssessment::class);
+        }
+
         $this->validate([
             'vendorId'         => 'required',
             'vendorEmployeeId' => 'required',
@@ -528,8 +599,8 @@ class SkillGapAssessmentForm extends Component
         $assessmentId = null;
 
         DB::transaction(function () use (&$assessmentId) {
-            // Update employee details
-            if ($this->employee) {
+            // Update vendor employee master data (super admin / Update:VendorEmployee only)
+            if ($this->employee && $this->canEditEmployeeDetails) {
                 $this->employee->update([
                     'employee_ref_no' => $this->empRefNo,
                     'name' => $this->empName,
@@ -581,6 +652,19 @@ class SkillGapAssessmentForm extends Component
             }
 
             $assessmentId = $assessment->id;
+
+            if ($this->assignmentId) {
+                $assignmentQuery = VendorSkillGapAssignment::query()->where('id', $this->assignmentId);
+
+                if (!SkillGapAuthorization::isSuperAdmin(auth()->user())) {
+                    $assignmentQuery->where('assessor_id', auth()->id());
+                }
+
+                $assignmentQuery->update([
+                    'skill_gap_assessment_id' => $assessment->id,
+                    'status' => 'completed',
+                ]);
+            }
         });
 
         $this->initialJobRoleId = $this->selectedJobRoleId;
@@ -605,9 +689,11 @@ class SkillGapAssessmentForm extends Component
         $jobRoles = JobRole::orderBy('name')->get();
 
         return view('livewire.skill-gap-assessment-form', [
-            'vendors'   => $vendors,
-            'employees' => $employees,
-            'jobRoles'  => $jobRoles,
+            'vendors'                  => $vendors,
+            'employees'                => $employees,
+            'jobRoles'                 => $jobRoles,
+            'canEditEmployeeDetails'   => $this->canEditEmployeeDetails,
+            'canEditEmployeePhoto'     => $this->canEditEmployeePhoto,
         ]);
     }
 }

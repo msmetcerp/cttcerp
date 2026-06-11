@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Always route /media through Laravel (Apache cannot follow storage symlinks on many hosts).
+    RewriteRule ^media(/.*)?$ index.php [L,QSA]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

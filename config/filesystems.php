@@ -44,7 +44,7 @@ return [
             'root' => storage_path('app/public'),
             'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/media',
             'visibility' => 'public',
-            // Served via PublicMediaController + public/media symlink (avoids sandbox CSP on previews).
+            // Served via PublicMediaController (see routes/web.php).
             'serve' => false,
             'throw' => false,
             'report' => false,
@@ -77,7 +77,7 @@ return [
     */
 
     'links' => [
-        public_path('media') => storage_path('app/public'),
+        //
     ],
 
 ];

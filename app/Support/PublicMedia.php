@@ -21,7 +21,7 @@ class PublicMedia
             }
         }
 
-        return Storage::disk('public')->url($path);
+        return route('media.public', ['path' => $path], absolute: true);
     }
 
     public static function exists(?string $path): bool

@@ -758,8 +758,8 @@
     <div class="sga-header">
         {{-- Left: Vendor logo --}}
         <div class="sga-vendor-logo-box">
-            @if($vendor && $vendor->logo_path)
-                <img src="{{ asset('storage/' . $vendor->logo_path) }}" alt="{{ $vendor->name }}" class="sga-vendor-logo-img">
+            @if($vendor && $vendor->logo_url)
+                <img src="{{ $vendor->logo_url }}" alt="{{ $vendor->name }}" class="sga-vendor-logo-img">
             @else
                 <div class="sga-logo-placeholder" style="width:120px; height:55px;">
                     {{ $vendor ? $vendor->name : 'Vendor Logo' }}
@@ -970,8 +970,8 @@
         <div class="sga-photo-cell" style="position: relative;">
             @if($newPhoto)
                 <img src="{{ $newPhoto->temporaryUrl() }}" alt="Preview" class="sga-emp-photo">
-            @elseif($employee->photo_path)
-                <img src="{{ asset('storage/' . $employee->photo_path) }}?t={{ time() }}" alt="Employee Photo" class="sga-emp-photo">
+            @elseif($employee->photo_url)
+                <img src="{{ $employee->photo_url }}?t={{ time() }}" alt="Employee Photo" class="sga-emp-photo">
             @else
                 <div class="sga-photo-placeholder">No<br>Photo</div>
             @endif

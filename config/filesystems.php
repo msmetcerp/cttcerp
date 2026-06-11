@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Must stay false: serving private files at /storage conflicts with public uploads.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],
@@ -41,8 +42,10 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/media',
             'visibility' => 'public',
+            // Served via PublicMediaController + public/media symlink (avoids sandbox CSP on previews).
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],
@@ -74,7 +77,7 @@ return [
     */
 
     'links' => [
-        public_path('storage') => storage_path('app/public'),
+        public_path('media') => storage_path('app/public'),
     ],
 
 ];

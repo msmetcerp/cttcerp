@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PublicMedia;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -44,5 +45,10 @@ class VendorEmployee extends Model
             ->where('assessor_id', $assessorId)
             ->whereNotNull('skill_gap_assessment_id')
             ->exists();
+    }
+
+    public function getPhotoUrlAttribute(): ?string
+    {
+        return PublicMedia::url($this->photo_path);
     }
 }

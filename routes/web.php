@@ -1,12 +1,17 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\PublicFormController;
 use App\Http\Controllers\PublicAnnouncementController;
+use App\Http\Controllers\PublicFormController;
+use App\Http\Controllers\PublicMediaController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
 });
+
+Route::get('/media/{path}', [PublicMediaController::class, 'show'])
+    ->where('path', '.*')
+    ->name('media.public');
 
 // Google Forms Clone Routes
 Route::get('/f/{slug}', [PublicFormController::class, 'show'])->name('forms.show');

@@ -52,6 +52,10 @@ class VendorEmployeeForm
                     ->image()
                     ->disk('public')
                     ->directory('employee-photos')
+                    ->visibility('public')
+                    ->imagePreviewHeight('120')
+                    ->loadingIndicatorPosition('center')
+                    ->panelLayout('integrated')
                     ->default(null),
             ]);
     }

@@ -24,6 +24,10 @@ class VendorForm
                     ->image()
                     ->disk('public')
                     ->directory('vendor-logos')
+                    ->visibility('public')
+                    ->imagePreviewHeight('120')
+                    ->loadingIndicatorPosition('center')
+                    ->panelLayout('integrated')
                     ->default(null),
                 \Filament\Forms\Components\Select::make('certificate_template')
                     ->options([

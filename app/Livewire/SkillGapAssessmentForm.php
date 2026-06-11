@@ -1,0 +1,613 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\JobRole;
+use App\Models\SkillGapAssessment;
+use App\Models\SkillGapAssessmentCriteria;
+use App\Models\VendorEmployee;
+use App\Models\Vendor;
+use Livewire\Component;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Livewire\WithFileUploads;
+
+class SkillGapAssessmentForm extends Component
+{
+    use WithFileUploads;
+
+    public ?int $recordId = null;
+
+    // Step 1: Vendor selection
+    public ?int $vendorId = null;
+    public $vendor = null;
+    public string $companyBpName = '';
+
+    // Step 2: Employee selection
+    public ?int $vendorEmployeeId = null;
+    public ?int $selectedJobRoleId = null;
+    public ?int $initialJobRoleId = null;
+    public bool $jobRoleChanged = false;
+    public ?string $assessmentDate = null;
+
+    // Employee details
+    public $employee = null;
+    public $newPhoto;
+    
+    // Editable Employee Fields
+    public ?string $empRefNo = null;
+    public ?string $empName = null;
+    public ?string $empGatePassNo = null;
+    public ?string $empGender = null;
+    public ?string $empBasicQualification = null;
+    public ?string $empGrade = null;
+    public ?string $empPlantAreaLocation = null;
+    public ?string $empDepartment = null;
+    public ?string $empDesignation = null;
+    public ?string $empTrade = null;
+    public ?string $empIdType = null;
+    public ?string $empIdProofNo = null;
+    public ?string $empPhoneNumber = null;
+    public ?string $empAddress = null;
+
+    // Row metadata: [ row_index => ['criteria_id' => int] ]
+    public array $criteriaRows = [];
+    // Marks per row (flat array for reliable Livewire binding)
+    public array $marksSecured = [];
+    public array $groupedCriteria = [];
+
+    // Summary section
+    public string $strengthObserved = '';
+    public string $areaOfImprovement = '';
+    public string $overallCompetency = '';
+    public string $trainingRecommended = '0';
+    public string $trainingNeeds = '';
+    public string $secondTrainingNeed = '';
+    public string $participantRemarks = '';
+    public string $assessorPunchCode = '';
+
+    public function mount()
+    {
+        if ($this->recordId) {
+            $assessment = SkillGapAssessment::with(['criteria', 'assessor'])->find($this->recordId);
+            if ($assessment) {
+                $emp = VendorEmployee::find($assessment->vendor_employee_id);
+                $this->vendorId = $emp ? $emp->vendor_id : null;
+                if ($this->vendorId) {
+                    $this->vendor = Vendor::find($this->vendorId);
+                }
+
+                $this->vendorEmployeeId = $assessment->vendor_employee_id;
+                $this->companyBpName = $assessment->company_bp_name ?? '';
+                $this->assessmentDate = $assessment->assessment_date ? $assessment->assessment_date->format('Y-m-d') : null;
+                $this->strengthObserved = $assessment->strength_observed ?? '';
+                $this->areaOfImprovement = $assessment->area_of_improvement ?? '';
+                $this->overallCompetency = $assessment->overall_competency ?? '';
+                $this->trainingRecommended = $assessment->training_recommended ? '1' : '0';
+                
+                $needs = explode("\n", $assessment->training_needs ?? '');
+                $this->trainingNeeds = $needs[0] ?? '';
+                $this->secondTrainingNeed = $needs[1] ?? '';
+                
+                $this->participantRemarks = $assessment->participant_remarks ?? '';
+                $this->assessorPunchCode = $assessment->assessor?->username
+                    ?? auth()->user()?->username
+                    ?? '';
+
+                $this->loadEmployeeDetails($this->vendorEmployeeId);
+                $this->loadAssessmentCriteria($assessment);
+            }
+        } else {
+            $this->assessmentDate = now()->format('Y-m-d');
+            $this->assessorPunchCode = auth()->user()?->username ?? '';
+        }
+    }
+
+    public function getDocumentNumberProperty(): string
+    {
+        $year = $this->assessmentDate
+            ? \Carbon\Carbon::parse($this->assessmentDate)->format('Y')
+            : now()->format('Y');
+
+        $serial = $this->recordId ?? ((SkillGapAssessment::max('id') ?? 0) + 1);
+
+        return $year . '0' . $serial;
+    }
+
+    // When vendor changes → reset employee and load vendor details
+    public function updatedVendorId($value)
+    {
+        $this->vendor = null;
+        $this->vendorEmployeeId = null;
+        $this->selectedJobRoleId = null;
+        $this->initialJobRoleId = null;
+        $this->jobRoleChanged = false;
+        $this->employee = null;
+        $this->groupedCriteria = [];
+        $this->criteriaRows = [];
+        $this->marksSecured = [];
+
+        if ($value) {
+            $this->vendor = Vendor::find($value);
+        }
+    }
+
+    // When employee changes → load criteria from assigned role, or wait for manual role selection
+    public function updatedVendorEmployeeId($value)
+    {
+        $this->employee = null;
+        $this->groupedCriteria = [];
+        $this->criteriaRows = [];
+        $this->marksSecured = [];
+        $this->selectedJobRoleId = null;
+        $this->initialJobRoleId = null;
+        $this->jobRoleChanged = false;
+
+        if (!$value) {
+            return;
+        }
+
+        $this->loadEmployeeDetails((int) $value);
+
+        if ($this->employee?->job_role_id) {
+            $this->selectedJobRoleId = $this->employee->job_role_id;
+            $this->loadCriteriaForJobRoleId($this->selectedJobRoleId);
+        }
+
+        if (!$this->recordId) {
+            $this->initialJobRoleId = $this->selectedJobRoleId;
+            $this->jobRoleChanged = false;
+        }
+    }
+
+    protected function loadEmployeeDetails(int $employeeId): void
+    {
+        $this->employee = VendorEmployee::with('vendor', 'jobRole')->find($employeeId);
+
+        if (!$this->employee) {
+            return;
+        }
+
+        $this->empRefNo = $this->employee->employee_ref_no;
+        $this->empName = $this->employee->name;
+        $this->empGatePassNo = $this->employee->gate_pass_no;
+        $this->empGender = $this->employee->gender;
+        $this->empBasicQualification = $this->employee->basic_qualification;
+        $this->empGrade = $this->employee->grade;
+        $this->empPlantAreaLocation = $this->employee->plant_area_location;
+        $this->empDepartment = $this->employee->department;
+        $this->empDesignation = $this->employee->designation;
+        $this->empTrade = $this->employee->trade;
+        $this->empIdType = $this->employee->id_type;
+        $this->empIdProofNo = $this->employee->id_proof_no;
+        $this->empPhoneNumber = $this->employee->phone_number;
+        $this->empAddress = $this->employee->address;
+    }
+
+    protected function loadAssessmentCriteria(SkillGapAssessment $assessment): void
+    {
+        $jobRoleId = $assessment->job_role_id
+            ?? $this->inferJobRoleIdFromCriteria($assessment)
+            ?? $this->employee?->job_role_id;
+
+        if ($jobRoleId) {
+            $this->selectedJobRoleId = $jobRoleId;
+            $this->loadCriteriaForJobRoleId($jobRoleId);
+
+            $this->applySavedMarksByOrder($assessment);
+        } else {
+            $this->loadCriteriaFromSavedAssessment($assessment);
+        }
+
+        $this->initialJobRoleId = $this->selectedJobRoleId;
+        $this->jobRoleChanged = false;
+        $this->syncTrainingRecommendedFromGaps();
+    }
+
+    protected function inferJobRoleIdFromCriteria(SkillGapAssessment $assessment): ?int
+    {
+        $criteriaIds = $assessment->criteria->pluck('assessment_criteria_id')->sort()->values();
+
+        if ($criteriaIds->isEmpty()) {
+            return null;
+        }
+
+        foreach (JobRole::with('assessmentCriterias')->get() as $jobRole) {
+            $roleCriteriaIds = $jobRole->assessmentCriterias->pluck('id')->sort()->values();
+            if ($roleCriteriaIds->toArray() === $criteriaIds->toArray()) {
+                return $jobRole->id;
+            }
+        }
+
+        return null;
+    }
+
+    protected function loadCriteriaFromSavedAssessment(SkillGapAssessment $assessment): void
+    {
+        $assessment->load(['criteria.assessmentCriteria.specificSkill.skillCategory']);
+
+        $grouped = [];
+        $criteriaRows = [];
+        $this->marksSecured = [];
+        $rowIndex = 0;
+
+        foreach ($assessment->criteria as $saved) {
+            $criteria = $saved->assessmentCriteria;
+            if (!$criteria) {
+                continue;
+            }
+
+            $categoryName = $criteria->specificSkill?->skillCategory?->name ?? 'Uncategorized';
+            $grouped[$categoryName][] = [
+                'row_index'      => $rowIndex,
+                'criteria_id'    => $criteria->id,
+                'specific_skill' => $criteria->specificSkill?->name ?? '',
+                'description'    => $criteria->description,
+                'max_marks'      => $criteria->max_marks ?? 5,
+                'pass_marks'     => $criteria->pass_marks ?? 2,
+                'min_marks'      => $criteria->min_marks ?? 0,
+            ];
+            $maxMarks = (int) ($criteria->max_marks ?? 5);
+            $criteriaRows[$rowIndex] = ['criteria_id' => $criteria->id];
+            $this->marksSecured[$rowIndex] = $saved->marks_secured === null || $saved->marks_secured === ''
+                ? ''
+                : (string) max(0, min($maxMarks, (int) $saved->marks_secured));
+            $rowIndex++;
+        }
+
+        $this->groupedCriteria = $grouped;
+        $this->criteriaRows = $criteriaRows;
+        $this->selectedJobRoleId = $this->inferJobRoleIdFromCriteria($assessment);
+    }
+
+    public function changeJobRole($value): void
+    {
+        $newRoleId = $value !== '' && $value !== null ? (int) $value : null;
+
+        if ($newRoleId === $this->selectedJobRoleId) {
+            return;
+        }
+
+        $isFirstSelection = $this->initialJobRoleId === null && $newRoleId !== null;
+
+        if ($isFirstSelection) {
+            $this->initialJobRoleId = $newRoleId;
+        }
+
+        $this->selectedJobRoleId = $newRoleId;
+        $this->groupedCriteria = [];
+        $this->criteriaRows = [];
+        $this->marksSecured = [];
+
+        if ($newRoleId) {
+            $this->loadCriteriaForJobRoleId($newRoleId);
+        }
+
+        $this->jobRoleChanged = ! $isFirstSelection
+            && $this->initialJobRoleId !== null
+            && $newRoleId !== $this->initialJobRoleId;
+    }
+
+    protected function loadCriteriaForJobRoleId(int $jobRoleId): void
+    {
+        $jobRole = JobRole::with([
+            'assessmentCriterias' => function ($q) {
+                $q->with('specificSkill.skillCategory')
+                  ->orderBy('sort_order');
+            },
+        ])->find($jobRoleId);
+
+        if (!$jobRole) {
+            return;
+        }
+
+        $grouped = [];
+        $criteriaRows = [];
+        $this->marksSecured = [];
+        $rowIndex = 0;
+
+        foreach ($jobRole->assessmentCriterias as $criteria) {
+            $categoryName = $criteria->specificSkill?->skillCategory?->name ?? 'Uncategorized';
+            $grouped[$categoryName][] = [
+                'row_index'      => $rowIndex,
+                'criteria_id'    => $criteria->id,
+                'specific_skill' => $criteria->specificSkill?->name ?? '',
+                'description'    => $criteria->description,
+                'max_marks'      => $criteria->pivot->max_marks ?? $criteria->max_marks ?? 5,
+                'pass_marks'     => $criteria->pivot->pass_marks ?? $criteria->pass_marks ?? 2,
+                'min_marks'      => $criteria->pivot->min_marks ?? $criteria->min_marks ?? 0,
+            ];
+            $criteriaRows[$rowIndex] = ['criteria_id' => $criteria->id];
+            $this->marksSecured[$rowIndex] = '';
+            $rowIndex++;
+        }
+
+        $this->groupedCriteria = $grouped;
+        $this->criteriaRows = $criteriaRows;
+    }
+
+    public function updatedNewPhoto()
+    {
+        $this->validate([
+            'newPhoto' => 'image|max:5120', // 5MB Max
+        ]);
+
+        if ($this->employee && $this->newPhoto) {
+            // Delete old photo if exists
+            if ($this->employee->photo_path) {
+                Storage::disk('public')->delete($this->employee->photo_path);
+            }
+
+            // Store new photo
+            $path = $this->newPhoto->store('employee-photos', 'public');
+
+            // Update database record directly
+            $this->employee->photo_path = $path;
+            $this->employee->save();
+
+            // Clear the temporary property
+            $this->newPhoto = null;
+        }
+    }
+
+    public function uploadCapturedPhoto($base64)
+    {
+        if (!$this->employee || !$base64) return;
+
+        if (preg_match('/^data:image\/(\w+);base64,/', $base64, $type)) {
+            $data = substr($base64, strpos($base64, ',') + 1);
+            $type = strtolower($type[1]); // jpg, png, gif
+
+            if (!in_array($type, [ 'jpg', 'jpeg', 'gif', 'png' ])) {
+                return; // invalid image
+            }
+
+            $data = base64_decode($data);
+            if ($data === false) return;
+
+            // Delete old photo
+            if ($this->employee->photo_path) {
+                Storage::disk('public')->delete($this->employee->photo_path);
+            }
+
+            // Generate unique filename
+            $fileName = 'employee-photos/' . Str::random(40) . '.' . $type;
+            
+            // Save file
+            Storage::disk('public')->put($fileName, $data);
+
+            // Update database record
+            $this->employee->photo_path = $fileName;
+            $this->employee->save();
+        }
+    }
+
+    protected function applySavedMarksByOrder(SkillGapAssessment $assessment): void
+    {
+        $savedMarks = $assessment->criteria->sortBy('id')->values();
+
+        foreach ($this->groupedCriteria as $rows) {
+            foreach ($rows as $row) {
+                $rowIndex = $row['row_index'];
+                if (isset($savedMarks[$rowIndex])) {
+                    $this->marksSecured[$rowIndex] = $this->clampMarksForRow(
+                        $rowIndex,
+                        $savedMarks[$rowIndex]->marks_secured
+                    );
+                }
+            }
+        }
+    }
+
+    protected function getMaxMarksForRow(int $rowIndex): int
+    {
+        foreach ($this->groupedCriteria as $rows) {
+            foreach ($rows as $row) {
+                if ($row['row_index'] === $rowIndex) {
+                    return (int) ($row['max_marks'] ?? 0);
+                }
+            }
+        }
+
+        return 0;
+    }
+
+    protected function clampMarksForRow(int $rowIndex, $value): string
+    {
+        if ($value === '' || $value === null) {
+            return '';
+        }
+
+        $maxMarks = $this->getMaxMarksForRow($rowIndex);
+
+        return (string) max(0, min($maxMarks, (int) $value));
+    }
+
+    public function updatedMarksSecured($value, $key): void
+    {
+        if ($key === null) {
+            return;
+        }
+
+        $rowIndex = (int) $key;
+        $clamped = $this->clampMarksForRow($rowIndex, $value);
+
+        if ((string) $value !== $clamped) {
+            $this->marksSecured[$rowIndex] = $clamped;
+        }
+
+        $this->syncTrainingRecommendedFromGaps();
+    }
+
+    protected function syncTrainingRecommendedFromGaps(): void
+    {
+        foreach ($this->groupedCriteria as $rows) {
+            foreach ($rows as $row) {
+                if ($this->getSkillGap($row['row_index'], $row['pass_marks']) === '1') {
+                    $this->trainingRecommended = '1';
+                    return;
+                }
+            }
+        }
+    }
+
+    public function getSkillGap(int $rowIndex, $passMarks): string
+    {
+        $marks = $this->marksSecured[$rowIndex] ?? '';
+        if ($marks === '' || $marks === null) {
+            return '0';
+        }
+
+        return (int) $marks < (int) $passMarks ? '1' : '0';
+    }
+
+    public function getCategoryFullMarks(string $categoryName): int
+    {
+        $total = 0;
+        foreach ($this->groupedCriteria[$categoryName] ?? [] as $row) {
+            $total += (int)($row['max_marks'] ?? 0);
+        }
+        return $total;
+    }
+
+    public function getCategoryObtained(string $categoryName): int
+    {
+        $total = 0;
+        foreach ($this->groupedCriteria[$categoryName] ?? [] as $row) {
+            $marks = $this->marksSecured[$row['row_index']] ?? 0;
+            $total += (int)($marks ?: 0);
+        }
+        return $total;
+    }
+
+    public function getTotalFullMarks(): int
+    {
+        $total = 0;
+        foreach ($this->groupedCriteria as $categoryName => $rows) {
+            $total += $this->getCategoryFullMarks($categoryName);
+        }
+        return $total;
+    }
+
+    public function getTotalObtained(): int
+    {
+        $total = 0;
+        foreach ($this->groupedCriteria as $categoryName => $rows) {
+            $total += $this->getCategoryObtained($categoryName);
+        }
+        return $total;
+    }
+
+    public function getPerformanceLevel(): string
+    {
+        $total = $this->getTotalFullMarks();
+        if ($total == 0) return '-';
+        $pct = ($this->getTotalObtained() / $total) * 100;
+
+        if ($pct >= 86) return 'EXCELLENT';
+        if ($pct >= 71) return 'VERY GOOD';
+        if ($pct >= 56) return 'GOOD';
+        if ($pct >= 41) return 'AVERAGE';
+        return 'BELOW AVERAGE';
+    }
+
+    public function submit()
+    {
+        $this->validate([
+            'vendorId'         => 'required',
+            'vendorEmployeeId' => 'required',
+            'assessmentDate'   => 'required',
+        ]);
+
+        if (empty($this->groupedCriteria)) {
+            $this->addError('selectedJobRoleId', 'Please select a job role to load the assessment template.');
+            return;
+        }
+
+        $assessmentId = null;
+
+        DB::transaction(function () use (&$assessmentId) {
+            // Update employee details
+            if ($this->employee) {
+                $this->employee->update([
+                    'employee_ref_no' => $this->empRefNo,
+                    'name' => $this->empName,
+                    'gate_pass_no' => $this->empGatePassNo,
+                    'gender' => $this->empGender,
+                    'basic_qualification' => $this->empBasicQualification,
+                    'grade' => $this->empGrade,
+                    'plant_area_location' => $this->empPlantAreaLocation,
+                    'department' => $this->empDepartment,
+                    'designation' => $this->empDesignation,
+                    'trade' => $this->empTrade,
+                    'id_type' => $this->empIdType,
+                    'id_proof_no' => $this->empIdProofNo,
+                    'phone_number' => $this->empPhoneNumber,
+                    'address' => $this->empAddress,
+                ]);
+            }
+
+            $data = [
+                'vendor_employee_id'  => $this->vendorEmployeeId,
+                'job_role_id'         => $this->selectedJobRoleId,
+                'company_bp_name'     => $this->companyBpName,
+                'assessment_date'     => $this->assessmentDate,
+                'assessor_id'         => auth()->id(),
+                'strength_observed'   => $this->strengthObserved,
+                'area_of_improvement' => $this->areaOfImprovement,
+                'overall_competency'  => $this->overallCompetency,
+                'training_recommended'=> $this->trainingRecommended === '1',
+                'training_needs'      => $this->trainingNeeds . ($this->secondTrainingNeed ? "\n" . $this->secondTrainingNeed : ''),
+                'participant_remarks' => $this->participantRemarks,
+            ];
+
+            if ($this->recordId) {
+                $assessment = SkillGapAssessment::find($this->recordId);
+                $assessment->update($data);
+                SkillGapAssessmentCriteria::where('skill_gap_assessment_id', $this->recordId)->delete();
+            } else {
+                $assessment = SkillGapAssessment::create($data);
+            }
+
+            foreach ($this->criteriaRows as $rowIndex => $row) {
+                $marks = $this->clampMarksForRow($rowIndex, $this->marksSecured[$rowIndex] ?? '');
+
+                SkillGapAssessmentCriteria::create([
+                    'skill_gap_assessment_id' => $assessment->id,
+                    'assessment_criteria_id'  => $row['criteria_id'],
+                    'marks_secured'           => $marks !== '' ? (int) $marks : 0,
+                ]);
+            }
+
+            $assessmentId = $assessment->id;
+        });
+
+        $this->initialJobRoleId = $this->selectedJobRoleId;
+        $this->jobRoleChanged = false;
+
+        session()->flash('message', 'Assessment saved successfully!');
+        return redirect()->to('/admin/skill-gap-assessments/' . $assessmentId . '/edit');
+    }
+
+    public function render()
+    {
+        $vendors = Vendor::orderBy('name')->get();
+
+        $employees = collect();
+        if ($this->vendorId) {
+            $employees = VendorEmployee::with('jobRole')
+                ->where('vendor_id', $this->vendorId)
+                ->orderBy('name')
+                ->get();
+        }
+
+        $jobRoles = JobRole::orderBy('name')->get();
+
+        return view('livewire.skill-gap-assessment-form', [
+            'vendors'   => $vendors,
+            'employees' => $employees,
+            'jobRoles'  => $jobRoles,
+        ]);
+    }
+}

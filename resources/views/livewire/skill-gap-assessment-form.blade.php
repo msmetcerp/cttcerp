@@ -1,0 +1,1400 @@
+<div class="sga-wrapper" x-data="sgaCameraComponent()">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+<style>
+/* ============================================================
+   SGA FORM SCOPED STYLES — All rules are prefixed with
+   .sga-wrapper so they never affect Filament admin CSS.
+   ============================================================ */
+
+.sga-wrapper *, .sga-wrapper *::before, .sga-wrapper *::after {
+    box-sizing: border-box;
+}
+
+.sga-wrapper {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 11px;
+    line-height: 1.3;
+}
+
+.sga-wrapper .sga-doc {
+    background: #fff;
+    max-width: 900px;
+    margin: 0 auto;
+    border: 2px solid #1a3c8f;
+    padding: 8px;
+}
+
+/* ---- TOP HEADER ---- */
+.sga-wrapper .sga-header {
+    display: grid;
+    grid-template-columns: 130px 1fr 130px;
+    align-items: center;
+    border-bottom: 2px solid #1a3c8f;
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+}
+.sga-wrapper .sga-header-center {
+    text-align: center;
+    justify-self: center;
+    width: 100%;
+    grid-column: 2;
+}
+.sga-wrapper .sga-header-center h1 {
+    font-size: 24px;
+    font-weight: bold;
+    color: #1a3c8f;
+    margin: 0;
+    padding: 0;
+    line-height: 1.4;
+}
+.sga-wrapper .sga-header-center h2 {
+    font-size: 16px;
+    color: #1a3c8f;
+    margin: 0;
+    padding: 0;
+    font-weight: bold;
+    line-height: 1.4;
+}
+.sga-wrapper .sga-header-center h3 {
+    font-size: 20px;
+    font-weight: bold;
+    color: #1a3c8f;
+    margin: 0;
+    padding: 0;
+    line-height: 1.4;
+}
+.sga-wrapper .sga-logo-placeholder {
+    width: 100px;
+    height: 45px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: #666;
+    border: 1px dashed #ccc;
+    flex-shrink: 0;
+}
+
+/* ---- SECTION TITLES ---- */
+.sga-wrapper .sga-section-title {
+    background: #1a3c8f;
+    color: #fff;
+    text-align: center;
+    font-weight: bold;
+    font-size: 12px;
+    padding: 4px 8px;
+    margin: 6px 0 0 0;
+}
+
+/* ---- EMPLOYEE SELECTOR BAR ---- */
+.sga-wrapper .sga-emp-selector {
+    background: #f0f4ff;
+    border: 2px solid #1a3c8f;
+    border-radius: 4px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.sga-wrapper .sga-emp-selector label {
+    font-weight: bold;
+    color: #1a3c8f;
+    font-size: 12px;
+    white-space: nowrap;
+    margin: 0;
+}
+.sga-wrapper .sga-emp-selector select,
+.sga-wrapper .sga-emp-selector input[type="date"] {
+    border: 1px solid #1a3c8f;
+    border-radius: 3px;
+    padding: 5px 8px;
+    font-size: 11px;
+    color: #111;
+    background: #fff;
+    min-width: 200px;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+/* ---- EMPLOYEE DETAILS TABLE ---- */
+.sga-wrapper .sga-emp-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fff3cd;
+    border: 1px solid #1a3c8f;
+    border-bottom: none;
+    padding: 3px 8px;
+}
+.sga-wrapper .sga-emp-header .sga-sl-block {
+    font-weight: bold;
+    font-size: 11px;
+}
+.sga-wrapper .sga-emp-header .sga-emp-title {
+    font-weight: bold;
+    font-size: 13px;
+    color: #1a3c8f;
+}
+.sga-wrapper .sga-emp-header .sga-date-block {
+    font-weight: bold;
+    font-size: 11px;
+}
+.sga-wrapper .sga-emp-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    border: 1px solid #1a3c8f;
+}
+.sga-wrapper .sga-emp-grid-with-photo {
+    display: grid;
+    grid-template-columns: 1.2fr 1.2fr 1fr 80px;
+    border: 1px solid #1a3c8f;
+}
+.sga-wrapper .sga-emp-col {
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid #1a3c8f;
+}
+.sga-wrapper .sga-emp-col:last-child, .sga-wrapper .sga-photo-cell {
+    border-right: none;
+}
+.sga-wrapper .sga-emp-cell {
+    border-bottom: 1px solid #1a3c8f;
+    padding: 3px 6px;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    min-height: 24px;
+}
+.sga-wrapper .sga-emp-cell:last-child { 
+    border-bottom: none; 
+}
+.sga-wrapper .sga-emp-cell.sga-flex-1 {
+    flex: 1;
+}
+.sga-wrapper .sga-emp-cell label {
+    color: #555;
+    font-size: 10px;
+    width: 115px;
+    flex-shrink: 0;
+    font-weight: 600;
+    margin: 0;
+    padding-top: 1px;
+    line-height: 1.2;
+}
+.sga-wrapper .sga-emp-cell span {
+    font-weight: bold;
+    color: #111;
+    font-size: 11px;
+    line-height: 1.2;
+    word-break: break-word;
+}
+.sga-wrapper .sga-emp-cell select.sga-bp-select {
+    border: 1px solid #ccc;
+    background: #fff;
+    padding: 2px 4px;
+    font-size: 11px;
+    color: #111;
+    font-weight: bold;
+    border-radius: 3px;
+    max-width: 150px;
+}
+.sga-wrapper .sga-emp-input {
+    border: none;
+    background: transparent;
+    border-bottom: 1px dashed #ccc;
+    font-size: 11px;
+    font-weight: bold;
+    color: #111;
+    width: 100%;
+    outline: none;
+    padding: 1px 2px;
+}
+.sga-wrapper .sga-emp-input:focus {
+    border-bottom: 1px solid #1a3c8f;
+    background: #f8f8f8;
+}
+.sga-wrapper .sga-only-print {
+    display: none;
+}
+.sga-wrapper .sga-photo-cell {
+    grid-row: span 6;
+    border-bottom: 1px solid #1a3c8f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f8f8f8;
+}
+.sga-wrapper .sga-photo-cell img {
+    max-width: 70px;
+    max-height: 80px;
+    width: auto;
+    height: auto;
+    object-fit: cover;
+    display: block;
+}
+.sga-wrapper .sga-photo-placeholder {
+    max-width: 70px;
+    max-height: 80px;
+    width: 70px;
+    height: 80px;
+    background: #e0e0e0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    color: #999;
+    text-align: center;
+}
+
+/* ---- SKILL GAP TABLE ---- */
+.sga-wrapper .sga-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+}
+.sga-wrapper .sga-table th {
+    background: #fff3cd;
+    border: 1px solid #1a3c8f;
+    padding: 4px 5px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 10px;
+    color: #222;
+}
+.sga-wrapper .sga-table td {
+    border: 1px solid #1a3c8f;
+    padding: 3px 5px;
+    vertical-align: middle;
+    color: #111;
+}
+.sga-wrapper .sga-table .sga-cat-cell {
+    background: #fff;
+    text-align: center;
+    font-weight: bold;
+    color: #1a3c8f;
+    font-size: 10px;
+    vertical-align: middle;
+}
+.sga-wrapper .sga-table .sga-slno-cell {
+    background: #fff3cd;
+    text-align: center;
+    font-weight: bold;
+    vertical-align: middle;
+}
+.sga-wrapper .sga-table .sga-merged-cell {
+    text-align: center;
+    vertical-align: middle;
+}
+.sga-wrapper .sga-table .sga-num-cell {
+    text-align: center;
+}
+.sga-wrapper .sga-marks-input {
+    width: 44px;
+    border: none;
+    border-radius: 0;
+    padding: 2px 4px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: bold;
+    color: #222;
+    font-family: Arial, Helvetica, sans-serif;
+    background: transparent;
+}
+.sga-wrapper .sga-marks-input:focus {
+    outline: none;
+    background: #fff8e1;
+}
+
+/* ---- SUMMARY TABLE ---- */
+.sga-wrapper .sga-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 1px solid #1a3c8f;
+    border-top: none;
+}
+.sga-wrapper .sga-sum-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+}
+.sga-wrapper .sga-sum-table th {
+    background: #fff3cd;
+    border: 1px solid #1a3c8f;
+    padding: 4px 5px;
+    font-weight: bold;
+    text-align: center;
+}
+.sga-wrapper .sga-sum-table td {
+    border: 1px solid #1a3c8f;
+    padding: 3px 6px;
+    vertical-align: middle;
+}
+.sga-wrapper .sga-sum-table .sga-total-row td {
+    font-weight: bold;
+    background: #f5f5f5;
+}
+
+/* ---- OBSERVATIONS TABLE ---- */
+.sga-wrapper .sga-obs-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10px;
+}
+.sga-wrapper .sga-obs-table td {
+    border: 1px solid #1a3c8f;
+    padding: 3px 6px;
+    vertical-align: middle;
+}
+.sga-wrapper .sga-obs-table th {
+    background: #fff3cd;
+    border: 1px solid #1a3c8f;
+    padding: 4px 5px;
+    font-weight: bold;
+    text-align: center;
+    font-size: 10px;
+}
+.sga-wrapper .sga-obs-table label {
+    font-weight: bold;
+    color: #222;
+    white-space: nowrap;
+    margin: 0;
+}
+.sga-wrapper .sga-obs-input {
+    width: 100%;
+    border: none;
+    padding: 2px 4px;
+    font-size: 11px;
+    background: transparent;
+    font-family: Arial, Helvetica, sans-serif;
+    outline: none;
+}
+.sga-wrapper .sga-obs-input:focus {
+    outline: 1px solid #1a3c8f;
+    background: #fff8e1;
+}
+.sga-wrapper .sga-obs-select {
+    border: none;
+    padding: 2px 4px;
+    font-size: 11px;
+    background: transparent;
+    border-radius: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: none;
+}
+.sga-wrapper .sga-obs-select::-ms-expand {
+    display: none;
+}
+.sga-wrapper .sga-obs-select:focus {
+    outline: none;
+    background: #fff8e1;
+}
+.sga-wrapper .sga-obs-select-print {
+    font-size: 11px;
+    font-weight: bold;
+    color: #111;
+}
+
+/* ---- BOTTOM SECTION ---- */
+.sga-wrapper .sga-bottom-row {
+    border: 1px solid #1a3c8f;
+    border-top: none;
+    display: grid;
+    grid-template-columns: 130px 1fr;
+}
+.sga-wrapper .sga-bottom-row .sga-label-cell {
+    background: #fff3cd;
+    font-weight: bold;
+    padding: 4px 6px;
+    border-right: 1px solid #1a3c8f;
+    display: flex;
+    align-items: center;
+    font-size: 10px;
+}
+.sga-wrapper .sga-bottom-row .sga-value-cell {
+    padding: 3px 6px;
+}
+.sga-wrapper .sga-bottom-row textarea {
+    width: 100%;
+    border: none;
+    font-size: 10px;
+    resize: vertical;
+    min-height: 36px;
+    background: transparent;
+    font-family: Arial, sans-serif;
+    outline: none;
+    padding: 2px 4px;
+}
+.sga-wrapper .sga-bottom-row textarea:focus {
+    outline: 1px solid #1a3c8f;
+    background: #fff8e1;
+}
+
+/* ---- TRAINING NEEDS ---- */
+.sga-wrapper .sga-training-section {
+    border: 1px solid #1a3c8f;
+    border-top: none;
+    border-bottom: none;
+}
+.sga-wrapper .sga-training-bar {
+    border-bottom: 1px solid #1a3c8f;
+    display: flex;
+    align-items: stretch;
+}
+.sga-wrapper .sga-training-label {
+    background: #fff3cd;
+    font-weight: bold;
+    padding: 4px 8px;
+    width: 130px;
+    border-right: 1px solid #1a3c8f;
+    font-size: 10px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+}
+.sga-wrapper .sga-training-fields {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-width: 0;
+}
+.sga-wrapper .sga-training-row {
+    padding: 4px 8px;
+    border-right: 1px solid #1a3c8f;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 10px;
+    min-width: 0;
+}
+.sga-wrapper .sga-training-row:last-child {
+    border-right: none;
+}
+.sga-wrapper .sga-training-row label {
+    font-weight: bold;
+    white-space: nowrap;
+    margin: 0;
+    flex-shrink: 0;
+    padding-top: 4px;
+}
+.sga-wrapper .sga-training-input-wrap {
+    flex: 1;
+    min-width: 0;
+}
+.sga-wrapper .sga-training-textarea {
+    width: 100%;
+    min-width: 60px;
+    min-height: 52px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    font-size: 10px;
+    padding: 4px 6px;
+    outline: none;
+    background: #fff;
+    color: #111;
+    resize: vertical;
+    line-height: 1.4;
+    font-family: Arial, Helvetica, sans-serif;
+}
+.sga-wrapper .sga-training-textarea:focus {
+    border-color: #1a3c8f;
+    background: #fff8e1;
+}
+
+/* ---- PERFORMANCE SCALE BAR ---- */
+.sga-wrapper .sga-perf-scale {
+    border: 1px solid #1a3c8f;
+    border-top: none;
+    padding: 4px 8px;
+    font-size: 9px;
+    color: #444;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* ---- FOOTER ---- */
+.sga-wrapper .sga-footer {
+    margin-top: 10px;
+    font-size: 9px;
+    color: #444;
+    display: flex;
+    justify-content: space-between;
+}
+.sga-wrapper .sga-footer div {
+    line-height: 1.5;
+}
+
+/* ---- SUBMIT BUTTON ---- */
+.sga-wrapper .sga-submit-bar {
+    margin-top: 12px;
+    text-align: center;
+    padding-bottom: 4px;
+}
+.sga-wrapper .sga-submit-bar .sga-btn-save {
+    background: #1a3c8f;
+    color: #fff;
+    border: none;
+    padding: 10px 40px;
+    font-size: 13px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    font-family: Arial, Helvetica, sans-serif;
+}
+.sga-wrapper .sga-submit-bar .sga-btn-save:hover {
+    background: #0d2461;
+}
+.sga-wrapper .sga-submit-bar .sga-back-link {
+    font-size: 12px;
+    color: #666;
+    text-decoration: none;
+    margin-left: 12px;
+}
+.sga-wrapper .sga-submit-bar .sga-back-link:hover {
+    color: #333;
+}
+
+/* ---- FLASH MESSAGE ---- */
+.sga-wrapper .sga-flash-msg {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+    border-radius: 4px;
+    padding: 10px 16px;
+    margin-bottom: 10px;
+    font-size: 12px;
+}
+.sga-wrapper .sga-role-warning {
+    background: #fff3cd;
+    border: 2px solid #ffc107;
+    color: #856404;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.sga-wrapper .sga-role-warning strong {
+    color: #664d03;
+}
+/* ---- VENDOR & CTTC LOGO BOXES ---- */
+.sga-wrapper .sga-vendor-logo-box {
+    width: 130px;
+    height: 55px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    justify-self: start;
+    grid-column: 1;
+}
+.sga-wrapper .sga-vendor-logo-img {
+    max-width: 130px;
+    max-height: 55px;
+    object-fit: contain;
+}
+.sga-wrapper .sga-cttc-logo-box {
+    width: 130px;
+    height: 55px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    justify-self: end;
+    grid-column: 3;
+}
+.sga-wrapper .sga-cttc-logo-img {
+    max-width: 70px;
+    max-height: 55px;
+    object-fit: contain;
+}
+
+/* ============================================================
+   PRINT STYLES
+   ============================================================ */
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    .sga-wrapper,
+    .sga-wrapper * {
+        visibility: visible;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+    }
+    .sga-wrapper {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        margin: 0;
+        padding: 0;
+    }
+    .sga-submit-bar,
+    .sga-flash-msg,
+    .sga-emp-selector,
+    .sga-role-warning,
+    .sga-camera-modal,
+    .sga-photo-controls,
+    nav, aside, header {
+        display: none !important;
+    }
+    .sga-doc {
+        border: 2px solid #1a3c8f !important;
+        box-shadow: none !important;
+        margin: 0 auto !important;
+        background: #fff !important;
+    }
+    .sga-no-print {
+        display: none !important;
+    }
+    .sga-only-print {
+        display: inline !important;
+    }
+
+    /* Preserve table & section colours in print */
+    .sga-wrapper .sga-section-title {
+        background: #1a3c8f !important;
+        color: #fff !important;
+    }
+    .sga-wrapper .sga-header {
+        border-bottom: 2px solid #1a3c8f !important;
+    }
+    .sga-wrapper .sga-header-center h1,
+    .sga-wrapper .sga-header-center h2,
+    .sga-wrapper .sga-header-center h3 {
+        color: #1a3c8f !important;
+    }
+    .sga-wrapper .sga-emp-header {
+        background: #fff3cd !important;
+        border: 1px solid #1a3c8f !important;
+    }
+    .sga-wrapper .sga-emp-title {
+        color: #1a3c8f !important;
+    }
+    .sga-wrapper .sga-emp-grid,
+    .sga-wrapper .sga-emp-grid-with-photo,
+    .sga-wrapper .sga-emp-col,
+    .sga-wrapper .sga-emp-cell,
+    .sga-wrapper .sga-photo-cell {
+        border-color: #1a3c8f !important;
+    }
+    .sga-wrapper .sga-table th,
+    .sga-wrapper .sga-slno-cell,
+    .sga-wrapper .sga-sum-table th,
+    .sga-wrapper .sga-obs-table th {
+        background: #fff3cd !important;
+        border: 1px solid #1a3c8f !important;
+    }
+    .sga-wrapper .sga-table td,
+    .sga-wrapper .sga-sum-table td,
+    .sga-wrapper .sga-obs-table td {
+        border: 1px solid #1a3c8f !important;
+    }
+    .sga-wrapper .sga-cat-cell {
+        color: #1a3c8f !important;
+        font-weight: bold !important;
+    }
+    .sga-wrapper .sga-sum-table .sga-total-row td {
+        background: #f5f5f5 !important;
+    }
+    .sga-wrapper .sga-summary,
+    .sga-wrapper .sga-bottom-row,
+    .sga-wrapper .sga-perf-scale {
+        border-color: #1a3c8f !important;
+    }
+    .sga-wrapper .sga-bottom-row .sga-label-cell,
+    .sga-wrapper .sga-label-cell,
+    .sga-wrapper .sga-training-label {
+        background: #fff3cd !important;
+        border-color: #1a3c8f !important;
+    }
+    .sga-wrapper .sga-training-section,
+    .sga-wrapper .sga-training-bar,
+    .sga-wrapper .sga-training-row {
+        border-color: #1a3c8f !important;
+    }
+    .sga-wrapper .sga-training-textarea {
+        display: block !important;
+        visibility: visible !important;
+        border: 1px solid #1a3c8f !important;
+        background: #fff !important;
+        color: #111 !important;
+        resize: none !important;
+        overflow: visible !important;
+        height: auto !important;
+        min-height: 52px !important;
+        white-space: pre-wrap !important;
+        word-break: break-word !important;
+        field-sizing: content;
+    }
+    .sga-wrapper .sga-marks-input {
+        border: none !important;
+        background: transparent !important;
+    }
+}
+</style>
+
+@if(session('message'))
+    <div class="sga-flash-msg">{{ session('message') }}</div>
+@endif
+
+<div class="sga-form-container">
+<div class="sga-doc">
+
+    {{-- ===== TOP HEADER (DYNAMIC) ===== --}}
+    <div class="sga-header">
+        {{-- Left: Vendor logo --}}
+        <div class="sga-vendor-logo-box">
+            @if($vendor && $vendor->logo_path)
+                <img src="{{ asset('storage/' . $vendor->logo_path) }}" alt="{{ $vendor->name }}" class="sga-vendor-logo-img">
+            @else
+                <div class="sga-logo-placeholder" style="width:120px; height:55px;">
+                    {{ $vendor ? $vendor->name : 'Vendor Logo' }}
+                </div>
+            @endif
+        </div>
+        <div class="sga-header-center">
+            <h1>Skill Gap Analysis Report</h1>
+            <h2>Upskilling Programme</h2>
+            <h2>AT</h2>
+            <h3>{{ $vendor ? $vendor->name : 'Select a Vendor below' }}</h3>
+        </div>
+        {{-- Right: CTTC logo --}}
+        <div class="sga-cttc-logo-box">
+            <img src="{{ asset('images/cttc_logo.png') }}" alt="CTTC Logo" class="sga-cttc-logo-img">
+        </div>
+    </div>
+
+    {{-- ===== STEP 1: VENDOR + DATE SELECTOR ===== --}}
+    <div class="sga-emp-selector">
+        <label>Select Vendor:</label>
+        <select wire:model.live="vendorId">
+            <option value="">-- Select Vendor --</option>
+            @foreach($vendors as $v)
+                <option value="{{ $v->id }}">{{ $v->name }}</option>
+            @endforeach
+        </select>
+
+        @if($vendorId)
+        <label>Select Employee:</label>
+        <select wire:model.live="vendorEmployeeId">
+            <option value="">-- Select Employee --</option>
+            @foreach($employees as $emp)
+                <option value="{{ $emp->id }}">{{ $emp->name }} {{ $emp->employee_ref_no ? '(' . $emp->employee_ref_no . ')' : '' }}</option>
+            @endforeach
+        </select>
+        @endif
+
+        @if($employee)
+        <label>Job Role:</label>
+        <select
+            class="sga-job-role-select"
+            data-initial-role="{{ $initialJobRoleId }}"
+            data-current-value="{{ $selectedJobRoleId }}"
+            onchange="window.sgaHandleJobRoleChange(this)"
+        >
+            <option value="">-- Select Job Role --</option>
+            @foreach($jobRoles as $role)
+                <option value="{{ $role->id }}" @selected($selectedJobRoleId == $role->id)>{{ $role->name }}</option>
+            @endforeach
+        </select>
+        @error('selectedJobRoleId')
+            <span style="color:#c00; font-size:11px;">{{ $message }}</span>
+        @enderror
+        @endif
+
+        <label>Assessment Date:</label>
+        <input type="date" wire:model="assessmentDate" />
+    </div>
+
+    @if($jobRoleChanged)
+    <div class="sga-role-warning sga-no-print">
+        <strong>⚠️ Job role changed:</strong>
+        The Comprehensive Skill Gap Analysis has been reloaded for the new role.
+        All previously entered marks have been cleared. Please review the criteria and re-enter marks before saving.
+    </div>
+    @endif
+
+    {{-- ===== EMPLOYEE DETAILS ===== --}}
+    <div class="sga-emp-header">
+        <div class="sga-sl-block">Document number : &nbsp; <span style="font-size:14px">{{ $this->documentNumber }}</span></div>
+        <div class="sga-emp-title">Employee Details</div>
+        <div class="sga-date-block">Date : &nbsp; {{ $assessmentDate ? \Carbon\Carbon::parse($assessmentDate)->format('d-m-Y') : '—' }}</div>
+    </div>
+
+    @if($employee)
+    <div class="sga-emp-grid-with-photo">
+        {{-- Col 1 --}}
+        <div class="sga-emp-col">
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Employee Ref. No :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empRefNo" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empRefNo ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Employee Name :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empName" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empName ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Gate Pass No :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empGatePassNo" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empGatePassNo ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Gender :</label>
+                <div class="sga-no-print" style="width:100%;">
+                    <select wire:model="empGender" class="sga-emp-input sga-bp-select" style="max-width:100%;">
+                        <option value="">Select</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <span class="sga-only-print">{{ $empGender ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Basic Qualification :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empBasicQualification" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empBasicQualification ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Grade :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empGrade" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empGrade ?? 'N/A' }}</span>
+            </div>
+        </div>
+        {{-- Col 2 --}}
+        <div class="sga-emp-col">
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Company / BP Name :</label>
+                @if($employee->vendor?->partner_names && count($employee->vendor->partner_names) > 0)
+                    <div class="sga-no-print">
+                        <select wire:model.live="companyBpName" class="sga-bp-select">
+                            <option value="{{ $employee->vendor?->name }}">{{ $employee->vendor?->name }}</option>
+                            @foreach($employee->vendor->partner_names as $partner)
+                                <option value="{{ $partner }}">{{ $partner }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <span class="sga-only-print">{{ $companyBpName ?: ($employee->vendor?->name ?? 'N/A') }}</span>
+                @else
+                    <span>{{ $employee->vendor?->name ?? 'N/A' }}</span>
+                @endif
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Plant Area / Location :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empPlantAreaLocation" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empPlantAreaLocation ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Department :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empDepartment" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empDepartment ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Designation :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empDesignation" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empDesignation ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Trade :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empTrade" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empTrade ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Job Title / Role :</label>
+                <div class="sga-no-print" style="width:100%;">
+                    <select
+                        class="sga-emp-input sga-bp-select sga-job-role-select"
+                        style="max-width:100%;"
+                        data-initial-role="{{ $initialJobRoleId }}"
+                        data-current-value="{{ $selectedJobRoleId }}"
+                        onchange="window.sgaHandleJobRoleChange(this)"
+                    >
+                        <option value="">-- Select Job Role --</option>
+                        @foreach($jobRoles as $role)
+                            <option value="{{ $role->id }}" @selected($selectedJobRoleId == $role->id)>{{ $role->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <span class="sga-only-print">{{ $jobRoles->firstWhere('id', $selectedJobRoleId)?->name ?? 'N/A' }}</span>
+            </div>
+        </div>
+        {{-- Col 3 --}}
+        <div class="sga-emp-col">
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>ID Type :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empIdType" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empIdType ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>ID Proof No :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empIdProofNo" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empIdProofNo ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell" style="align-items: center;">
+                <label>Phone Number :</label>
+                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empPhoneNumber" class="sga-emp-input"></div>
+                <span class="sga-only-print">{{ $empPhoneNumber ?? 'N/A' }}</span>
+            </div>
+            <div class="sga-emp-cell sga-flex-1" style="align-items: flex-start;">
+                <label>Address :</label>
+                <div class="sga-no-print" style="width:100%;">
+                    <textarea wire:model="empAddress" class="sga-emp-input" style="min-height:40px; resize:vertical;"></textarea>
+                </div>
+                <span class="sga-only-print">{{ $empAddress ?? 'N/A' }}</span>
+            </div>
+        </div>
+        {{-- Photo --}}
+        <div class="sga-photo-cell" style="position: relative;">
+            @if($newPhoto)
+                <img src="{{ $newPhoto->temporaryUrl() }}" alt="Preview" class="sga-emp-photo">
+            @elseif($employee->photo_path)
+                <img src="{{ asset('storage/' . $employee->photo_path) }}?t={{ time() }}" alt="Employee Photo" class="sga-emp-photo">
+            @else
+                <div class="sga-photo-placeholder">No<br>Photo</div>
+            @endif
+
+            <div class="sga-photo-controls" style="position: absolute; bottom: 4px; left: 0; width: 100%; display: flex; justify-content: center; gap: 4px;">
+                <label style="cursor: pointer; background: rgba(26,60,143,0.85); color: #fff; padding: 4px 6px; font-size: 9px; border-radius: 3px; white-space: nowrap; text-align: center;">
+                    <span x-show="!isUploadingFile">📁 Upload</span>
+                    <span x-show="isUploadingFile">...</span>
+                    <input type="file" accept="image/*" style="display: none;" @change="handleFileUpload($event)">
+                </label>
+
+                <button type="button" @click="openCamera()" style="cursor: pointer; background: rgba(26,60,143,0.85); color: #fff; padding: 4px 6px; font-size: 9px; border: none; border-radius: 3px; white-space: nowrap; text-align: center;">
+                    📷 Capture
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Custom Camera Modal -->
+    <div x-show="showCamera" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9999; flex-direction: column; align-items: center; justify-content: center;">
+        <div style="background: #fff; padding: 10px; border-radius: 8px; text-align: center; max-width: 90%;">
+            <h3 style="margin-top: 0; color: #1a3c8f;">Take Photo</h3>
+            <video x-ref="video" autoplay playsinline style="width: 100%; max-width: 400px; background: #000; border-radius: 4px;"></video>
+            <canvas x-ref="canvas" style="display: none;"></canvas>
+            
+            <div style="margin-top: 10px; display: flex; gap: 10px; justify-content: center;">
+                <button type="button" @click="takePhoto()" style="background: #1a3c8f; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold;">
+                    📸 Snap
+                </button>
+                <button type="button" @click="closeCamera()" style="background: #ccc; color: #333; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold;">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cropper Modal -->
+    <div x-show="showCropper" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 10000; flex-direction: column; align-items: center; justify-content: center; padding: 20px;">
+        <div style="background: #fff; padding: 10px; border-radius: 8px; text-align: center; max-width: 100%; width: 500px; display: flex; flex-direction: column;">
+            <h3 style="margin-top: 0; color: #1a3c8f;">Adjust Photo</h3>
+            <div style="width: 100%; max-height: 60vh; overflow: hidden; background: #eee;">
+                <img x-ref="cropperImage" src="" style="max-width: 100%; display: block;">
+            </div>
+            
+            <div style="margin-top: 15px; display: flex; gap: 10px; justify-content: center;">
+                <button type="button" @click="confirmCrop()" style="background: #28a745; color: #fff; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold;" x-bind:disabled="isUploading">
+                    <span x-show="!isUploading">✅ Save Photo</span>
+                    <span x-show="isUploading">Saving...</span>
+                </button>
+                <button type="button" @click="closeCropper()" style="background: #ccc; color: #333; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: bold;" x-bind:disabled="isUploading">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+    @else
+    <div class="sga-emp-grid">
+        <div class="sga-emp-col" style="height:120px; grid-column:span 3; color:#aaa; justify-content:center; text-align:center;">
+            Please select an employee to view details.
+        </div>
+    </div>
+    @endif
+
+    {{-- ===== COMPREHENSIVE SKILL GAP TABLE ===== --}}
+    <div class="sga-section-title">Comprehensive Skill Gap Analysis</div>
+
+    @if(!empty($groupedCriteria))
+    <table class="sga-table">
+        <thead>
+            <tr>
+                <th style="width:30px">SL.NO</th>
+                <th style="width:120px">Skill Category</th>
+                <th style="width:150px">Specific Skill</th>
+                <th>Assessment Criteria</th>
+                <th style="width:38px">Marks</th>
+                <th style="width:38px">Pass<br>Marks</th>
+                <th style="width:50px">Marks<br>secure</th>
+                <th style="width:45px">Skill Gap</th>
+            </tr>
+        </thead>
+        <tbody>
+            @php $slIdx = 1; @endphp
+            @foreach($groupedCriteria as $categoryName => $rows)
+                @foreach($rows as $rIdx => $row)
+                <tr wire:key="sga-criteria-row-{{ $row['row_index'] }}">
+                    @if($rIdx === 0)
+                        <td class="sga-slno-cell sga-merged-cell" rowspan="{{ count($rows) }}">{{ $slIdx }}</td>
+                        <td class="sga-cat-cell sga-merged-cell" rowspan="{{ count($rows) }}">{{ $categoryName }}</td>
+                    @endif
+                    <td>{{ $row['specific_skill'] }}</td>
+                    <td>{{ $row['description'] }}</td>
+                    <td class="sga-num-cell">{{ $row['max_marks'] }}</td>
+                    <td class="sga-num-cell">{{ $row['pass_marks'] }}</td>
+                    <td class="sga-num-cell">
+                        <input
+                            type="number"
+                            class="sga-marks-input"
+                            min="0"
+                            max="{{ $row['max_marks'] }}"
+                            step="1"
+                            wire:key="sga-marks-input-{{ $row['row_index'] }}"
+                            wire:model.live.debounce.250ms="marksSecured.{{ $row['row_index'] }}"
+                            oninput="if (this.value !== '' && Number(this.value) > {{ $row['max_marks'] }}) this.value = {{ $row['max_marks'] }}; if (this.value !== '' && Number(this.value) < 0) this.value = 0;"
+                            placeholder="0"
+                            title="Max {{ $row['max_marks'] }} marks"
+                        >
+                    </td>
+                    <td class="sga-num-cell" wire:key="sga-skill-gap-{{ $row['row_index'] }}">{{ $this->getSkillGap($row['row_index'], $row['pass_marks']) }}</td>
+                </tr>
+                @endforeach
+                @php $slIdx++; @endphp
+            @endforeach
+        </tbody>
+    </table>
+
+    {{-- ===== SUMMARY TABLE ===== --}}
+    <div class="sga-section-title">Final Competency, Performance Rating &amp; Training Recommended (Pre-Assessment)</div>
+
+    <div class="sga-summary">
+        {{-- Left: Competency table --}}
+        <div>
+            <table class="sga-sum-table">
+                <thead>
+                    <tr>
+                        <th style="width:28px">SL.NO</th>
+                        <th>Component</th>
+                        <th style="width:70px">Full Marks</th>
+                        <th style="width:60px">Obtained</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @php $sIdx = 1; $totalFull = 0; $totalObt = 0; @endphp
+                    @foreach($groupedCriteria as $categoryName => $rows)
+                        @php
+                            $full = $this->getCategoryFullMarks($categoryName);
+                            $obt = $this->getCategoryObtained($categoryName);
+                            $totalFull += $full;
+                            $totalObt += $obt;
+                        @endphp
+                        <tr>
+                            <td class="sga-num-cell">{{ $sIdx++ }}</td>
+                            <td>{{ $categoryName }}</td>
+                            <td class="sga-num-cell">{{ $full }}</td>
+                            <td class="sga-num-cell">{{ $obt }}</td>
+                        </tr>
+                    @endforeach
+                    <tr class="sga-total-row">
+                        <td colspan="2" class="sga-num-cell">Total Marks</td>
+                        <td class="sga-num-cell">{{ $totalFull }}</td>
+                        <td class="sga-num-cell">{{ $totalObt }}</td>
+                    </tr>
+                    <tr>
+                        <td colspan="2">Competency Evaluation (Written Test)</td>
+                        <td colspan="2" class="sga-num-cell">Competent</td>
+                    </tr>
+                    <tr>
+                        <td colspan="2" style="font-weight:bold;">Performance Level</td>
+                        <td colspan="2" class="sga-num-cell" style="font-weight:bold; color:#1a3c8f;">{{ $this->getPerformanceLevel() }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        {{-- Right: Assessor observations --}}
+        <div>
+            <table class="sga-obs-table">
+                <thead>
+                    <tr><th colspan="2">Assessor's Observation</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="width:160px"><label>1. Strength observed :</label></td>
+                        <td><input type="text" class="sga-obs-input" wire:model="strengthObserved" placeholder="Enter strength..."></td>
+                    </tr>
+                    <tr>
+                        <td><label>2. Area of improvement :</label></td>
+                        <td><input type="text" class="sga-obs-input" wire:model="areaOfImprovement" placeholder="Enter area..."></td>
+                    </tr>
+                    <tr>
+                        <td><label>3. Overall competency :</label></td>
+                        <td><input type="text" class="sga-obs-input" wire:model="overallCompetency" placeholder="Enter overall..."></td>
+                    </tr>
+                    <tr>
+                        <td><label>4. Recommended for training :</label></td>
+                        <td>
+                            <select class="sga-obs-select sga-no-print" wire:model.live="trainingRecommended">
+                                <option value="0">No</option>
+                                <option value="1">Yes</option>
+                            </select>
+                            <span class="sga-obs-select-print sga-only-print">{{ $trainingRecommended === '1' ? 'Yes' : 'No' }}</span>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {{-- Training needs --}}
+    <div class="sga-training-section">
+        <div class="sga-training-bar">
+            <div class="sga-training-label">Training Recommended (TNI)</div>
+            <div class="sga-training-fields">
+                <div class="sga-training-row">
+                    <label>1. Training Needs :</label>
+                    <div class="sga-training-input-wrap">
+                        <textarea wire:model="trainingNeeds" class="sga-training-textarea" rows="3" placeholder="Enter training need..."></textarea>
+                    </div>
+                </div>
+                <div class="sga-training-row">
+                    <label>2. Training Needs :</label>
+                    <div class="sga-training-input-wrap">
+                        <textarea wire:model="secondTrainingNeed" class="sga-training-textarea" rows="3" placeholder="Enter training need..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Participant Remarks --}}
+    <div class="sga-bottom-row">
+        <div class="sga-label-cell">Participant Assessment Remarks :</div>
+        <div class="sga-value-cell">
+            <textarea wire:model="participantRemarks" rows="3" placeholder="Enter participant remarks here..."></textarea>
+        </div>
+    </div>
+
+    {{-- Performance scale --}}
+    <div class="sga-perf-scale">
+        <span># EXCELLENT (86-100), VERY GOOD (71-85), GOOD (56-70), AVERAGE (41-55), BELOW AVERAGE (≤40)</span>
+        <span style="font-weight:bold; font-size:10px;">Assessor's ID: {{ $assessorPunchCode ?: '—' }}</span>
+    </div>
+
+    @else
+    <div style="padding: 30px; text-align: center; color: #aaa; border: 1px solid #ddd; font-size: 12px;">
+        @if($employee && !$selectedJobRoleId)
+            Please select a job role to load the Comprehensive Skill Gap Analysis.
+        @elseif($employee)
+            No assessment criteria found for this job role.
+        @else
+            Please select an employee to load the skill gap assessment template.
+        @endif
+    </div>
+    @endif
+
+    {{-- Footer --}}
+    <div class="sga-footer">
+        <div>
+            <div style="font-weight:bold;">Central Tool Room and Training Centre (CTTC), Bhubaneswar</div>
+            <div>MSME Technology Centre, Bhubaneswar</div>
+            <div>(A Govt. of India Society Ministry of Micro, Small and Medium Enterprises)</div>
+            <div>B-36 Chandaka Industrial Area, Bhubaneswar-751024, Odisha</div>
+            <div>Phone: 91-674-2654700 to 2654712, Fax: 91-674-2654768</div>
+            <div>Website: www.cttc.gov.in, E-mail: cttc@cttc.gov.in</div>
+        </div>
+        <div style="text-align:right; display:flex; align-items:flex-end;">
+            This is a system-generated report and does not require a signature
+        </div>
+    </div>
+
+    {{-- Submit Button --}}
+    @if(!empty($groupedCriteria))
+    <div class="sga-submit-bar">
+        <button type="button" wire:click="submit" class="sga-btn-save" wire:loading.attr="disabled">
+            <span wire:loading.remove>SAVE ASSESSMENT</span>
+            <span wire:loading>Saving...</span>
+        </button>
+
+        @if($recordId)
+        <button type="button" class="sga-btn-save" style="background:#28a745; margin-left:10px;" onclick="window.print()">
+            PRINT ASSESSMENT
+        </button>
+        @endif
+        <a href="/admin/skill-gap-assessments" class="sga-back-link">← Back to list</a>
+    </div>
+    @endif
+
+</div>{{-- sga-doc --}}
+</div>
+</div>{{-- sga-wrapper --}}
+
+<script>
+window.sgaHandleJobRoleChange = function (selectEl) {
+    const newVal = selectEl.value;
+    const initialRole = selectEl.dataset.initialRole;
+    const previousVal = selectEl.dataset.currentValue ?? initialRole ?? '';
+
+    if (initialRole && newVal !== initialRole) {
+        const confirmed = confirm(
+            '⚠️ Warning: Changing the job role will reload the Comprehensive Skill Gap Analysis and clear all entered marks.\n\nDo you want to continue?'
+        );
+        if (!confirmed) {
+            selectEl.value = previousVal;
+            return;
+        }
+    }
+
+    selectEl.dataset.currentValue = newVal;
+    document.querySelectorAll('.sga-job-role-select').forEach((el) => {
+        if (el !== selectEl) {
+            el.value = newVal;
+            el.dataset.currentValue = newVal;
+        }
+    });
+
+    @this.call('changeJobRole', newVal);
+};
+
+window.addEventListener('beforeprint', () => {
+    document.querySelectorAll('.sga-training-textarea').forEach((el) => {
+        el.style.height = 'auto';
+        el.style.height = el.scrollHeight + 'px';
+    });
+});
+
+function sgaCameraComponent() {
+    return {
+        showCamera: false,
+        showCropper: false,
+        stream: null,
+        isUploading: false,
+        isUploadingFile: false,
+        cropperInstance: null,
+        
+        async openCamera() {
+            this.showCamera = true;
+            this.isUploading = false;
+            try {
+                this.stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: { ideal: 'environment' } } 
+                });
+                this.$refs.video.srcObject = this.stream;
+            } catch (err) {
+                alert('Could not access camera: ' + err.message);
+                this.closeCamera();
+            }
+        },
+        
+        closeCamera() {
+            this.showCamera = false;
+            if (this.stream) {
+                this.stream.getTracks().forEach(track => track.stop());
+                this.stream = null;
+            }
+        },
+
+        openCropper(dataUrl) {
+            this.showCropper = true;
+            this.$refs.cropperImage.src = dataUrl;
+            
+            // Initialize cropper inside nextTick or setTimeout so the image is rendered
+            setTimeout(() => {
+                if (this.cropperInstance) {
+                    this.cropperInstance.destroy();
+                }
+                this.cropperInstance = new Cropper(this.$refs.cropperImage, {
+                    aspectRatio: 7 / 8, // Force the 70x80 ratio perfectly!
+                    viewMode: 1,
+                    dragMode: 'move',
+                    autoCropArea: 0.9,
+                    restore: false,
+                    guides: true,
+                    center: true,
+                    highlight: false,
+                    cropBoxMovable: true,
+                    cropBoxResizable: true,
+                    toggleDragModeOnDblclick: false,
+                });
+            }, 100);
+        },
+
+        closeCropper() {
+            this.showCropper = false;
+            if (this.cropperInstance) {
+                this.cropperInstance.destroy();
+                this.cropperInstance = null;
+            }
+        },
+        
+        takePhoto() {
+            let video = this.$refs.video;
+            let canvas = this.$refs.canvas;
+            
+            if (!video.videoWidth) {
+                alert("Camera not ready.");
+                return;
+            }
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            let ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            let base64Image = canvas.toDataURL('image/jpeg', 1.0);
+            
+            this.closeCamera();
+            this.openCropper(base64Image);
+        },
+
+        handleFileUpload(event) {
+            let file = event.target.files[0];
+            if (!file) return;
+
+            this.isUploadingFile = true;
+            let reader = new FileReader();
+            reader.onload = (e) => {
+                let base64Image = e.target.result;
+                event.target.value = ''; // Reset input
+                this.isUploadingFile = false;
+                this.openCropper(base64Image);
+            };
+            reader.readAsDataURL(file);
+        },
+
+        confirmCrop() {
+            if (!this.cropperInstance || this.isUploading) return;
+
+            this.isUploading = true;
+
+            // Extract the cropped canvas, locked to exactly 210x240 pixels.
+            let croppedCanvas = this.cropperInstance.getCroppedCanvas({
+                width: 210,
+                height: 240,
+                fillColor: '#fff',
+                imageSmoothingEnabled: true,
+                imageSmoothingQuality: 'high',
+            });
+
+            let base64Image = croppedCanvas.toDataURL('image/jpeg', 0.9);
+
+            @this.call('uploadCapturedPhoto', base64Image).then(() => {
+                this.isUploading = false;
+                this.closeCropper();
+            }).catch(() => {
+                this.isUploading = false;
+                alert('Upload failed.');
+            });
+        }
+    }
+}
+</script>

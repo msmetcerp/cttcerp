@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class JobRole extends Model
+{
+    use HasFactory;
+
+    protected $guarded = [];
+
+    public function assessmentCriterias()
+    {
+        return $this->belongsToMany(AssessmentCriteria::class, 'assessment_criteria_job_role')
+                    ->withPivot('id', 'max_marks', 'min_marks', 'pass_marks', 'sort_order')
+                    ->withTimestamps();
+    }
+
+    public function employees()
+    {
+        return $this->hasMany(VendorEmployee::class);
+    }
+}

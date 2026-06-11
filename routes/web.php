@@ -18,3 +18,8 @@ Route::get('/current-announcement', [PublicAnnouncementController::class, 'index
 
 // Short URL Redirects
 Route::get('/c1', fn() => redirect()->route('public.announcements'));
+
+// Skill Gap Assessment Custom Form (auth protected)
+Route::middleware(['web', 'auth'])->group(function () {
+    Route::get('/skill-gap/create', \App\Livewire\SkillGapAssessmentForm::class)->name('skill-gap.create');
+});

@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Vendor extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'name',
+        'partner_names',
+        'address',
+        'email',
+        'phone',
+        'logo_path',
+        'is_active',
+    ];
+
+    protected $casts = [
+        'partner_names' => 'array',
+    ];
+
+    public function employees()
+    {
+        return $this->hasMany(VendorEmployee::class);
+    }
+}

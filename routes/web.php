@@ -3,6 +3,7 @@
 use App\Http\Controllers\PublicAnnouncementController;
 use App\Http\Controllers\PublicFormController;
 use App\Http\Controllers\PublicMediaController;
+use App\Http\Controllers\SkillGapAssessmentController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -27,4 +28,6 @@ Route::get('/c1', fn() => redirect()->route('public.announcements'));
 // Skill Gap Assessment Custom Form (auth protected)
 Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/skill-gap/create', \App\Livewire\SkillGapAssessmentForm::class)->name('skill-gap.create');
+    Route::get('/skill-gap-assessments/{skillGapAssessment}/pdf', [SkillGapAssessmentController::class, 'pdf'])
+        ->name('skill-gap-assessments.pdf');
 });

@@ -198,6 +198,11 @@ class SkillGapAuthorization
             ->exists();
     }
 
+    public static function canViewAssessmentPdf(?User $user, ?SkillGapAssessment $assessment = null): bool
+    {
+        return self::isSuperAdmin($user);
+    }
+
     public static function canEditVendorEmployeeDetails(?User $user): bool
     {
         if (!$user) {

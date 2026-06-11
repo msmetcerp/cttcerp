@@ -4,6 +4,7 @@ namespace App\Filament\Resources\SkillGapAssessments\Pages;
 
 use App\Filament\Resources\SkillGapAssessments\SkillGapAssessmentResource;
 use App\Support\SkillGapAuthorization;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\Page;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -25,6 +26,12 @@ class EditSkillGapAssessment extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('pdf')
+                ->label('Print / PDF')
+                ->icon('heroicon-o-printer')
+                ->url(fn () => route('skill-gap-assessments.pdf', ['skillGapAssessment' => $this->record->id]))
+                ->openUrlInNewTab()
+                ->visible(fn () => SkillGapAuthorization::canViewAssessmentPdf(auth()->user(), $this->record)),
             DeleteAction::make()
                 ->record($this->record)
                 ->visible(fn () => SkillGapAuthorization::isSuperAdmin(auth()->user()))

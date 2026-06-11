@@ -24,6 +24,11 @@ class SkillGapAssessmentPolicy
         return SkillGapAuthorization::canViewAssessment($authUser, $skillGapAssessment);
     }
 
+    public function viewPdf(AuthUser $authUser, SkillGapAssessment $skillGapAssessment): bool
+    {
+        return SkillGapAuthorization::canViewAssessmentPdf($authUser, $skillGapAssessment);
+    }
+
     public function create(AuthUser $authUser): bool
     {
         return SkillGapAuthorization::canAssess($authUser);

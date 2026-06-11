@@ -2,63 +2,50 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SkillGapAssessment;
+use App\Support\SkillGapAssessmentReportBuilder;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 
 class SkillGapAssessmentController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-    }
+    use AuthorizesRequests;
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function pdf(Request $request, SkillGapAssessment $skillGapAssessment)
     {
-        //
-    }
+        $this->authorize('viewPdf', $skillGapAssessment);
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
+        $data = SkillGapAssessmentReportBuilder::build($skillGapAssessment);
+        $rowCount = $data['rowCount'];
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        //
-    }
+        $pdf = null;
+        $scale = 1.0;
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
+        for ($attempt = 0; $attempt < 12; $attempt++) {
+            $data['type'] = SkillGapAssessmentReportBuilder::typographyForRowCount($rowCount, $scale);
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
+            $pdf = Pdf::loadView('pdf.skill-gap-assessment', $data)
+                ->setPaper('a4', 'portrait')
+                ->setOption('defaultFont', 'DejaVu Sans')
+                ->setOption('isHtml5ParserEnabled', true)
+                ->setOption('isRemoteEnabled', false);
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+            $pdf->render();
+
+            if ($pdf->getDomPDF()->get_canvas()->get_page_count() <= 1) {
+                break;
+            }
+
+            $scale -= 0.08;
+        }
+
+        $filename = 'skill-gap-assessment-' . $skillGapAssessment->id . '.pdf';
+
+        if ($request->boolean('download')) {
+            return $pdf->download($filename);
+        }
+
+        return $pdf->stream($filename);
     }
 }

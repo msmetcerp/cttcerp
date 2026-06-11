@@ -384,6 +384,11 @@ class SkillGapAssessmentForm extends Component
         return SkillGapAuthorization::canEditVendorEmployeePhoto(auth()->user());
     }
 
+    public function getCanViewPdfProperty(): bool
+    {
+        return SkillGapAuthorization::canViewAssessmentPdf(auth()->user());
+    }
+
     public function updatedNewPhoto()
     {
         if (!$this->canEditEmployeePhoto) {
@@ -694,6 +699,7 @@ class SkillGapAssessmentForm extends Component
             'jobRoles'                 => $jobRoles,
             'canEditEmployeeDetails'   => $this->canEditEmployeeDetails,
             'canEditEmployeePhoto'     => $this->canEditEmployeePhoto,
+            'canViewPdf'               => $this->canViewPdf,
         ]);
     }
 }

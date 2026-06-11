@@ -1,4 +1,4 @@
-<div class="sga-wrapper" x-data="sgaCameraComponent()">
+<div class="sga-wrapper{{ $canViewPdf ? '' : ' sga-no-pdf-access' }}" x-data="sgaCameraComponent()">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 <style>
@@ -621,9 +621,22 @@
 }
 
 /* ============================================================
-   PRINT STYLES
+   PRINT STYLES — single A4 page, adaptive sizing (see JS)
    ============================================================ */
 @media print {
+    @page {
+        size: A4 portrait;
+        margin: 6mm 7mm;
+    }
+
+    html, body {
+        width: 100% !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+    }
+
     body * {
         visibility: hidden;
     }
@@ -638,9 +651,14 @@
         position: absolute;
         left: 0;
         top: 0;
-        width: 100%;
         margin: 0;
         padding: 0;
+        width: 100%;
+        font-size: 9.5px !important;
+        line-height: 1.2 !important;
+    }
+    .sga-wrapper.sga-print-scaled {
+        transform-origin: top center !important;
     }
     .sga-submit-bar,
     .sga-flash-msg,
@@ -648,14 +666,57 @@
     .sga-role-warning,
     .sga-camera-modal,
     .sga-photo-controls,
-    nav, aside, header {
+    nav, aside, header,
+    .fi-sidebar,
+    .fi-topbar {
         display: none !important;
+    }
+    .fi-main-ctn,
+    .fi-page,
+    .fi-page-content,
+    .fi-page-main {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: none !important;
     }
     .sga-doc {
         border: 2px solid #1a3c8f !important;
         box-shadow: none !important;
         margin: 0 auto !important;
+        padding: 5px 7px !important;
+        width: 100% !important;
+        max-width: 100% !important;
         background: #fff !important;
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+        box-sizing: border-box !important;
+    }
+    .sga-doc.sga-print-fill-page {
+        min-height: 255mm;
+        display: flex;
+        flex-direction: column;
+    }
+    .sga-print-fill-page .sga-print-body {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 5px;
+    }
+    .sga-print-fill-page .sga-footer {
+        margin-top: auto !important;
+        padding-top: 6px !important;
+    }
+    .sga-print-fill-page .sga-table tbody td {
+        padding: 4px 3px !important;
+    }
+    .sga-print-fill-page .sga-emp-cell {
+        min-height: 20px !important;
+        padding: 3px 5px !important;
+    }
+    .sga-print-fill-page .sga-training-textarea,
+    .sga-print-fill-page .sga-bottom-row textarea {
+        min-height: 32px !important;
     }
     .sga-no-print {
         display: none !important;
@@ -733,9 +794,8 @@
         background: #fff !important;
         color: #111 !important;
         resize: none !important;
-        overflow: visible !important;
+        overflow: hidden !important;
         height: auto !important;
-        min-height: 52px !important;
         white-space: pre-wrap !important;
         word-break: break-word !important;
         field-sizing: content;
@@ -743,6 +803,94 @@
     .sga-wrapper .sga-marks-input {
         border: none !important;
         background: transparent !important;
+        font-size: 9px !important;
+        width: 36px !important;
+        padding: 0 !important;
+    }
+
+    /* Readable print typography (screen-like, not tiny) */
+    .sga-wrapper .sga-header-center h1 {
+        font-size: 17px !important;
+        line-height: 1.15 !important;
+    }
+    .sga-wrapper .sga-header-center h2 {
+        font-size: 11px !important;
+        line-height: 1.15 !important;
+    }
+    .sga-wrapper .sga-header-center h3 {
+        font-size: 13px !important;
+        line-height: 1.2 !important;
+    }
+    .sga-wrapper .sga-vendor-logo-img {
+        max-width: 120px !important;
+        max-height: 48px !important;
+    }
+    .sga-wrapper .sga-cttc-logo-img {
+        max-width: 64px !important;
+        max-height: 48px !important;
+    }
+    .sga-wrapper .sga-section-title {
+        font-size: 10px !important;
+        padding: 3px 6px !important;
+    }
+    .sga-wrapper .sga-emp-cell label {
+        font-size: 8.5px !important;
+    }
+    .sga-wrapper .sga-emp-cell span,
+    .sga-wrapper .sga-only-print {
+        font-size: 9px !important;
+    }
+    .sga-wrapper .sga-photo-cell img {
+        max-width: 62px !important;
+        max-height: 72px !important;
+    }
+    .sga-wrapper .sga-table {
+        font-size: 8.5px !important;
+        table-layout: fixed !important;
+    }
+    .sga-wrapper .sga-table th,
+    .sga-wrapper .sga-table td {
+        padding: 2px 3px !important;
+        line-height: 1.15 !important;
+        vertical-align: top !important;
+    }
+    .sga-wrapper .sga-table .sga-criteria-desc {
+        word-break: break-word !important;
+    }
+    .sga-wrapper .sga-table tr {
+        page-break-inside: avoid !important;
+        break-inside: avoid !important;
+    }
+    .sga-wrapper .sga-sum-table,
+    .sga-wrapper .sga-obs-table {
+        font-size: 8.5px !important;
+    }
+    .sga-wrapper .sga-sum-table th,
+    .sga-wrapper .sga-sum-table td,
+    .sga-wrapper .sga-obs-table th,
+    .sga-wrapper .sga-obs-table td {
+        padding: 2px 4px !important;
+    }
+    .sga-wrapper .sga-training-textarea,
+    .sga-wrapper .sga-bottom-row textarea {
+        font-size: 8.5px !important;
+        line-height: 1.2 !important;
+        min-height: 24px !important;
+    }
+    .sga-wrapper .sga-perf-scale {
+        font-size: 7.5px !important;
+        padding: 3px 6px !important;
+    }
+    .sga-wrapper     .sga-footer {
+        font-size: 7.5px !important;
+        margin-top: 6px !important;
+        line-height: 1.25 !important;
+    }
+
+    .sga-no-pdf-access,
+    .sga-no-pdf-access * {
+        display: none !important;
+        visibility: hidden !important;
     }
 }
 </style>
@@ -777,6 +925,8 @@
             <img src="{{ asset('images/cttc_logo.png') }}" alt="CTTC Logo" class="sga-cttc-logo-img">
         </div>
     </div>
+
+    <div class="sga-print-body">
 
     {{-- ===== STEP 1: VENDOR + DATE SELECTOR ===== --}}
     <div class="sga-emp-selector">
@@ -1063,8 +1213,8 @@
                         <td class="sga-slno-cell sga-merged-cell" rowspan="{{ count($rows) }}">{{ $slIdx }}</td>
                         <td class="sga-cat-cell sga-merged-cell" rowspan="{{ count($rows) }}">{{ $categoryName }}</td>
                     @endif
-                    <td>{{ $row['specific_skill'] }}</td>
-                    <td>{{ $row['description'] }}</td>
+                    <td class="sga-criteria-skill">{{ $row['specific_skill'] }}</td>
+                    <td class="sga-criteria-desc">{{ $row['description'] }}</td>
                     <td class="sga-num-cell">{{ $row['max_marks'] }}</td>
                     <td class="sga-num-cell">{{ $row['pass_marks'] }}</td>
                     <td class="sga-num-cell">
@@ -1218,6 +1368,8 @@
     </div>
     @endif
 
+    </div>{{-- sga-print-body --}}
+
     {{-- Footer --}}
     <div class="sga-footer">
         <div>
@@ -1241,10 +1393,10 @@
             <span wire:loading>Saving...</span>
         </button>
 
-        @if($recordId)
-        <button type="button" class="sga-btn-save" style="background:#28a745; margin-left:10px;" onclick="window.print()">
-            PRINT ASSESSMENT
-        </button>
+        @if($recordId && $canViewPdf)
+        <a href="{{ route('skill-gap-assessments.pdf', ['skillGapAssessment' => $recordId]) }}" target="_blank" class="sga-btn-save" style="background:#28a745; margin-left:10px; text-decoration:none; display:inline-block;">
+            PRINT / PDF
+        </a>
         @endif
         <a href="/admin/skill-gap-assessments" class="sga-back-link">← Back to list</a>
     </div>
@@ -1281,12 +1433,55 @@ window.sgaHandleJobRoleChange = function (selectEl) {
     @this.call('changeJobRole', newVal);
 };
 
-window.addEventListener('beforeprint', () => {
-    document.querySelectorAll('.sga-training-textarea').forEach((el) => {
+const SGA_A4_PRINTABLE_HEIGHT = 1040;
+
+function sgaPreparePrintLayout() {
+    const wrapper = document.querySelector('.sga-wrapper');
+    const doc = document.querySelector('.sga-doc');
+    if (!wrapper || !doc) {
+        return;
+    }
+
+    wrapper.style.transform = '';
+    wrapper.style.width = '';
+    wrapper.classList.remove('sga-print-scaled');
+    doc.classList.remove('sga-print-fill-page');
+
+    document.querySelectorAll('.sga-training-textarea, .sga-bottom-row textarea').forEach((el) => {
         el.style.height = 'auto';
-        el.style.height = el.scrollHeight + 'px';
+        el.style.height = Math.max(el.scrollHeight, 24) + 'px';
     });
-});
+
+    const contentHeight = doc.scrollHeight;
+
+    if (contentHeight > SGA_A4_PRINTABLE_HEIGHT) {
+        const scale = Math.max(0.72, SGA_A4_PRINTABLE_HEIGHT / contentHeight);
+        wrapper.classList.add('sga-print-scaled');
+        wrapper.style.transform = 'scale(' + scale + ')';
+        wrapper.style.transformOrigin = 'top center';
+        wrapper.style.width = (100 / scale).toFixed(2) + '%';
+    } else {
+        doc.classList.add('sga-print-fill-page');
+    }
+}
+
+function sgaResetPrintLayout() {
+    const wrapper = document.querySelector('.sga-wrapper');
+    const doc = document.querySelector('.sga-doc');
+    if (wrapper) {
+        wrapper.style.transform = '';
+        wrapper.style.width = '';
+        wrapper.classList.remove('sga-print-scaled');
+    }
+    if (doc) {
+        doc.classList.remove('sga-print-fill-page');
+    }
+}
+
+@if($canViewPdf)
+window.addEventListener('beforeprint', sgaPreparePrintLayout);
+window.addEventListener('afterprint', sgaResetPrintLayout);
+@endif
 
 function sgaCameraComponent() {
     return {

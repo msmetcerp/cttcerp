@@ -64,7 +64,9 @@ class SkillGapAssessmentResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        $query = parent::getEloquentQuery()
+            ->with(['vendorEmployee.vendor', 'vendorEmployee.jobRole', 'assessor']);
+
         $user = auth()->user();
 
         if (SkillGapAuthorization::isSuperAdmin($user)) {

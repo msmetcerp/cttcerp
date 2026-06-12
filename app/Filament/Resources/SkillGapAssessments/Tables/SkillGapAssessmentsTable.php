@@ -3,13 +3,16 @@
 namespace App\Filament\Resources\SkillGapAssessments\Tables;
 
 use App\Models\SkillGapAssessment;
+use App\Models\Vendor;
 use App\Support\SkillGapAuthorization;
+use Illuminate\Database\Eloquent\Builder;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 
 class SkillGapAssessmentsTable
@@ -17,6 +20,7 @@ class SkillGapAssessmentsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('submitted_at', 'desc')
             ->columns([
                 TextColumn::make('vendorEmployee.name')
                     ->label('Employee')
@@ -32,6 +36,11 @@ class SkillGapAssessmentsTable
                 TextColumn::make('assessment_date')
                     ->date()
                     ->sortable(),
+                TextColumn::make('submitted_at')
+                    ->label('Submitted')
+                    ->dateTime()
+                    ->sortable()
+                    ->placeholder('—'),
                 TextColumn::make('status')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
@@ -63,7 +72,24 @@ class SkillGapAssessmentsTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
+                SelectFilter::make('assessor_id')
+                    ->label('Assessor')
+                    ->relationship('assessor', 'name')
+                    ->searchable()
+                    ->preload()
+                    ->visible(fn (): bool => SkillGapAuthorization::isSuperAdmin(auth()->user())),
+                SelectFilter::make('vendor_id')
+                    ->label('Vendor')
+                    ->options(fn (): array => Vendor::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        filled($data['value'] ?? null),
+                        fn (Builder $query): Builder => $query->whereHas(
+                            'vendorEmployee',
+                            fn (Builder $employeeQuery): Builder => $employeeQuery->where('vendor_id', $data['value']),
+                        ),
+                    ))
+                    ->visible(fn (): bool => SkillGapAuthorization::isSuperAdmin(auth()->user())),
             ])
             ->recordActions([
                 EditAction::make()

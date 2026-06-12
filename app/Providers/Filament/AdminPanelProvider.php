@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\CttcCapacityPlanningReport;
 use App\Filament\Pages\Report;
+use App\Filament\Widgets\AccountWidget;
 use App\Filament\Widgets\AssessorPendingStudents;
 use App\Filament\Widgets\AssessorQueueOverview;
 use Filament\Http\Middleware\Authenticate;
@@ -14,7 +15,6 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;

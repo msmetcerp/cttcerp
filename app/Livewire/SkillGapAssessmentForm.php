@@ -242,6 +242,7 @@ class SkillGapAssessmentForm extends Component
 
         $this->vendor = null;
         $this->vendorEmployeeId = null;
+        $this->companyBpName = '';
         $this->selectedJobRoleId = null;
         $this->initialJobRoleId = null;
         $this->jobRoleChanged = false;
@@ -263,6 +264,7 @@ class SkillGapAssessmentForm extends Component
         }
 
         $this->employee = null;
+        $this->companyBpName = '';
         $this->groupedCriteria = [];
         $this->criteriaRows = [];
         $this->marksSecured = [];
@@ -309,6 +311,10 @@ class SkillGapAssessmentForm extends Component
         $this->empIdProofNo = $this->employee->id_proof_no;
         $this->empPhoneNumber = $this->employee->phone_number;
         $this->empAddress = $this->employee->address;
+
+        if ($this->employee->vendor?->name && $this->companyBpName === '') {
+            $this->companyBpName = $this->employee->vendor->name;
+        }
     }
 
     protected function loadAssessmentCriteria(SkillGapAssessment $assessment): void
@@ -1051,22 +1057,15 @@ class SkillGapAssessmentForm extends Component
 
     public function render()
     {
-        $vendors = Vendor::orderBy('name')->get();
+        $selectedJobRoleName = $this->selectedJobRoleId
+            ? JobRole::query()->whereKey($this->selectedJobRoleId)->value('name')
+            : null;
 
-        $employees = collect();
-        if ($this->vendorId) {
-            $employees = VendorEmployee::with('jobRole')
-                ->where('vendor_id', $this->vendorId)
-                ->orderBy('name')
-                ->get();
-        }
-
-        $jobRoles = JobRole::orderBy('name')->get();
+        $companyBpVendorId = $this->employee?->vendor_id ?? $this->vendorId;
 
         return view('livewire.skill-gap-assessment-form', [
-            'vendors'                  => $vendors,
-            'employees'                => $employees,
-            'jobRoles'                 => $jobRoles,
+            'selectedJobRoleName'      => $selectedJobRoleName,
+            'companyBpVendorId'        => $companyBpVendorId,
             'canEditEmployeeDetails'   => $this->canEditEmployeeDetails,
             'canEditEmployeePhoto'     => $this->canEditEmployeePhoto,
             'canViewPdf'               => $this->canViewPdf,

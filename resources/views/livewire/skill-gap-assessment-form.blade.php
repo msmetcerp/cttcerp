@@ -1,6 +1,8 @@
 <div class="sga-wrapper{{ $canViewPdf ? '' : ' sga-no-pdf-access' }}{{ !empty($isFormLocked) ? ' sga-form-locked' : '' }}" x-data="sgaCameraComponent()">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+<link href="{{ asset('css/tom-select.css') }}" rel="stylesheet">
+<script src="{{ asset('js/tom-select.js') }}"></script>
+<link href="{{ asset('css/cropper.min.css') }}" rel="stylesheet">
+<script src="{{ asset('js/cropper.min.js') }}"></script>
 <style>
 /* ============================================================
    SGA FORM SCOPED STYLES — All rules are prefixed with
@@ -126,6 +128,34 @@
     background: #fff;
     min-width: 200px;
     font-family: Arial, Helvetica, sans-serif;
+}
+.sga-wrapper .sga-tom-select-wrap {
+    flex: 1 1 220px;
+    min-width: 200px;
+    max-width: 100%;
+}
+.sga-wrapper .sga-tom-select-wrap .ts-wrapper {
+    width: 100%;
+}
+.sga-wrapper .sga-tom-select-wrap .ts-control {
+    min-height: 30px;
+    font-size: 11px;
+    border: 1px solid #1a3c8f;
+    border-radius: 3px;
+    padding: 4px 8px;
+    background: #fff;
+}
+.sga-wrapper .sga-tom-select-wrap .ts-dropdown {
+    font-size: 11px;
+    z-index: 60;
+}
+.sga-wrapper .sga-emp-cell .sga-tom-select-wrap {
+    width: 100%;
+    max-width: 100%;
+}
+.sga-wrapper .sga-emp-cell .sga-tom-select-wrap .ts-control {
+    border: 1px solid #ccc;
+    font-weight: bold;
 }
 
 /* ---- EMPLOYEE DETAILS TABLE ---- */
@@ -1337,23 +1367,42 @@
         @else
             <div class="sga-emp-selector-field">
                 <label>Select Vendor:</label>
-                <select wire:model.live="vendorId">
-                    <option value="">-- Select Vendor --</option>
-                    @foreach($vendors as $v)
-                        <option value="{{ $v->id }}">{{ $v->name }}</option>
-                    @endforeach
-                </select>
+                <div class="sga-tom-select-wrap" wire:ignore>
+                    <select
+                        class="sga-tom-select"
+                        data-sga-lookup="vendors"
+                        data-selected="{{ $vendorId ?? '' }}"
+                        data-selected-label="{{ $vendor?->name ?? '' }}"
+                        @if(!empty($isFormLocked)) disabled @endif
+                    >
+                        <option value="">-- Select Vendor --</option>
+                        @if($vendorId && $vendor)
+                            <option value="{{ $vendorId }}" selected>{{ $vendor->name }}</option>
+                        @endif
+                    </select>
+                </div>
             </div>
 
             @if($vendorId)
-            <div class="sga-emp-selector-field">
+            <div class="sga-emp-selector-field" wire:key="sga-employee-field-{{ $vendorId }}">
                 <label>Select Employee:</label>
-                <select wire:model.live="vendorEmployeeId">
-                    <option value="">-- Select Employee --</option>
-                    @foreach($employees as $emp)
-                        <option value="{{ $emp->id }}">{{ $emp->name }} {{ $emp->employee_ref_no ? '(' . $emp->employee_ref_no . ')' : '' }}</option>
-                    @endforeach
-                </select>
+                <div class="sga-tom-select-wrap" wire:ignore>
+                    <select
+                        class="sga-tom-select"
+                        data-sga-lookup="employees"
+                        data-vendor-id="{{ $vendorId }}"
+                        data-selected="{{ $vendorEmployeeId ?? '' }}"
+                        data-selected-label="{{ $employee ? trim($employee->name . ($employee->employee_ref_no ? ' (' . $employee->employee_ref_no . ')' : '')) : '' }}"
+                        @if(!empty($isFormLocked)) disabled @endif
+                    >
+                        <option value="">-- Select Employee --</option>
+                        @if($vendorEmployeeId && $employee)
+                            <option value="{{ $vendorEmployeeId }}" selected>
+                                {{ $employee->name }}{{ $employee->employee_ref_no ? ' (' . $employee->employee_ref_no . ')' : '' }}
+                            </option>
+                        @endif
+                    </select>
+                </div>
             </div>
             @endif
         @endif
@@ -1361,17 +1410,22 @@
         @if($employee)
         <div class="sga-emp-selector-field">
             <label>Job Role:</label>
-            <select
-                class="sga-job-role-select"
-                data-initial-role="{{ $initialJobRoleId }}"
-                data-current-value="{{ $selectedJobRoleId }}"
-                onchange="window.sgaHandleJobRoleChange(this)"
-            >
-                <option value="">-- Select Job Role --</option>
-                @foreach($jobRoles as $role)
-                    <option value="{{ $role->id }}" @selected($selectedJobRoleId == $role->id)>{{ $role->name }}</option>
-                @endforeach
-            </select>
+            <div class="sga-tom-select-wrap" wire:ignore>
+                <select
+                    class="sga-tom-select sga-job-role-select"
+                    data-sga-lookup="job-roles"
+                    data-initial-role="{{ $initialJobRoleId }}"
+                    data-current-value="{{ $selectedJobRoleId }}"
+                    data-selected="{{ $selectedJobRoleId ?? '' }}"
+                    data-selected-label="{{ $selectedJobRoleName ?? '' }}"
+                    @if(!empty($isFormLocked)) disabled @endif
+                >
+                    <option value="">-- Select Job Role --</option>
+                    @if($selectedJobRoleId && $selectedJobRoleName)
+                        <option value="{{ $selectedJobRoleId }}" selected>{{ $selectedJobRoleName }}</option>
+                    @endif
+                </select>
+            </div>
         </div>
         @error('selectedJobRoleId')
             <span style="color:#c00; font-size:11px;">{{ $message }}</span>
@@ -1446,12 +1500,19 @@
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Company / BP Name :</label>
                 @if($employee->vendor?->partner_names && count($employee->vendor->partner_names) > 0)
-                    <div class="sga-no-print">
-                        <select wire:model.live="companyBpName" class="sga-bp-select">
-                            <option value="{{ $employee->vendor?->name }}">{{ $employee->vendor?->name }}</option>
-                            @foreach($employee->vendor->partner_names as $partner)
-                                <option value="{{ $partner }}">{{ $partner }}</option>
-                            @endforeach
+                    <div class="sga-no-print sga-tom-select-wrap" wire:ignore>
+                        <select
+                            class="sga-tom-select sga-bp-select"
+                            data-sga-lookup="company-bp-names"
+                            data-vendor-id="{{ $companyBpVendorId }}"
+                            data-selected="{{ $companyBpName ?: ($employee->vendor?->name ?? '') }}"
+                            @if(!empty($isFormLocked) || !$canEditEmployeeDetails) disabled @endif
+                        >
+                            <option value="">-- Select Company / BP --</option>
+                            @php $bpDefault = $companyBpName ?: ($employee->vendor?->name ?? ''); @endphp
+                            @if($bpDefault)
+                                <option value="{{ $bpDefault }}" selected>{{ $bpDefault }}</option>
+                            @endif
                         </select>
                     </div>
                     <span class="sga-only-print">{{ $companyBpName ?: ($employee->vendor?->name ?? 'N/A') }}</span>
@@ -1481,21 +1542,24 @@
             </div>
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>Job Title / Role :</label>
-                <div class="sga-no-print" style="width:100%;">
+                <div class="sga-no-print sga-tom-select-wrap" style="width:100%;" wire:ignore>
                     <select
-                        class="sga-emp-input sga-bp-select sga-job-role-select"
+                        class="sga-tom-select sga-emp-input sga-bp-select sga-job-role-select"
                         style="max-width:100%;"
+                        data-sga-lookup="job-roles"
                         data-initial-role="{{ $initialJobRoleId }}"
                         data-current-value="{{ $selectedJobRoleId }}"
-                        onchange="window.sgaHandleJobRoleChange(this)"
+                        data-selected="{{ $selectedJobRoleId ?? '' }}"
+                        data-selected-label="{{ $selectedJobRoleName ?? '' }}"
+                        @if(!empty($isFormLocked)) disabled @endif
                     >
                         <option value="">-- Select Job Role --</option>
-                        @foreach($jobRoles as $role)
-                            <option value="{{ $role->id }}" @selected($selectedJobRoleId == $role->id)>{{ $role->name }}</option>
-                        @endforeach
+                        @if($selectedJobRoleId && $selectedJobRoleName)
+                            <option value="{{ $selectedJobRoleId }}" selected>{{ $selectedJobRoleName }}</option>
+                        @endif
                     </select>
                 </div>
-                <span class="sga-only-print">{{ $jobRoles->firstWhere('id', $selectedJobRoleId)?->name ?? 'N/A' }}</span>
+                <span class="sga-only-print">{{ $selectedJobRoleName ?? 'N/A' }}</span>
             </div>
         </div>
         {{-- Col 3 --}}
@@ -1979,7 +2043,176 @@
 
 </div>{{-- sga-wrapper --}}
 
+@php
+    $sgaLookupRoutes = [
+        'vendors' => route('skill-gap.lookup.vendors'),
+        'employees' => route('skill-gap.lookup.employees'),
+        'jobRoles' => route('skill-gap.lookup.job-roles'),
+        'companyBpNames' => route('skill-gap.lookup.company-bp-names'),
+    ];
+@endphp
 <script>
+window.sgaLookupRoutes = @json($sgaLookupRoutes);
+
+window.sgaDestroyTomSelect = function (selectEl) {
+    if (selectEl?.tomselect) {
+        selectEl.tomselect.destroy();
+    }
+};
+
+window.sgaFetchLookup = function (url, params) {
+    const endpoint = new URL(url, window.location.origin);
+    Object.entries(params || {}).forEach(([key, value]) => {
+        if (value !== null && value !== undefined && value !== '') {
+            endpoint.searchParams.set(key, value);
+        }
+    });
+
+    return fetch(endpoint.toString(), {
+        headers: {
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+        credentials: 'same-origin',
+    }).then((response) => {
+        if (!response.ok) {
+            throw new Error('Lookup request failed');
+        }
+
+        return response.json();
+    });
+};
+
+window.sgaInitTomSelect = function (selectEl) {
+    if (!selectEl || selectEl.tomselect || selectEl.disabled || typeof TomSelect === 'undefined') {
+        return;
+    }
+
+    const lookup = selectEl.dataset.sgaLookup;
+    const selected = selectEl.dataset.selected || '';
+    const selectedLabel = selectEl.dataset.selectedLabel || '';
+    const isJobRole = selectEl.classList.contains('sga-job-role-select');
+    const isCompanyBp = lookup === 'company-bp-names';
+
+    const config = {
+        create: false,
+        maxOptions: 50,
+        loadThrottle: 300,
+        preload: 'focus',
+        placeholder: selectEl.querySelector('option[value=""]')?.textContent || 'Type to search...',
+        valueField: 'value',
+        labelField: 'text',
+        searchField: ['text'],
+        sortField: { field: 'text', direction: 'asc' },
+        onChange(value) {
+            if (lookup === 'vendors') {
+                @this.set('vendorId', value ? parseInt(value, 10) : null);
+                return;
+            }
+
+            if (lookup === 'employees') {
+                @this.set('vendorEmployeeId', value ? parseInt(value, 10) : null);
+                return;
+            }
+
+            if (lookup === 'job-roles') {
+                window.sgaHandleJobRoleChange(selectEl, value || '');
+                return;
+            }
+
+            if (isCompanyBp) {
+                @this.set('companyBpName', value || '');
+            }
+        },
+    };
+
+    if (lookup === 'vendors') {
+        config.load = function (query, callback) {
+            window.sgaFetchLookup(window.sgaLookupRoutes.vendors, {
+                q: query,
+                selected: selected,
+            })
+                .then((data) => callback(data.results || []))
+                .catch(() => callback());
+        };
+    } else if (lookup === 'employees') {
+        const vendorId = selectEl.dataset.vendorId;
+        if (!vendorId) {
+            return;
+        }
+
+        config.load = function (query, callback) {
+            window.sgaFetchLookup(window.sgaLookupRoutes.employees, {
+                vendor_id: vendorId,
+                q: query,
+                selected: selected,
+            })
+                .then((data) => callback(data.results || []))
+                .catch(() => callback());
+        };
+    } else if (lookup === 'job-roles') {
+        config.load = function (query, callback) {
+            window.sgaFetchLookup(window.sgaLookupRoutes.jobRoles, {
+                q: query,
+                selected: selected,
+            })
+                .then((data) => callback(data.results || []))
+                .catch(() => callback());
+        };
+    } else if (isCompanyBp) {
+        const vendorId = selectEl.dataset.vendorId;
+        if (!vendorId) {
+            return;
+        }
+
+        config.load = function (query, callback) {
+            window.sgaFetchLookup(window.sgaLookupRoutes.companyBpNames, {
+                vendor_id: vendorId,
+                q: query,
+                selected: selected,
+            })
+                .then((data) => callback(data.results || []))
+                .catch(() => callback());
+        };
+    } else {
+        return;
+    }
+
+    const instance = new TomSelect(selectEl, config);
+
+    if (selected) {
+        if (!instance.options[selected] && selectedLabel) {
+            instance.addOption({ value: selected, text: selectedLabel });
+        }
+        instance.setValue(selected, true);
+    }
+
+    if (isJobRole) {
+        selectEl.dataset.currentValue = selected;
+    }
+};
+
+window.sgaRefreshTomSelects = function () {
+    document.querySelectorAll('.sga-wrapper .sga-tom-select').forEach((selectEl) => {
+        if (!selectEl.isConnected || selectEl.tomselect) {
+            return;
+        }
+
+        window.sgaInitTomSelect(selectEl);
+    });
+};
+
+document.addEventListener('DOMContentLoaded', window.sgaRefreshTomSelects);
+document.addEventListener('livewire:navigated', window.sgaRefreshTomSelects);
+
+document.addEventListener('livewire:init', () => {
+    Livewire.hook('morph.updated', ({ component }) => {
+        if (component.name === 'skill-gap-assessment-form') {
+            window.sgaRefreshTomSelects();
+        }
+    });
+});
+
 window.sgaCopyKnowledgeBank = function (text, toastMessage) {
     if (!text) {
         return;
@@ -2003,8 +2236,8 @@ window.sgaCopyKnowledgeBank = function (text, toastMessage) {
     }
 };
 
-window.sgaHandleJobRoleChange = function (selectEl) {
-    const newVal = selectEl.value;
+window.sgaHandleJobRoleChange = function (selectEl, forcedValue) {
+    const newVal = forcedValue !== undefined ? forcedValue : selectEl.value;
     const initialRole = selectEl.dataset.initialRole;
     const previousVal = selectEl.dataset.currentValue ?? initialRole ?? '';
 
@@ -2013,16 +2246,28 @@ window.sgaHandleJobRoleChange = function (selectEl) {
             '⚠️ Warning: Changing the job role will reload the Comprehensive Skill Gap Analysis and clear all entered marks.\n\nDo you want to continue?'
         );
         if (!confirmed) {
-            selectEl.value = previousVal;
+            const rollback = previousVal || '';
+            if (selectEl.tomselect) {
+                selectEl.tomselect.setValue(rollback, true);
+            } else {
+                selectEl.value = rollback;
+            }
             return;
         }
     }
 
     selectEl.dataset.currentValue = newVal;
     document.querySelectorAll('.sga-job-role-select').forEach((el) => {
-        if (el !== selectEl) {
+        if (el === selectEl) {
+            return;
+        }
+
+        el.dataset.currentValue = newVal;
+
+        if (el.tomselect) {
+            el.tomselect.setValue(newVal, true);
+        } else {
             el.value = newVal;
-            el.dataset.currentValue = newVal;
         }
     });
 

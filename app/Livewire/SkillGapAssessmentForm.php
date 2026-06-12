@@ -96,6 +96,17 @@ class SkillGapAssessmentForm extends Component
 
     public string $knowledgeBankContentFilter = 'all';
 
+    /** @var list<string> */
+    protected array $allowedWhenLocked = [
+        'showKnowledgeBankModal',
+        'knowledgeBankLoading',
+        'knowledgeBankEntries',
+        'knowledgeBankSearch',
+        'knowledgeBankSearchIn',
+        'knowledgeBankContentFilter',
+        'knowledgeBankJobRoleLabel',
+    ];
+
     public function mount()
     {
         if ($this->assignmentId) {
@@ -136,7 +147,20 @@ class SkillGapAssessmentForm extends Component
 
         if ($this->recordId) {
             $assessment = SkillGapAssessment::with(['criteria', 'assessor'])->findOrFail($this->recordId);
-            $this->authorize('update', $assessment);
+
+            if ($assessment->isSubmitted() && !SkillGapAuthorization::isSuperAdmin(auth()->user())) {
+                $this->authorize('view', $assessment);
+            } else {
+                $this->authorize('update', $assessment);
+            }
+
+            $linkedAssignment = VendorSkillGapAssignment::query()
+                ->where('skill_gap_assessment_id', $assessment->id)
+                ->first();
+
+            if ($linkedAssignment) {
+                $this->assignmentId = $linkedAssignment->id;
+            }
 
             $emp = VendorEmployee::find($assessment->vendor_employee_id);
             $this->vendorId = $emp ? $emp->vendor_id : null;
@@ -183,9 +207,39 @@ class SkillGapAssessmentForm extends Component
         return $year . '0' . $serial;
     }
 
+    public function updating($property, $value)
+    {
+        if (!$this->isFormLocked) {
+            return;
+        }
+
+        $root = str($property)->before('.')->toString();
+
+        if (in_array($root, $this->allowedWhenLocked, true)) {
+            return;
+        }
+
+        return false;
+    }
+
+    protected function ensureFormIsEditable(): bool
+    {
+        if (!$this->isFormLocked) {
+            return true;
+        }
+
+        session()->flash('error', 'This assessment has been submitted and cannot be edited.');
+
+        return false;
+    }
+
     // When vendor changes → reset employee and load vendor details
     public function updatedVendorId($value)
     {
+        if (!$this->ensureFormIsEditable()) {
+            return;
+        }
+
         $this->vendor = null;
         $this->vendorEmployeeId = null;
         $this->selectedJobRoleId = null;
@@ -204,6 +258,10 @@ class SkillGapAssessmentForm extends Component
     // When employee changes → load criteria from assigned role, or wait for manual role selection
     public function updatedVendorEmployeeId($value)
     {
+        if (!$this->ensureFormIsEditable()) {
+            return;
+        }
+
         $this->employee = null;
         $this->groupedCriteria = [];
         $this->criteriaRows = [];
@@ -336,6 +394,10 @@ class SkillGapAssessmentForm extends Component
 
     public function changeJobRole($value): void
     {
+        if (!$this->ensureFormIsEditable()) {
+            return;
+        }
+
         $newRoleId = $value !== '' && $value !== null ? (int) $value : null;
 
         if ($newRoleId === $this->selectedJobRoleId) {
@@ -511,6 +573,12 @@ class SkillGapAssessmentForm extends Component
 
     public function updatedNewPhoto()
     {
+        if (!$this->ensureFormIsEditable()) {
+            $this->newPhoto = null;
+
+            return;
+        }
+
         if (!$this->canEditEmployeePhoto) {
             $this->newPhoto = null;
 
@@ -541,6 +609,10 @@ class SkillGapAssessmentForm extends Component
 
     public function uploadCapturedPhoto($base64)
     {
+        if (!$this->ensureFormIsEditable()) {
+            return;
+        }
+
         if (!$this->canEditEmployeePhoto || !$this->employee || !$base64) {
             return;
         }
@@ -633,6 +705,10 @@ class SkillGapAssessmentForm extends Component
 
     public function updatedMarksSecured($value, $key): void
     {
+        if (!$this->ensureFormIsEditable()) {
+            return;
+        }
+
         if ($key === null) {
             return;
         }
@@ -790,8 +866,62 @@ class SkillGapAssessmentForm extends Component
         return 'BELOW AVERAGE';
     }
 
+    public function saveDraft()
+    {
+        if (!$this->ensureFormIsEditable()) {
+            return null;
+        }
+
+        return $this->persistAssessment(submit: false);
+    }
+
     public function submit()
     {
+        if (!$this->ensureFormIsEditable()) {
+            return null;
+        }
+
+        return $this->persistAssessment(submit: true);
+    }
+
+    public function getIsFormLockedProperty(): bool
+    {
+        if (!$this->recordId) {
+            return false;
+        }
+
+        $assessment = SkillGapAssessment::find($this->recordId);
+
+        if (!$assessment) {
+            return false;
+        }
+
+        return $assessment->isSubmitted()
+            && !SkillGapAuthorization::isSuperAdmin(auth()->user());
+    }
+
+    public function getCanEditAsSuperAdminProperty(): bool
+    {
+        return SkillGapAuthorization::isSuperAdmin(auth()->user());
+    }
+
+    public function getAssessmentStatusProperty(): ?string
+    {
+        if (!$this->recordId) {
+            return null;
+        }
+
+        return SkillGapAssessment::find($this->recordId)?->status;
+    }
+
+    protected function persistAssessment(bool $submit)
+    {
+        if ($this->isFormLocked) {
+            session()->flash('error', 'This assessment has been submitted and cannot be edited.');
+
+            return null;
+        }
+
         if ($this->recordId) {
             $this->authorize('update', SkillGapAssessment::findOrFail($this->recordId));
         } else {
@@ -806,13 +936,13 @@ class SkillGapAssessmentForm extends Component
 
         if (empty($this->groupedCriteria)) {
             $this->addError('selectedJobRoleId', 'Please select a job role to load the assessment template.');
-            return;
+
+            return null;
         }
 
         $assessmentId = null;
 
-        DB::transaction(function () use (&$assessmentId) {
-            // Update vendor employee master data (super admin / Update:VendorEmployee only)
+        DB::transaction(function () use (&$assessmentId, $submit) {
             if ($this->employee && $this->canEditEmployeeDetails) {
                 $this->employee->update([
                     'employee_ref_no' => $this->empRefNo,
@@ -833,26 +963,29 @@ class SkillGapAssessmentForm extends Component
             }
 
             $data = [
-                'vendor_employee_id'  => $this->vendorEmployeeId,
-                'job_role_id'         => $this->selectedJobRoleId,
-                'company_bp_name'     => $this->companyBpName,
-                'assessment_date'     => $this->assessmentDate,
-                'assessor_id'         => auth()->id(),
-                'strength_observed'   => $this->strengthObserved,
+                'vendor_employee_id' => $this->vendorEmployeeId,
+                'job_role_id' => $this->selectedJobRoleId,
+                'company_bp_name' => $this->companyBpName,
+                'assessment_date' => $this->assessmentDate,
+                'assessor_id' => auth()->id(),
+                'strength_observed' => $this->strengthObserved,
                 'area_of_improvement' => $this->areaOfImprovement,
-                'overall_competency'  => $this->overallCompetency,
+                'overall_competency' => $this->overallCompetency,
                 'competency_evaluation' => $this->competencyEvaluation,
-                'training_recommended'=> $this->trainingRecommended === '1',
-                'training_needs'      => $this->trainingNeeds . ($this->secondTrainingNeed ? "\n" . $this->secondTrainingNeed : ''),
+                'training_recommended' => $this->trainingRecommended === '1',
+                'training_needs' => $this->trainingNeeds . ($this->secondTrainingNeed ? "\n" . $this->secondTrainingNeed : ''),
                 'participant_remarks' => $this->participantRemarks,
+                'status' => $submit ? SkillGapAssessment::STATUS_SUBMITTED : SkillGapAssessment::STATUS_DRAFT,
+                'submitted_at' => $submit ? now() : null,
             ];
 
             if ($this->recordId) {
-                $assessment = SkillGapAssessment::find($this->recordId);
+                $assessment = SkillGapAssessment::findOrFail($this->recordId);
                 $assessment->update($data);
                 SkillGapAssessmentCriteria::where('skill_gap_assessment_id', $this->recordId)->delete();
             } else {
                 $assessment = SkillGapAssessment::create($data);
+                $this->recordId = $assessment->id;
             }
 
             foreach ($this->criteriaRows as $rowIndex => $row) {
@@ -860,32 +993,60 @@ class SkillGapAssessmentForm extends Component
 
                 SkillGapAssessmentCriteria::create([
                     'skill_gap_assessment_id' => $assessment->id,
-                    'assessment_criteria_id'  => $row['criteria_id'],
-                    'marks_secured'           => $marks !== '' ? (int) $marks : 0,
+                    'assessment_criteria_id' => $row['criteria_id'],
+                    'marks_secured' => $marks !== '' ? (int) $marks : 0,
                 ]);
             }
 
             $assessmentId = $assessment->id;
-
-            if ($this->assignmentId) {
-                $assignmentQuery = VendorSkillGapAssignment::query()->where('id', $this->assignmentId);
-
-                if (!SkillGapAuthorization::isSuperAdmin(auth()->user())) {
-                    $assignmentQuery->where('assessor_id', auth()->id());
-                }
-
-                $assignmentQuery->update([
-                    'skill_gap_assessment_id' => $assessment->id,
-                    'status' => 'completed',
-                ]);
-            }
+            $this->syncAssignmentForAssessment($assessment, $submit);
         });
 
         $this->initialJobRoleId = $this->selectedJobRoleId;
         $this->jobRoleChanged = false;
 
-        session()->flash('message', 'Assessment saved successfully!');
+        session()->flash(
+            'message',
+            $submit
+                ? 'Assessment submitted successfully. It can no longer be edited.'
+                : 'Assessment saved as draft. You can continue editing and submit when ready.'
+        );
+
         return redirect()->to('/admin/skill-gap-assessments/' . $assessmentId . '/edit');
+    }
+
+    protected function syncAssignmentForAssessment(SkillGapAssessment $assessment, bool $submit): void
+    {
+        $assignmentQuery = VendorSkillGapAssignment::query();
+
+        if ($this->assignmentId) {
+            $assignmentQuery->where('id', $this->assignmentId);
+        } else {
+            $assignmentQuery
+                ->where('vendor_employee_id', $assessment->vendor_employee_id)
+                ->where('assessor_id', auth()->id())
+                ->where(function ($query) use ($assessment) {
+                    $query->whereNull('skill_gap_assessment_id')
+                        ->orWhere('skill_gap_assessment_id', $assessment->id);
+                });
+        }
+
+        if (!SkillGapAuthorization::isSuperAdmin(auth()->user())) {
+            $assignmentQuery->where('assessor_id', auth()->id());
+        }
+
+        $assignment = $assignmentQuery->first();
+
+        if (!$assignment) {
+            return;
+        }
+
+        $assignment->update([
+            'skill_gap_assessment_id' => $assessment->id,
+            'status' => $submit ? 'completed' : 'released',
+        ]);
+
+        $this->assignmentId = $assignment->id;
     }
 
     public function render()
@@ -909,6 +1070,9 @@ class SkillGapAssessmentForm extends Component
             'canEditEmployeeDetails'   => $this->canEditEmployeeDetails,
             'canEditEmployeePhoto'     => $this->canEditEmployeePhoto,
             'canViewPdf'               => $this->canViewPdf,
+            'isFormLocked'             => $this->isFormLocked,
+            'assessmentStatus'         => $this->assessmentStatus,
+            'canEditAsSuperAdmin'      => $this->canEditAsSuperAdmin,
         ]);
     }
 }

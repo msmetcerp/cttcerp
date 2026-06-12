@@ -263,6 +263,10 @@ class SkillGapAuthorization
             return false;
         }
 
+        if ($assessment->isSubmitted()) {
+            return self::isSuperAdmin($user);
+        }
+
         if (self::isSuperAdmin($user)) {
             return true;
         }

@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\SkillGapAssessments\Tables;
 
+use App\Models\SkillGapAssessment;
 use App\Support\SkillGapAuthorization;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -30,6 +32,19 @@ class SkillGapAssessmentsTable
                 TextColumn::make('assessment_date')
                     ->date()
                     ->sortable(),
+                TextColumn::make('status')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'draft' => 'warning',
+                        'submitted' => 'success',
+                        default => 'gray',
+                    })
+                    ->formatStateUsing(fn (string $state): string => match ($state) {
+                        'draft' => 'Draft',
+                        'submitted' => 'Submitted',
+                        default => $state,
+                    })
+                    ->sortable(),
                 TextColumn::make('assessor.name')
                     ->label('Assessor')
                     ->searchable()
@@ -51,7 +66,13 @@ class SkillGapAssessmentsTable
                 //
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->visible(fn (SkillGapAssessment $record): bool => $record->isDraft()
+                        || (SkillGapAuthorization::isSuperAdmin(auth()->user()) && $record->isSubmitted())),
+                ViewAction::make()
+                    ->visible(fn (SkillGapAssessment $record): bool => $record->isSubmitted()
+                        && !SkillGapAuthorization::isSuperAdmin(auth()->user()))
+                    ->url(fn (SkillGapAssessment $record): string => \App\Filament\Resources\SkillGapAssessments\SkillGapAssessmentResource::getUrl('edit', ['record' => $record])),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

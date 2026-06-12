@@ -65,17 +65,12 @@ class MyAssessmentQueue extends Page implements HasTable
 
     public function getPendingCount(): int
     {
-        return $this->baseAssignmentQuery()
-            ->where('status', 'released')
-            ->whereNull('skill_gap_assessment_id')
-            ->count();
+        return $this->pendingAssignmentQuery($this->baseAssignmentQuery())->count();
     }
 
     public function getAssessedCount(): int
     {
-        return $this->baseAssignmentQuery()
-            ->whereNotNull('skill_gap_assessment_id')
-            ->count();
+        return $this->assessedAssignmentQuery($this->baseAssignmentQuery())->count();
     }
 
     public function getAllCount(): int
@@ -162,6 +157,21 @@ class MyAssessmentQueue extends Page implements HasTable
                     ->boolean()
                     ->placeholder('—')
                     ->visible(fn (): bool => in_array($this->activeTab, ['assessed', 'all'], true)),
+                TextColumn::make('skillGapAssessment.status')
+                    ->label('Assessment status')
+                    ->badge()
+                    ->color(fn (?string $state): string => match ($state) {
+                        'draft' => 'warning',
+                        'submitted' => 'success',
+                        default => 'gray',
+                    })
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'draft' => 'Draft',
+                        'submitted' => 'Submitted',
+                        default => '—',
+                    })
+                    ->placeholder('—')
+                    ->visible(fn (): bool => in_array($this->activeTab, ['assessed', 'all'], true)),
                 TextColumn::make('skillGapAssessment.id')
                     ->label('Assessment #')
                     ->placeholder('—')
@@ -170,10 +180,12 @@ class MyAssessmentQueue extends Page implements HasTable
             ->defaultSort('signed_at', 'desc')
             ->recordActions([
                 Action::make('review')
-                    ->label(fn (VendorSkillGapAssignment $record): string => $record->skill_gap_assessment_id
-                        ? 'View assessment'
-                        : 'Start assessment')
-                    ->icon(fn (VendorSkillGapAssignment $record): string => $record->skill_gap_assessment_id
+                    ->label(fn (VendorSkillGapAssignment $record): string => match (true) {
+                        !$record->skill_gap_assessment_id => 'Start assessment',
+                        $record->skillGapAssessment?->isSubmitted() => 'View assessment',
+                        default => 'Continue assessment',
+                    })
+                    ->icon(fn (VendorSkillGapAssignment $record): string => $record->skillGapAssessment?->isSubmitted()
                         ? 'heroicon-o-eye'
                         : 'heroicon-o-pencil-square')
                     ->color('primary')
@@ -189,7 +201,7 @@ class MyAssessmentQueue extends Page implements HasTable
             })
             ->emptyStateDescription(match ($this->activeTab) {
                 'pending' => 'When an admin signs and releases employees for you, they will appear here.',
-                'assessed' => 'Completed assessments will appear in this tab after you save the assessment form.',
+                'assessed' => 'Submitted assessments appear here. Drafts stay in Pending until you submit.',
                 default => 'When an admin assigns you as assessor on a vendor roster, students will appear here.',
             });
     }
@@ -199,16 +211,34 @@ class MyAssessmentQueue extends Page implements HasTable
         $query = $this->baseAssignmentQuery();
 
         if ($this->activeTab === 'assessed') {
-            return $query->whereNotNull('skill_gap_assessment_id');
+            return $this->assessedAssignmentQuery($query);
         }
 
         if ($this->activeTab === 'pending') {
-            return $query
-                ->where('status', 'released')
-                ->whereNull('skill_gap_assessment_id');
+            return $this->pendingAssignmentQuery($query);
         }
 
         return $query;
+    }
+
+    protected function pendingAssignmentQuery(Builder $query): Builder
+    {
+        return $query
+            ->where('status', 'released')
+            ->where(function (Builder $pending): void {
+                $pending
+                    ->whereNull('skill_gap_assessment_id')
+                    ->orWhereHas('skillGapAssessment', fn (Builder $assessment) => $assessment->where('status', 'draft'));
+            });
+    }
+
+    protected function assessedAssignmentQuery(Builder $query): Builder
+    {
+        return $query->where(function (Builder $assessed): void {
+            $assessed
+                ->where('status', 'completed')
+                ->orWhereHas('skillGapAssessment', fn (Builder $assessment) => $assessment->where('status', 'submitted'));
+        });
     }
 
     protected function baseAssignmentQuery(): Builder

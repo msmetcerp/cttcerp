@@ -1,4 +1,4 @@
-<div class="sga-wrapper{{ $canViewPdf ? '' : ' sga-no-pdf-access' }}" x-data="sgaCameraComponent()">
+<div class="sga-wrapper{{ $canViewPdf ? '' : ' sga-no-pdf-access' }}{{ !empty($isFormLocked) ? ' sga-form-locked' : '' }}" x-data="sgaCameraComponent()">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
 <style>
@@ -98,6 +98,16 @@
     gap: 16px;
     align-items: center;
     flex-wrap: wrap;
+}
+.sga-wrapper .sga-emp-selector-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.sga-wrapper .sga-emp-selector-field select,
+.sga-wrapper .sga-emp-selector-field input[type="date"] {
+    min-width: 180px;
 }
 .sga-wrapper .sga-emp-selector label {
     font-weight: bold;
@@ -901,6 +911,56 @@
     font-size: 12px;
     line-height: 1.5;
 }
+.sga-wrapper .sga-draft-banner {
+    background: #e8f4fd;
+    border: 1px solid #1a3c8f;
+    color: #1a3c8f;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: bold;
+}
+.sga-wrapper .sga-submitted-banner {
+    background: #d4edda;
+    border: 1px solid #28a745;
+    color: #155724;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: bold;
+}
+.sga-wrapper.sga-form-locked .sga-form-container input:not([type="hidden"]),
+.sga-wrapper.sga-form-locked .sga-form-container select,
+.sga-wrapper.sga-form-locked .sga-form-container textarea,
+.sga-wrapper.sga-form-locked .sga-form-container button:not(.sga-allow-when-locked),
+.sga-wrapper.sga-form-locked .sga-emp-selector input,
+.sga-wrapper.sga-form-locked .sga-emp-selector select,
+.sga-wrapper.sga-form-locked .sga-emp-selector textarea,
+.sga-wrapper.sga-form-locked .sga-emp-selector button {
+    pointer-events: none !important;
+    cursor: not-allowed !important;
+    background: #f5f5f5 !important;
+}
+.sga-wrapper.sga-form-locked .sga-kb-info-btn,
+.sga-wrapper.sga-form-locked .sga-photo-controls {
+    display: none !important;
+}
+.sga-wrapper .sga-btn-draft {
+    background: #6c757d;
+    color: #fff;
+    border: none;
+    padding: 10px 24px;
+    font-size: 13px;
+    font-weight: bold;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-right: 10px;
+}
+.sga-wrapper .sga-btn-draft:hover {
+    background: #5a6268;
+}
 .sga-wrapper .sga-role-warning strong {
     color: #664d03;
 }
@@ -1247,55 +1307,81 @@
         </div>
     </div>
 
-    <div class="sga-print-body">
+    <div class="sga-print-body {{ !empty($isFormLocked) ? 'sga-form-locked' : '' }}">
+
+    @if(!empty($isFormLocked))
+        <div class="sga-submitted-banner sga-no-print">
+            This assessment has been submitted and cannot be edited.
+        </div>
+    @elseif($assessmentStatus === 'submitted' && !empty($canEditAsSuperAdmin))
+        <div class="sga-role-warning sga-no-print">
+            <strong>Super admin:</strong> This assessment is submitted. You can edit and save changes; assessors cannot modify it.
+        </div>
+    @elseif($assessmentStatus === 'draft')
+        <div class="sga-draft-banner sga-no-print">
+            Draft — your progress is saved. Use <strong>Save Draft</strong> anytime, then <strong>Final Submit</strong> when finished.
+        </div>
+    @endif
 
     {{-- ===== STEP 1: VENDOR + DATE SELECTOR ===== --}}
     <div class="sga-emp-selector">
         @if($assignmentLocked)
-            <label>Vendor:</label>
-            <span style="font-weight:bold;">{{ $vendor?->name ?? '—' }}</span>
-            <label>Employee:</label>
-            <span style="font-weight:bold;">{{ $empName ?? '—' }}</span>
+            <div class="sga-emp-selector-field">
+                <label>Vendor:</label>
+                <span style="font-weight:bold;">{{ $vendor?->name ?? '—' }}</span>
+            </div>
+            <div class="sga-emp-selector-field">
+                <label>Employee:</label>
+                <span style="font-weight:bold;">{{ $empName ?? '—' }}</span>
+            </div>
         @else
-        <label>Select Vendor:</label>
-        <select wire:model.live="vendorId">
-            <option value="">-- Select Vendor --</option>
-            @foreach($vendors as $v)
-                <option value="{{ $v->id }}">{{ $v->name }}</option>
-            @endforeach
-        </select>
+            <div class="sga-emp-selector-field">
+                <label>Select Vendor:</label>
+                <select wire:model.live="vendorId">
+                    <option value="">-- Select Vendor --</option>
+                    @foreach($vendors as $v)
+                        <option value="{{ $v->id }}">{{ $v->name }}</option>
+                    @endforeach
+                </select>
+            </div>
 
-        @if($vendorId)
-        <label>Select Employee:</label>
-        <select wire:model.live="vendorEmployeeId">
-            <option value="">-- Select Employee --</option>
-            @foreach($employees as $emp)
-                <option value="{{ $emp->id }}">{{ $emp->name }} {{ $emp->employee_ref_no ? '(' . $emp->employee_ref_no . ')' : '' }}</option>
-            @endforeach
-        </select>
-        @endif
+            @if($vendorId)
+            <div class="sga-emp-selector-field">
+                <label>Select Employee:</label>
+                <select wire:model.live="vendorEmployeeId">
+                    <option value="">-- Select Employee --</option>
+                    @foreach($employees as $emp)
+                        <option value="{{ $emp->id }}">{{ $emp->name }} {{ $emp->employee_ref_no ? '(' . $emp->employee_ref_no . ')' : '' }}</option>
+                    @endforeach
+                </select>
+            </div>
+            @endif
         @endif
 
         @if($employee)
-        <label>Job Role:</label>
-        <select
-            class="sga-job-role-select"
-            data-initial-role="{{ $initialJobRoleId }}"
-            data-current-value="{{ $selectedJobRoleId }}"
-            onchange="window.sgaHandleJobRoleChange(this)"
-        >
-            <option value="">-- Select Job Role --</option>
-            @foreach($jobRoles as $role)
-                <option value="{{ $role->id }}" @selected($selectedJobRoleId == $role->id)>{{ $role->name }}</option>
-            @endforeach
-        </select>
+        <div class="sga-emp-selector-field">
+            <label>Job Role:</label>
+            <select
+                class="sga-job-role-select"
+                data-initial-role="{{ $initialJobRoleId }}"
+                data-current-value="{{ $selectedJobRoleId }}"
+                onchange="window.sgaHandleJobRoleChange(this)"
+            >
+                <option value="">-- Select Job Role --</option>
+                @foreach($jobRoles as $role)
+                    <option value="{{ $role->id }}" @selected($selectedJobRoleId == $role->id)>{{ $role->name }}</option>
+                @endforeach
+            </select>
+        </div>
         @error('selectedJobRoleId')
             <span style="color:#c00; font-size:11px;">{{ $message }}</span>
         @enderror
         @endif
 
-        <label>Assessment Date:</label>
-        <input type="date" wire:model="assessmentDate" />
+        <div class="sga-emp-selector-field">
+            <label>Assessment Date:</label>
+            <input type="date" wire:model="assessmentDate" />
+        </div>
     </div>
 
     @if($jobRoleChanged)
@@ -1760,17 +1846,24 @@
     {{-- Submit Button --}}
     @if(!empty($groupedCriteria))
     <div class="sga-submit-bar">
-        <button type="button" wire:click="submit" class="sga-btn-save" wire:loading.attr="disabled">
-            <span wire:loading.remove>Save and Submit</span>
-            <span wire:loading>Saving...</span>
-        </button>
+        @if(empty($isFormLocked))
+            <button type="button" wire:click="saveDraft" class="sga-btn-draft" wire:loading.attr="disabled" wire:target="saveDraft">
+                <span wire:loading.remove wire:target="saveDraft">Save Draft</span>
+                <span wire:loading wire:target="saveDraft">Saving...</span>
+            </button>
+            <button type="button" wire:click="submit" class="sga-btn-save" wire:loading.attr="disabled" wire:target="submit"
+                wire:confirm="Submit this assessment? You will not be able to edit it after submission.">
+                <span wire:loading.remove wire:target="submit">Final Submit</span>
+                <span wire:loading wire:target="submit">Submitting...</span>
+            </button>
+        @endif
 
         @if($recordId && $canViewPdf)
-        <a href="{{ route('skill-gap-assessments.pdf', ['skillGapAssessment' => $recordId]) }}" target="_blank" class="sga-btn-save" style="background:#28a745; margin-left:10px; text-decoration:none; display:inline-block;">
+        <a href="{{ route('skill-gap-assessments.pdf', ['skillGapAssessment' => $recordId]) }}" target="_blank" class="sga-btn-save sga-allow-when-locked" style="background:#28a745; margin-left:10px; text-decoration:none; display:inline-block;">
             PRINT / PDF
         </a>
         @endif
-        <a href="/admin/skill-gap-assessments" class="sga-back-link">← Back to list</a>
+        <a href="/admin/skill-gap-assessments" class="sga-back-link sga-allow-when-locked">← Back to list</a>
     </div>
     @endif
 

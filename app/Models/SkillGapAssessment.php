@@ -11,10 +11,30 @@ class SkillGapAssessment extends Model
 
     protected $guarded = [];
 
+    public const STATUS_DRAFT = 'draft';
+
+    public const STATUS_SUBMITTED = 'submitted';
+
     protected $casts = [
         'assessment_date' => 'date',
         'training_recommended' => 'boolean',
+        'submitted_at' => 'datetime',
     ];
+
+    public function isDraft(): bool
+    {
+        return $this->status === self::STATUS_DRAFT;
+    }
+
+    public function isSubmitted(): bool
+    {
+        return $this->status === self::STATUS_SUBMITTED;
+    }
+
+    public function vendorSkillGapAssignment(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(VendorSkillGapAssignment::class, 'skill_gap_assessment_id');
+    }
 
     public function vendorEmployee()
     {

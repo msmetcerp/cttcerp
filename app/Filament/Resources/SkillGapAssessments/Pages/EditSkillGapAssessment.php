@@ -20,7 +20,12 @@ class EditSkillGapAssessment extends Page
     public function mount($record): void
     {
         $this->record = \App\Models\SkillGapAssessment::findOrFail($record);
-        $this->authorize('view', $this->record);
+
+        if ($this->record->isSubmitted() && !SkillGapAuthorization::isSuperAdmin(auth()->user())) {
+            $this->authorize('view', $this->record);
+        } else {
+            $this->authorize('update', $this->record);
+        }
     }
 
     protected function getHeaderActions(): array

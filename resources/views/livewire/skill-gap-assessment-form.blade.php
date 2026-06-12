@@ -886,6 +886,11 @@
     margin-bottom: 10px;
     font-size: 12px;
 }
+.sga-wrapper .sga-flash-error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
 .sga-wrapper .sga-role-warning {
     background: #fff3cd;
     border: 2px solid #ffc107;
@@ -1208,6 +1213,9 @@
 }
 </style>
 
+@if(session('error'))
+    <div class="sga-flash-msg sga-flash-error">{{ session('error') }}</div>
+@endif
 @if(session('message'))
     <div class="sga-flash-msg">{{ session('message') }}</div>
 @endif
@@ -1539,9 +1547,8 @@
                             step="1"
                             wire:key="sga-marks-input-{{ $row['row_index'] }}"
                             wire:model.live.debounce.250ms="marksSecured.{{ $row['row_index'] }}"
-                            oninput="if (this.value !== '' && Number(this.value) > {{ $row['max_marks'] }}) this.value = {{ $row['max_marks'] }}; if (this.value !== '' && Number(this.value) < 0) this.value = 0;"
                             placeholder="0"
-                            title="Max {{ $row['max_marks'] }} marks"
+                            title="Enter 0 to {{ $row['max_marks'] }} marks"
                         >
                     </td>
                     <td class="sga-num-cell" wire:key="sga-skill-gap-{{ $row['row_index'] }}">{{ $this->getSkillGap($row['row_index'], $row['pass_marks']) }}</td>

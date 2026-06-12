@@ -610,8 +610,25 @@ class SkillGapAssessmentForm extends Component
         }
 
         $maxMarks = $this->getMaxMarksForRow($rowIndex);
+        $numeric = (int) $value;
 
-        return (string) max(0, min($maxMarks, (int) $value));
+        if ($numeric < 0 || $numeric > $maxMarks) {
+            return '0';
+        }
+
+        return (string) $numeric;
+    }
+
+    protected function isInvalidMarksForRow(int $rowIndex, $value): bool
+    {
+        if ($value === '' || $value === null) {
+            return false;
+        }
+
+        $maxMarks = $this->getMaxMarksForRow($rowIndex);
+        $numeric = (int) $value;
+
+        return $numeric < 0 || $numeric > $maxMarks;
     }
 
     public function updatedMarksSecured($value, $key): void
@@ -621,10 +638,16 @@ class SkillGapAssessmentForm extends Component
         }
 
         $rowIndex = (int) $key;
-        $clamped = $this->clampMarksForRow($rowIndex, $value);
 
-        if ((string) $value !== $clamped) {
-            $this->marksSecured[$rowIndex] = $clamped;
+        if ($this->isInvalidMarksForRow($rowIndex, $value)) {
+            $maxMarks = $this->getMaxMarksForRow($rowIndex);
+            $this->marksSecured[$rowIndex] = '0';
+            session()->flash(
+                'error',
+                "Invalid input: marks must be between 0 and {$maxMarks}. Field reset to 0."
+            );
+        } elseif ($value !== '' && $value !== null) {
+            $this->marksSecured[$rowIndex] = (string) (int) $value;
         }
 
         $this->syncTrainingRecommendedFromGaps();

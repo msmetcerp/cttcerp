@@ -37,6 +37,7 @@ class JobRoleResource extends Resource
     {
         return [
             \App\Filament\Resources\JobRoles\RelationManagers\AssessmentCriteriasRelationManager::class,
+            \App\Filament\Resources\JobRoles\RelationManagers\SkillKnowledgeBanksRelationManager::class,
         ];
     }
 

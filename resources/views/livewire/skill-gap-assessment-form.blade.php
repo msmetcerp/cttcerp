@@ -338,6 +338,9 @@
     padding: 3px 6px;
     vertical-align: middle;
 }
+.sga-wrapper .sga-sum-table td .sga-obs-textarea {
+    vertical-align: top;
+}
 .sga-wrapper .sga-sum-table .sga-total-row td {
     font-weight: bold;
     background: #f5f5f5;
@@ -352,7 +355,7 @@
 .sga-wrapper .sga-obs-table td {
     border: 1px solid #1a3c8f;
     padding: 3px 6px;
-    vertical-align: middle;
+    vertical-align: top;
 }
 .sga-wrapper .sga-obs-table th {
     background: #fff3cd;
@@ -367,19 +370,325 @@
     color: #222;
     white-space: nowrap;
     margin: 0;
+    display: inline-block;
+    padding-top: 4px;
 }
-.sga-wrapper .sga-obs-input {
+.sga-wrapper .sga-obs-textarea {
     width: 100%;
-    border: none;
-    padding: 2px 4px;
-    font-size: 11px;
-    background: transparent;
+    min-width: 60px;
+    min-height: 52px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    font-size: 10px;
+    padding: 4px 6px;
+    outline: none;
+    background: #fff;
+    color: #111;
+    resize: vertical;
+    line-height: 1.4;
     font-family: Arial, Helvetica, sans-serif;
+}
+.sga-wrapper .sga-obs-textarea:focus {
+    border-color: #1a3c8f;
+    background: #fff8e1;
+}
+.sga-wrapper .sga-overall-competency-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.sga-wrapper .sga-competency-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.sga-wrapper .sga-competency-chip {
+    font-size: 9px;
+    padding: 3px 7px;
+    border-radius: 12px;
+    border: 1px solid #1a3c8f;
+    background: #fff;
+    color: #1a3c8f;
+    cursor: pointer;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.sga-wrapper .sga-competency-chip:hover {
+    background: #eef3ff;
+}
+.sga-wrapper .sga-competency-chip.is-calculated {
+    border-color: #28a745;
+    color: #1e7e34;
+}
+.sga-wrapper .sga-competency-chip.is-selected {
+    background: #1a3c8f;
+    color: #fff;
+    border-color: #1a3c8f;
+}
+.sga-wrapper .sga-competency-chip.is-calculated.is-selected {
+    background: #28a745;
+    border-color: #28a745;
+    color: #fff;
+}
+.sga-wrapper .sga-competency-hint {
+    font-size: 9px;
+    color: #666;
+    line-height: 1.3;
+}
+.sga-wrapper .sga-label-with-info {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 4px;
+    max-width: 100%;
+}
+.sga-wrapper .sga-label-with-info > span,
+.sga-wrapper .sga-label-with-info > label {
+    flex: 1;
+    min-width: 0;
+}
+.sga-wrapper .sga-kb-info-btn {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid #1a3c8f;
+    background: #1a3c8f;
+    color: #fff;
+    font-size: 10px;
+    font-weight: bold;
+    font-style: italic;
+    font-family: Georgia, serif;
+    line-height: 14px;
+    text-align: center;
+    padding: 0;
+    cursor: pointer;
+    margin-top: 2px;
+}
+.sga-wrapper .sga-kb-info-btn:hover {
+    background: #0f2a6b;
+    border-color: #0f2a6b;
+}
+.sga-wrapper .sga-bottom-row .sga-label-cell.sga-label-with-info {
+    gap: 6px;
+    align-items: center;
+}
+.sga-kb-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 10050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+.sga-kb-modal {
+    background: #fff;
+    border-radius: 8px;
+    width: 100%;
+    max-width: 640px;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+    border: 2px solid #1a3c8f;
+}
+.sga-kb-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid #1a3c8f;
+    background: #fff3cd;
+}
+.sga-kb-modal-header h3 {
+    margin: 0;
+    font-size: 14px;
+    color: #1a3c8f;
+}
+.sga-kb-modal-close {
+    background: transparent;
+    border: none;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    color: #555;
+    padding: 0 4px;
+}
+.sga-kb-modal-toolbar {
+    padding: 12px 16px;
+    border-bottom: 1px solid #e0e0e0;
+    background: #f8f9fc;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.sga-kb-modal-search-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.sga-kb-modal-search-input {
+    flex: 1;
+    min-width: 160px;
+    padding: 7px 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 12px;
     outline: none;
 }
-.sga-wrapper .sga-obs-input:focus {
-    outline: 1px solid #1a3c8f;
-    background: #fff8e1;
+.sga-kb-modal-search-input:focus {
+    border-color: #1a3c8f;
+    box-shadow: 0 0 0 2px rgba(26, 60, 143, 0.12);
+}
+.sga-kb-modal-filter-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.sga-kb-modal-filter-row label {
+    font-size: 10px;
+    font-weight: bold;
+    color: #555;
+    margin: 0;
+    white-space: nowrap;
+}
+.sga-kb-modal-select {
+    padding: 5px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 11px;
+    background: #fff;
+    color: #222;
+    min-width: 120px;
+}
+.sga-kb-modal-clear-btn {
+    font-size: 10px;
+    padding: 6px 10px;
+    border: 1px solid #999;
+    border-radius: 4px;
+    background: #fff;
+    color: #555;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.sga-kb-modal-clear-btn:hover {
+    background: #f0f0f0;
+}
+.sga-kb-modal-count {
+    font-size: 10px;
+    color: #666;
+    margin-left: auto;
+}
+.sga-kb-modal-body {
+    padding: 16px;
+    overflow-y: auto;
+    flex: 1;
+}
+.sga-kb-modal-loader {
+    text-align: center;
+    padding: 32px 16px;
+    color: #1a3c8f;
+    font-size: 13px;
+}
+.sga-kb-modal-empty {
+    text-align: center;
+    padding: 24px 16px;
+    color: #777;
+    font-size: 12px;
+}
+.sga-kb-entry {
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: #fafafa;
+}
+.sga-kb-entry:last-child {
+    margin-bottom: 0;
+}
+.sga-kb-entry-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.sga-kb-entry-row:last-child {
+    margin-bottom: 0;
+}
+.sga-kb-entry-row-both {
+    justify-content: flex-end;
+    padding-top: 4px;
+    border-top: 1px dashed #ddd;
+    margin-top: 4px;
+}
+.sga-kb-entry-col {
+    flex: 1;
+    min-width: 0;
+}
+.sga-kb-field-label {
+    display: block;
+    font-size: 9px;
+    font-weight: bold;
+    text-transform: uppercase;
+    color: #666;
+    letter-spacing: 0.03em;
+    margin-bottom: 4px;
+}
+.sga-kb-entry-title {
+    font-weight: bold;
+    color: #1a3c8f;
+    font-size: 12px;
+    line-height: 1.4;
+    word-break: break-word;
+}
+.sga-kb-entry-content {
+    font-size: 11px;
+    color: #222;
+    white-space: pre-wrap;
+    line-height: 1.45;
+    word-break: break-word;
+}
+.sga-kb-btn-copy {
+    flex-shrink: 0;
+    font-size: 10px;
+    padding: 5px 12px;
+    border-radius: 4px;
+    border: 1px solid #1a3c8f;
+    cursor: pointer;
+    font-weight: bold;
+    background: #fff;
+    color: #1a3c8f;
+    margin-top: 16px;
+    white-space: nowrap;
+}
+.sga-kb-entry-row-both .sga-kb-btn-copy {
+    margin-top: 8px;
+}
+.sga-kb-btn-copy:hover {
+    background: #eef3ff;
+}
+.sga-kb-btn-copy-both {
+    background: #1a3c8f;
+    color: #fff;
+}
+.sga-kb-btn-copy-both:hover {
+    background: #0f2a6b;
+}
+.sga-kb-toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: #1a3c8f;
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    z-index: 10060;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
 }
 .sga-wrapper .sga-obs-select {
     border: none;
@@ -715,6 +1024,7 @@
         padding: 3px 5px !important;
     }
     .sga-print-fill-page .sga-training-textarea,
+    .sga-print-fill-page .sga-obs-textarea,
     .sga-print-fill-page .sga-bottom-row textarea {
         min-height: 32px !important;
     }
@@ -787,7 +1097,9 @@
     .sga-wrapper .sga-training-row {
         border-color: #1a3c8f !important;
     }
-    .sga-wrapper .sga-training-textarea {
+    .sga-wrapper .sga-training-textarea,
+    .sga-wrapper .sga-obs-textarea,
+    .sga-wrapper .sga-bottom-row textarea {
         display: block !important;
         visibility: visible !important;
         border: 1px solid #1a3c8f !important;
@@ -872,6 +1184,7 @@
         padding: 2px 4px !important;
     }
     .sga-wrapper .sga-training-textarea,
+    .sga-wrapper .sga-obs-textarea,
     .sga-wrapper .sga-bottom-row textarea {
         font-size: 8.5px !important;
         line-height: 1.2 !important;
@@ -1277,7 +1590,9 @@
                     </tr>
                     <tr>
                         <td colspan="2">Competency Evaluation (Written Test)</td>
-                        <td colspan="2" class="sga-num-cell">Competent</td>
+                        <td colspan="2" class="sga-num-cell">
+                            <textarea wire:model="competencyEvaluation" class="sga-obs-textarea" rows="3" placeholder="Enter competency evaluation..."></textarea>
+                        </td>
                     </tr>
                     <tr>
                         <td colspan="2" style="font-weight:bold;">Performance Level</td>
@@ -1295,16 +1610,57 @@
                 </thead>
                 <tbody>
                     <tr>
-                        <td style="width:160px"><label>1. Strength observed :</label></td>
-                        <td><input type="text" class="sga-obs-input" wire:model="strengthObserved" placeholder="Enter strength..."></td>
+                        <td style="width:160px">
+                            <div class="sga-label-with-info">
+                                <label>1. Strength observed :</label>
+                                <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
+                            </div>
+                        </td>
+                        <td><textarea wire:model="strengthObserved" class="sga-obs-textarea" rows="3" placeholder="Enter strength..."></textarea></td>
                     </tr>
                     <tr>
-                        <td><label>2. Area of improvement :</label></td>
-                        <td><input type="text" class="sga-obs-input" wire:model="areaOfImprovement" placeholder="Enter area..."></td>
+                        <td>
+                            <div class="sga-label-with-info">
+                                <label>2. Area of improvement :</label>
+                                <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
+                            </div>
+                        </td>
+                        <td><textarea wire:model="areaOfImprovement" class="sga-obs-textarea" rows="3" placeholder="Enter area..."></textarea></td>
                     </tr>
                     <tr>
-                        <td><label>3. Overall competency :</label></td>
-                        <td><input type="text" class="sga-obs-input" wire:model="overallCompetency" placeholder="Enter overall..."></td>
+                        <td>
+                            <div class="sga-label-with-info">
+                                <label>3. Overall competency :</label>
+                                <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="sga-overall-competency-wrap">
+                                <textarea
+                                    wire:model="overallCompetency"
+                                    class="sga-obs-textarea"
+                                    rows="3"
+                                    placeholder="{{ $this->getPerformanceLevel() }}"
+                                ></textarea>
+                                <div class="sga-competency-suggestions sga-no-print">
+                                    @foreach($this->performanceLevelSuggestions as $level)
+                                        @php
+                                            $isCalculated = $this->getPerformanceLevel() === $level;
+                                            $isSelected = trim($overallCompetency) === $level;
+                                        @endphp
+                                        <button
+                                            type="button"
+                                            class="sga-competency-chip{{ $isCalculated ? ' is-calculated' : '' }}{{ $isSelected ? ' is-selected' : '' }}"
+                                            wire:click="applyOverallCompetencySuggestion(@js($level))"
+                                            title="{{ \App\Livewire\SkillGapAssessmentForm::performanceLevelLabel($level) }}"
+                                        >{{ $level }}</button>
+                                    @endforeach
+                                </div>
+                                <div class="sga-competency-hint sga-no-print">
+                                    Default matches Performance Level ({{ $this->getPerformanceLevel() }}). Click a level or type your own.
+                                </div>
+                            </div>
+                        </td>
                     </tr>
                     <tr>
                         <td><label>4. Recommended for training :</label></td>
@@ -1324,16 +1680,22 @@
     {{-- Training needs --}}
     <div class="sga-training-section">
         <div class="sga-training-bar">
-            <div class="sga-training-label">Training Recommended (TNI)</div>
+            <div class="sga-training-label">Training Recommended</div>
             <div class="sga-training-fields">
                 <div class="sga-training-row">
-                    <label>1. Training Needs :</label>
+                    <label class="sga-label-with-info">
+                        <span>1. Training Needs :</span>
+                        <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
+                    </label>
                     <div class="sga-training-input-wrap">
                         <textarea wire:model="trainingNeeds" class="sga-training-textarea" rows="3" placeholder="Enter training need..."></textarea>
                     </div>
                 </div>
                 <div class="sga-training-row">
-                    <label>2. Training Needs :</label>
+                    <label class="sga-label-with-info">
+                        <span>2. Training Needs :</span>
+                        <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
+                    </label>
                     <div class="sga-training-input-wrap">
                         <textarea wire:model="secondTrainingNeed" class="sga-training-textarea" rows="3" placeholder="Enter training need..."></textarea>
                     </div>
@@ -1344,7 +1706,10 @@
 
     {{-- Participant Remarks --}}
     <div class="sga-bottom-row">
-        <div class="sga-label-cell">Participant Assessment Remarks :</div>
+        <div class="sga-label-cell sga-label-with-info">
+            <span>Participant Assessment Remarks :</span>
+            <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
+        </div>
         <div class="sga-value-cell">
             <textarea wire:model="participantRemarks" rows="3" placeholder="Enter participant remarks here..."></textarea>
         </div>
@@ -1389,7 +1754,7 @@
     @if(!empty($groupedCriteria))
     <div class="sga-submit-bar">
         <button type="button" wire:click="submit" class="sga-btn-save" wire:loading.attr="disabled">
-            <span wire:loading.remove>SAVE ASSESSMENT</span>
+            <span wire:loading.remove>Save and Submit</span>
             <span wire:loading>Saving...</span>
         </button>
 
@@ -1404,9 +1769,140 @@
 
 </div>{{-- sga-doc --}}
 </div>
+@if($showKnowledgeBankModal)
+<div class="sga-kb-modal-backdrop" wire:click.self="closeKnowledgeBankModal">
+    <div class="sga-kb-modal" role="dialog" aria-modal="true" aria-labelledby="sga-kb-modal-title">
+        <div class="sga-kb-modal-header">
+            <h3 id="sga-kb-modal-title">Skill Knowledge Bank — {{ $knowledgeBankJobRoleLabel }}</h3>
+            <button type="button" class="sga-kb-modal-close" wire:click="closeKnowledgeBankModal" aria-label="Close">&times;</button>
+        </div>
+        @if(!$knowledgeBankLoading && count($knowledgeBankEntries) > 0)
+        <div class="sga-kb-modal-toolbar">
+            <div class="sga-kb-modal-search-row">
+                <input
+                    type="search"
+                    class="sga-kb-modal-search-input"
+                    wire:model.live.debounce.300ms="knowledgeBankSearch"
+                    placeholder="Search title or content..."
+                    autocomplete="off"
+                >
+                @if($knowledgeBankSearch !== '' || $knowledgeBankSearchIn !== 'all' || $knowledgeBankContentFilter !== 'all')
+                <button type="button" class="sga-kb-modal-clear-btn" wire:click="resetKnowledgeBankFilters">Clear</button>
+                @endif
+            </div>
+            <div class="sga-kb-modal-filter-row">
+                <label for="kb-search-in">Search in</label>
+                <select id="kb-search-in" class="sga-kb-modal-select" wire:model.live="knowledgeBankSearchIn">
+                    <option value="all">Title &amp; Content</option>
+                    <option value="title">Title only</option>
+                    <option value="content">Content only</option>
+                </select>
+                <label for="kb-content-filter">Filter</label>
+                <select id="kb-content-filter" class="sga-kb-modal-select" wire:model.live="knowledgeBankContentFilter">
+                    <option value="all">All entries</option>
+                    <option value="with_content">With content</option>
+                    <option value="without_content">Title only (no content)</option>
+                </select>
+                <span class="sga-kb-modal-count">
+                    Showing {{ count($this->filteredKnowledgeBankEntries) }} of {{ count($knowledgeBankEntries) }}
+                </span>
+            </div>
+        </div>
+        @endif
+        <div class="sga-kb-modal-body">
+            <div wire:loading wire:target="openKnowledgeBankModal,loadKnowledgeBankEntries" class="sga-kb-modal-loader">
+                Loading knowledge bank entries...
+            </div>
+            <div wire:loading.remove wire:target="openKnowledgeBankModal,loadKnowledgeBankEntries">
+                @if($knowledgeBankLoading)
+                    <div class="sga-kb-modal-loader">Loading knowledge bank entries...</div>
+                @elseif(count($knowledgeBankEntries) === 0)
+                    <div class="sga-kb-modal-empty">
+                        No knowledge bank entries found for this job role.<br>
+                        Ask an admin to add entries under <strong>Skill Knowledge Bank</strong>.
+                    </div>
+                @elseif(count($this->filteredKnowledgeBankEntries) === 0)
+                    <div class="sga-kb-modal-empty">
+                        No entries match your search or filters.<br>
+                        <button type="button" class="sga-kb-modal-clear-btn" wire:click="resetKnowledgeBankFilters" style="margin-top:10px;">Clear search &amp; filters</button>
+                    </div>
+                @else
+                    @foreach($this->filteredKnowledgeBankEntries as $entry)
+                        @php
+                            $kbTitle = $entry['title'] ?? '';
+                            $kbContent = $entry['content'] ?? '';
+                            $kbBoth = trim($kbTitle . (filled($kbContent) ? "\n\n" . $kbContent : ''));
+                        @endphp
+                        <div class="sga-kb-entry" wire:key="kb-entry-{{ $entry['id'] }}">
+                            <div class="sga-kb-entry-row">
+                                <div class="sga-kb-entry-col">
+                                    <span class="sga-kb-field-label">Title</span>
+                                    <div class="sga-kb-entry-title">{{ $kbTitle }}</div>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="sga-kb-btn-copy"
+                                    onclick="sgaCopyKnowledgeBank(@js($kbTitle), 'Title copied')"
+                                    @if($kbTitle === '') disabled style="opacity:0.4;cursor:not-allowed;" @endif
+                                >Copy</button>
+                            </div>
+                            <div class="sga-kb-entry-row">
+                                <div class="sga-kb-entry-col">
+                                    <span class="sga-kb-field-label">Knowledge Content</span>
+                                    <div class="sga-kb-entry-content">{{ filled($kbContent) ? $kbContent : '—' }}</div>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="sga-kb-btn-copy"
+                                    onclick="sgaCopyKnowledgeBank(@js($kbContent), 'Content copied')"
+                                    @if($kbContent === '') disabled style="opacity:0.4;cursor:not-allowed;" @endif
+                                >Copy</button>
+                            </div>
+                            <div class="sga-kb-entry-row sga-kb-entry-row-both">
+                                <button
+                                    type="button"
+                                    class="sga-kb-btn-copy sga-kb-btn-copy-both"
+                                    onclick="sgaCopyKnowledgeBank(@js($kbBoth), 'Title and content copied')"
+                                    @if($kbBoth === '') disabled style="opacity:0.4;cursor:not-allowed;" @endif
+                                >Copy Both</button>
+                            </div>
+                        </div>
+                    @endforeach
+                @endif
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
+<div id="sga-kb-toast" class="sga-kb-toast" style="display:none;"></div>
+
 </div>{{-- sga-wrapper --}}
 
 <script>
+window.sgaCopyKnowledgeBank = function (text, toastMessage) {
+    if (!text) {
+        return;
+    }
+    const showToast = (msg) => {
+        const el = document.getElementById('sga-kb-toast');
+        if (!el) {
+            return;
+        }
+        el.textContent = msg || 'Copied to clipboard';
+        el.style.display = 'block';
+        clearTimeout(window.sgaKbToastTimer);
+        window.sgaKbToastTimer = setTimeout(() => { el.style.display = 'none'; }, 2200);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(toastMessage || 'Copied to clipboard')).catch(() => {
+            window.prompt('Copy text:', text);
+        });
+    } else {
+        window.prompt('Copy text:', text);
+    }
+};
+
 window.sgaHandleJobRoleChange = function (selectEl) {
     const newVal = selectEl.value;
     const initialRole = selectEl.dataset.initialRole;
@@ -1447,7 +1943,7 @@ function sgaPreparePrintLayout() {
     wrapper.classList.remove('sga-print-scaled');
     doc.classList.remove('sga-print-fill-page');
 
-    document.querySelectorAll('.sga-training-textarea, .sga-bottom-row textarea').forEach((el) => {
+    document.querySelectorAll('.sga-training-textarea, .sga-obs-textarea, .sga-bottom-row textarea').forEach((el) => {
         el.style.height = 'auto';
         el.style.height = Math.max(el.scrollHeight, 24) + 'px';
     });

@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Support\SkillGapAuthorization;
 use App\Models\JobRole;
+use App\Models\SkillKnowledgeBank;
 use App\Models\SkillGapAssessment;
 use App\Models\SkillGapAssessmentCriteria;
 use App\Models\VendorEmployee;
@@ -69,11 +70,31 @@ class SkillGapAssessmentForm extends Component
     public string $strengthObserved = '';
     public string $areaOfImprovement = '';
     public string $overallCompetency = '';
+
+    public bool $overallCompetencyCustomized = false;
+
+    protected bool $syncingOverallCompetency = false;
+
+    public string $competencyEvaluation = 'Competent';
     public string $trainingRecommended = '0';
     public string $trainingNeeds = '';
     public string $secondTrainingNeed = '';
     public string $participantRemarks = '';
     public string $assessorPunchCode = '';
+
+    public bool $showKnowledgeBankModal = false;
+
+    public bool $knowledgeBankLoading = false;
+
+    public array $knowledgeBankEntries = [];
+
+    public string $knowledgeBankJobRoleLabel = '';
+
+    public string $knowledgeBankSearch = '';
+
+    public string $knowledgeBankSearchIn = 'all';
+
+    public string $knowledgeBankContentFilter = 'all';
 
     public function mount()
     {
@@ -92,9 +113,7 @@ class SkillGapAssessmentForm extends Component
             }
 
             if ($assignment->skill_gap_assessment_id) {
-                $this->redirect('/admin/skill-gap-assessments/' . $assignment->skill_gap_assessment_id . '/edit');
-
-                return;
+                return redirect()->to('/admin/skill-gap-assessments/' . $assignment->skill_gap_assessment_id . '/edit');
             }
 
             $this->authorize('create', SkillGapAssessment::class);
@@ -131,6 +150,8 @@ class SkillGapAssessmentForm extends Component
             $this->strengthObserved = $assessment->strength_observed ?? '';
             $this->areaOfImprovement = $assessment->area_of_improvement ?? '';
             $this->overallCompetency = $assessment->overall_competency ?? '';
+            $this->overallCompetencyCustomized = filled(trim($this->overallCompetency));
+            $this->competencyEvaluation = $assessment->competency_evaluation ?? 'Competent';
             $this->trainingRecommended = $assessment->training_recommended ? '1' : '0';
 
             $needs = explode("\n", $assessment->training_needs ?? '');
@@ -250,6 +271,10 @@ class SkillGapAssessmentForm extends Component
         $this->initialJobRoleId = $this->selectedJobRoleId;
         $this->jobRoleChanged = false;
         $this->syncTrainingRecommendedFromGaps();
+
+        if (!$this->overallCompetencyCustomized) {
+            $this->syncOverallCompetencyFromPerformance();
+        }
     }
 
     protected function inferJobRoleIdFromCriteria(SkillGapAssessment $assessment): ?int
@@ -306,6 +331,7 @@ class SkillGapAssessmentForm extends Component
         $this->groupedCriteria = $grouped;
         $this->criteriaRows = $criteriaRows;
         $this->selectedJobRoleId = $this->inferJobRoleIdFromCriteria($assessment);
+        $this->syncOverallCompetencyFromPerformance();
     }
 
     public function changeJobRole($value): void
@@ -334,6 +360,12 @@ class SkillGapAssessmentForm extends Component
         $this->jobRoleChanged = ! $isFirstSelection
             && $this->initialJobRoleId !== null
             && $newRoleId !== $this->initialJobRoleId;
+
+        if (!$newRoleId) {
+            $this->overallCompetencyCustomized = false;
+        }
+
+        $this->syncOverallCompetencyFromPerformance();
     }
 
     protected function loadCriteriaForJobRoleId(int $jobRoleId): void
@@ -372,6 +404,7 @@ class SkillGapAssessmentForm extends Component
 
         $this->groupedCriteria = $grouped;
         $this->criteriaRows = $criteriaRows;
+        $this->syncOverallCompetencyFromPerformance();
     }
 
     public function getCanEditEmployeeDetailsProperty(): bool
@@ -387,6 +420,93 @@ class SkillGapAssessmentForm extends Component
     public function getCanViewPdfProperty(): bool
     {
         return SkillGapAuthorization::canViewAssessmentPdf(auth()->user());
+    }
+
+    public function openKnowledgeBankModal(): void
+    {
+        if (!$this->selectedJobRoleId) {
+            session()->flash('message', 'Please select a job role to load the Skill Knowledge Bank.');
+
+            return;
+        }
+
+        $this->resetKnowledgeBankFilters();
+        $this->showKnowledgeBankModal = true;
+        $this->knowledgeBankLoading = true;
+        $this->knowledgeBankEntries = [];
+        $this->loadKnowledgeBankEntries();
+    }
+
+    public function resetKnowledgeBankFilters(): void
+    {
+        $this->knowledgeBankSearch = '';
+        $this->knowledgeBankSearchIn = 'all';
+        $this->knowledgeBankContentFilter = 'all';
+    }
+
+    public function getFilteredKnowledgeBankEntriesProperty(): array
+    {
+        $search = mb_strtolower(trim($this->knowledgeBankSearch));
+
+        return array_values(array_filter(
+            $this->knowledgeBankEntries,
+            function (array $entry) use ($search): bool {
+                $title = mb_strtolower($entry['title'] ?? '');
+                $content = mb_strtolower($entry['content'] ?? '');
+                $hasContent = filled($entry['content'] ?? '');
+
+                if ($this->knowledgeBankContentFilter === 'with_content' && !$hasContent) {
+                    return false;
+                }
+
+                if ($this->knowledgeBankContentFilter === 'without_content' && $hasContent) {
+                    return false;
+                }
+
+                if ($search === '') {
+                    return true;
+                }
+
+                $matchTitle = str_contains($title, $search);
+                $matchContent = str_contains($content, $search);
+
+                return match ($this->knowledgeBankSearchIn) {
+                    'title' => $matchTitle,
+                    'content' => $matchContent,
+                    default => $matchTitle || $matchContent,
+                };
+            }
+        ));
+    }
+
+    public function loadKnowledgeBankEntries(): void
+    {
+        $role = JobRole::find($this->selectedJobRoleId);
+        $this->knowledgeBankJobRoleLabel = $role?->name ?? '—';
+
+        $this->knowledgeBankEntries = SkillKnowledgeBank::query()
+            ->where('job_role_id', $this->selectedJobRoleId)
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('title')
+            ->get(['id', 'title', 'content'])
+            ->map(fn (SkillKnowledgeBank $entry) => [
+                'id' => $entry->id,
+                'title' => $entry->title,
+                'content' => $entry->content ?? '',
+            ])
+            ->values()
+            ->all();
+
+        $this->knowledgeBankLoading = false;
+    }
+
+    public function closeKnowledgeBankModal(): void
+    {
+        $this->showKnowledgeBankModal = false;
+        $this->knowledgeBankEntries = [];
+        $this->knowledgeBankLoading = false;
+        $this->resetKnowledgeBankFilters();
     }
 
     public function updatedNewPhoto()
@@ -508,6 +628,66 @@ class SkillGapAssessmentForm extends Component
         }
 
         $this->syncTrainingRecommendedFromGaps();
+        $this->syncOverallCompetencyFromPerformance();
+    }
+
+    public function updatedOverallCompetency(): void
+    {
+        if (!$this->syncingOverallCompetency) {
+            $this->overallCompetencyCustomized = true;
+        }
+    }
+
+    public function applyOverallCompetencySuggestion(string $level): void
+    {
+        if (!in_array($level, self::performanceLevelHierarchy(), true)) {
+            return;
+        }
+
+        $this->overallCompetencyCustomized = true;
+        $this->overallCompetency = $level;
+    }
+
+    public static function performanceLevelHierarchy(): array
+    {
+        return ['EXCELLENT', 'VERY GOOD', 'GOOD', 'AVERAGE', 'BELOW AVERAGE', 'NA'];
+    }
+
+    public static function performanceLevelLabel(string $level): string
+    {
+        return match ($level) {
+            'EXCELLENT' => 'EXCELLENT (86-100)',
+            'VERY GOOD' => 'VERY GOOD (71-85)',
+            'GOOD' => 'GOOD (56-70)',
+            'AVERAGE' => 'AVERAGE (41-55)',
+            'BELOW AVERAGE' => 'BELOW AVERAGE (≤40)',
+            'NA' => 'NA',
+            default => $level,
+        };
+    }
+
+    public function getPerformanceLevelSuggestionsProperty(): array
+    {
+        $current = $this->getPerformanceLevel();
+        $hierarchy = self::performanceLevelHierarchy();
+        $index = array_search($current, $hierarchy, true);
+
+        if ($index === false) {
+            return $hierarchy;
+        }
+
+        return array_slice($hierarchy, $index);
+    }
+
+    protected function syncOverallCompetencyFromPerformance(): void
+    {
+        if ($this->overallCompetencyCustomized) {
+            return;
+        }
+
+        $this->syncingOverallCompetency = true;
+        $this->overallCompetency = $this->getPerformanceLevel();
+        $this->syncingOverallCompetency = false;
     }
 
     protected function syncTrainingRecommendedFromGaps(): void
@@ -571,9 +751,14 @@ class SkillGapAssessmentForm extends Component
 
     public function getPerformanceLevel(): string
     {
-        $total = $this->getTotalFullMarks();
-        if ($total == 0) return '-';
-        $pct = ($this->getTotalObtained() / $total) * 100;
+        $totalFull = $this->getTotalFullMarks();
+        $totalObtained = $this->getTotalObtained();
+
+        if ($totalFull === 0 || $totalObtained === 0) {
+            return 'NA';
+        }
+
+        $pct = ($totalObtained / $totalFull) * 100;
 
         if ($pct >= 86) return 'EXCELLENT';
         if ($pct >= 71) return 'VERY GOOD';
@@ -633,6 +818,7 @@ class SkillGapAssessmentForm extends Component
                 'strength_observed'   => $this->strengthObserved,
                 'area_of_improvement' => $this->areaOfImprovement,
                 'overall_competency'  => $this->overallCompetency,
+                'competency_evaluation' => $this->competencyEvaluation,
                 'training_recommended'=> $this->trainingRecommended === '1',
                 'training_needs'      => $this->trainingNeeds . ($this->secondTrainingNeed ? "\n" . $this->secondTrainingNeed : ''),
                 'participant_remarks' => $this->participantRemarks,

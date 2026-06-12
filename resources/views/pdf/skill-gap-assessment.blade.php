@@ -492,7 +492,7 @@
                         </tr>
                         <tr>
                             <td colspan="2">Competency Evaluation (Written Test)</td>
-                            <td colspan="2" class="sga-num-cell">Competent</td>
+                            <td colspan="2" class="sga-num-cell">{{ $a->competency_evaluation ?? 'Competent' }}</td>
                         </tr>
                         <tr>
                             <td colspan="2" style="font-weight:bold;">Performance Level</td>
@@ -531,7 +531,7 @@
 
     <table class="sga-training">
         <tr>
-            <td class="tni-label">Training Recommended (TNI)</td>
+            <td class="tni-label">Training Recommended</td>
             <td class="tni-field" style="width:50%;">
                 <label>1. Training Needs :</label><br>
                 {{ $trainingNeeds }}

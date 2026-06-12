@@ -222,8 +222,8 @@ class SkillGapAssessmentReportBuilder
 
     protected static function performanceLevel(int $totalFull, int $totalObtained): string
     {
-        if ($totalFull === 0) {
-            return '-';
+        if ($totalFull === 0 || $totalObtained === 0) {
+            return 'NA';
         }
 
         $pct = ($totalObtained / $totalFull) * 100;

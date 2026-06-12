@@ -15,6 +15,7 @@ class SkillGapAuthorization
         'AssessmentCriteria',
         'SkillCategory',
         'SpecificSkill',
+        'SkillKnowledgeBank',
     ];
 
     public static function isSuperAdmin(?User $user): bool

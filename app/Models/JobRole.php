@@ -22,4 +22,9 @@ class JobRole extends Model
     {
         return $this->hasMany(VendorEmployee::class);
     }
+
+    public function skillKnowledgeBanks()
+    {
+        return $this->hasMany(SkillKnowledgeBank::class)->orderBy('sort_order');
+    }
 }

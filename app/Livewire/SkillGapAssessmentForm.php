@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Support\JobRoleCriteriaOrdering;
 use App\Support\SkillGapAuthorization;
 use App\Models\JobRole;
 use App\Models\SkillKnowledgeBank;
@@ -438,25 +439,14 @@ class SkillGapAssessmentForm extends Component
 
     protected function loadCriteriaForJobRoleId(int $jobRoleId): void
     {
-        $jobRole = JobRole::with([
-            'assessmentCriterias' => function ($q) {
-                $q->with('specificSkill.skillCategory')
-                  ->orderBy('sort_order');
-            },
-        ])->find($jobRoleId);
+        $jobRole = JobRole::query()->find($jobRoleId);
 
         if (!$jobRole) {
             return;
         }
 
-        $grouped = [];
-        $criteriaRows = [];
-        $this->marksSecured = [];
-        $rowIndex = 0;
-
-        foreach ($jobRole->assessmentCriterias as $criteria) {
-            $categoryName = $criteria->specificSkill?->skillCategory?->name ?? 'Uncategorized';
-            $grouped[$categoryName][] = [
+        $grouped = JobRoleCriteriaOrdering::buildGroupedCriteria($jobRole, function ($criteria, $rowIndex) {
+            return [
                 'row_index'      => $rowIndex,
                 'criteria_id'    => $criteria->id,
                 'specific_skill' => $criteria->specificSkill?->name ?? '',
@@ -465,9 +455,16 @@ class SkillGapAssessmentForm extends Component
                 'pass_marks'     => $criteria->pivot->pass_marks ?? $criteria->pass_marks ?? 2,
                 'min_marks'      => $criteria->pivot->min_marks ?? $criteria->min_marks ?? 0,
             ];
-            $criteriaRows[$rowIndex] = ['criteria_id' => $criteria->id];
-            $this->marksSecured[$rowIndex] = '';
-            $rowIndex++;
+        });
+
+        $criteriaRows = [];
+        $this->marksSecured = [];
+
+        foreach ($grouped as $rows) {
+            foreach ($rows as $row) {
+                $criteriaRows[$row['row_index']] = ['criteria_id' => $row['criteria_id']];
+                $this->marksSecured[$row['row_index']] = '';
+            }
         }
 
         $this->groupedCriteria = $grouped;

@@ -11,6 +11,11 @@ class JobRole extends Model
 
     protected $guarded = [];
 
+    protected $casts = [
+        'wiring_category_order' => 'array',
+        'wiring_skill_orders' => 'array',
+    ];
+
     public function assessmentCriterias()
     {
         return $this->belongsToMany(AssessmentCriteria::class, 'assessment_criteria_job_role')

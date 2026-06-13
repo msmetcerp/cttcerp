@@ -6,6 +6,7 @@ use App\Models\AssessmentCriteria;
 use App\Models\JobRole;
 use App\Models\SkillCategory;
 use App\Models\SpecificSkill;
+use App\Support\JobRoleCriteriaOrdering;
 use App\Support\SkillGapAuthorization;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Collection;
@@ -36,15 +37,40 @@ class SkillGapWiringBoard extends Component
 
     public string $pickerSearch = '';
 
+    public string $newItemName = '';
+
+    public string $newCriteriaDescription = '';
+
+    public int $newCriteriaMinMarks = 0;
+
+    public int $newCriteriaMaxMarks = 5;
+
+    public int $newCriteriaPassMarks = 2;
+
     public function mount(?int $jobRoleId = null): void
     {
         $this->jobRoleId = $jobRoleId ?? (int) request()->route('record');
         $this->authorizeAccess();
 
         $stored = session()->get($this->roleCategoriesSessionKey(), []);
-        $this->roleCategoryIds = is_array($stored) ? array_map('intval', $stored) : [];
+        $sessionIds = is_array($stored) ? array_map('intval', $stored) : [];
+
+        $jobRole = JobRole::query()->find($this->jobRoleId);
+        $dbIds = array_map('intval', (array) ($jobRole?->wiring_category_order ?? []));
+
+        $this->roleCategoryIds = $dbIds !== [] ? $dbIds : $sessionIds;
 
         $this->syncRoleCategoriesFromAssignments();
+
+        $jobRole = JobRole::query()->find($this->jobRoleId);
+
+        if ($jobRole && $this->roleCategoryIds !== []) {
+            if (empty($jobRole->wiring_category_order)) {
+                JobRoleCriteriaOrdering::saveCategoryOrder($jobRole, $this->roleCategoryIds);
+            } else {
+                JobRoleCriteriaOrdering::syncPivotSortOrders($jobRole);
+            }
+        }
     }
 
     public function openCategoryPicker(): void
@@ -53,6 +79,7 @@ class SkillGapWiringBoard extends Component
         $this->pickerCategoryId = null;
         $this->pickerSkillId = null;
         $this->pickerSearch = '';
+        $this->resetCreateForm();
         $this->showPicker = true;
     }
 
@@ -64,6 +91,7 @@ class SkillGapWiringBoard extends Component
         $this->pickerCategoryId = $categoryId;
         $this->pickerSkillId = null;
         $this->pickerSearch = '';
+        $this->resetCreateForm();
         $this->showPicker = true;
     }
 
@@ -75,6 +103,7 @@ class SkillGapWiringBoard extends Component
         $this->pickerCategoryId = $categoryId;
         $this->pickerSkillId = $skillId;
         $this->pickerSearch = '';
+        $this->resetCreateForm();
         $this->showPicker = true;
     }
 
@@ -85,6 +114,108 @@ class SkillGapWiringBoard extends Component
         $this->pickerCategoryId = null;
         $this->pickerSkillId = null;
         $this->pickerSearch = '';
+        $this->resetCreateForm();
+    }
+
+    public function createCategory(): void
+    {
+        $this->authorizeAccess();
+
+        $name = trim($this->newItemName !== '' ? $this->newItemName : $this->pickerSearch);
+
+        if ($name === '') {
+            session()->flash('wiring_error', 'Enter a category name to create.');
+
+            return;
+        }
+
+        $category = SkillCategory::query()->create(['name' => $name]);
+        $this->addCategoryToRole($category->id);
+        $this->closePicker();
+
+        session()->flash('wiring_message', "Category \"{$name}\" created and added to this job role.");
+    }
+
+    public function createSkill(): void
+    {
+        $this->authorizeAccess();
+
+        if (!$this->pickerCategoryId) {
+            session()->flash('wiring_error', 'Select a category first.');
+
+            return;
+        }
+
+        $name = trim($this->newItemName !== '' ? $this->newItemName : $this->pickerSearch);
+
+        if ($name === '') {
+            session()->flash('wiring_error', 'Enter a skill name to create.');
+
+            return;
+        }
+
+        $skill = SpecificSkill::query()->create([
+            'name' => $name,
+            'skill_category_id' => $this->pickerCategoryId,
+        ]);
+
+        $this->addSkillToCategory($skill->id, $this->pickerCategoryId);
+        $this->closePicker();
+
+        session()->flash('wiring_message', "Skill \"{$name}\" created and linked to the category.");
+    }
+
+    public function createCriteria(): void
+    {
+        $this->authorizeAccess();
+
+        if (!$this->pickerSkillId) {
+            session()->flash('wiring_error', 'Select a skill first.');
+
+            return;
+        }
+
+        $description = trim($this->newCriteriaDescription !== '' ? $this->newCriteriaDescription : $this->pickerSearch);
+
+        if ($description === '') {
+            session()->flash('wiring_error', 'Enter a criteria description to create.');
+
+            return;
+        }
+
+        if ($this->newCriteriaMinMarks > $this->newCriteriaMaxMarks && $this->newCriteriaMaxMarks > 0) {
+            session()->flash('wiring_error', 'Min marks cannot be greater than max marks.');
+
+            return;
+        }
+
+        if ($this->newCriteriaPassMarks > $this->newCriteriaMaxMarks && $this->newCriteriaMaxMarks > 0) {
+            session()->flash('wiring_error', 'Pass marks cannot be greater than max marks.');
+
+            return;
+        }
+
+        $criteria = AssessmentCriteria::query()->create([
+            'specific_skill_id' => $this->pickerSkillId,
+            'description' => $description,
+            'min_marks' => max(0, $this->newCriteriaMinMarks),
+            'max_marks' => max(0, $this->newCriteriaMaxMarks),
+            'pass_marks' => max(0, $this->newCriteriaPassMarks),
+        ]);
+
+        $this->attachCriteriaToJobRole($criteria->id);
+        $this->closePicker();
+
+        session()->flash('wiring_message', 'Criteria created and added to this job role.');
+    }
+
+    private function resetCreateForm(): void
+    {
+        $this->newItemName = '';
+        $this->newCriteriaDescription = '';
+        $this->newCriteriaMinMarks = 0;
+        $this->newCriteriaMaxMarks = 5;
+        $this->newCriteriaPassMarks = 2;
     }
 
     public function pickItem(int $id): void
@@ -187,6 +318,7 @@ class SkillGapWiringBoard extends Component
         $this->syncRoleCategoriesFromAssignments();
 
         session()->flash('wiring_message', 'Criteria added under the skill chain for this job role.');
+        JobRoleCriteriaOrdering::syncPivotSortOrders($jobRole->fresh());
         $this->dispatch('sgw-pools-redraw');
     }
 
@@ -254,6 +386,115 @@ class SkillGapWiringBoard extends Component
         $this->dispatch('sgw-pools-redraw');
     }
 
+    public function updateCriteriaMarks(int $criteriaId, string $field, $value): void
+    {
+        $this->authorizeAccess();
+
+        if (!in_array($field, ['min_marks', 'max_marks', 'pass_marks'], true)) {
+            return;
+        }
+
+        $jobRole = JobRole::query()->findOrFail($this->jobRoleId);
+        $attached = $jobRole->assessmentCriterias()->whereKey($criteriaId)->first();
+
+        if (!$attached) {
+            session()->flash('wiring_error', 'Criteria is not attached to this job role.');
+
+            return;
+        }
+
+        $marks = [
+            'min_marks' => (int) ($attached->pivot->min_marks ?? $attached->min_marks ?? 0),
+            'max_marks' => (int) ($attached->pivot->max_marks ?? $attached->max_marks ?? 0),
+            'pass_marks' => (int) ($attached->pivot->pass_marks ?? $attached->pass_marks ?? 0),
+        ];
+
+        $marks[$field] = max(0, (int) $value);
+
+        if ($marks['min_marks'] > $marks['max_marks'] && $marks['max_marks'] > 0) {
+            session()->flash('wiring_error', 'Min marks cannot be greater than max marks.');
+
+            return;
+        }
+
+        if ($marks['pass_marks'] > $marks['max_marks'] && $marks['max_marks'] > 0) {
+            session()->flash('wiring_error', 'Pass marks cannot be greater than max marks.');
+
+            return;
+        }
+
+        $jobRole->assessmentCriterias()->updateExistingPivot($criteriaId, $marks);
+
+        session()->flash('wiring_message', 'Marks saved for this criteria on the job role.');
+        $this->dispatch('sgw-pools-redraw');
+    }
+
+    /** @param list<int|string> $orderedIds */
+    public function reorderCategories(array $orderedIds): void
+    {
+        $this->authorizeAccess();
+
+        $orderedIds = array_values(array_unique(array_map('intval', $orderedIds)));
+        $current = array_values($this->roleCategoryIds);
+
+        if ($orderedIds === [] || count($orderedIds) !== count($current)) {
+            return;
+        }
+
+        $this->roleCategoryIds = array_values(array_filter(
+            $orderedIds,
+            fn (int $id): bool => in_array($id, $current, true)
+        ));
+
+        $jobRole = JobRole::query()->findOrFail($this->jobRoleId);
+        JobRoleCriteriaOrdering::saveCategoryOrder($jobRole, $this->roleCategoryIds);
+
+        session()->flash('wiring_message', 'Category order updated. Report serial will follow this order.');
+        $this->dispatch('sgw-pools-redraw');
+    }
+
+    /** @param list<int|string> $orderedIds */
+    public function reorderSkills(array $orderedIds, int $categoryId): void
+    {
+        $this->authorizeAccess();
+
+        if ($categoryId !== $this->expandedCategoryId) {
+            return;
+        }
+
+        $orderedIds = array_values(array_unique(array_map('intval', $orderedIds)));
+
+        if ($orderedIds === []) {
+            return;
+        }
+
+        $jobRole = JobRole::query()->findOrFail($this->jobRoleId);
+        JobRoleCriteriaOrdering::saveSkillOrder($jobRole, $categoryId, $orderedIds);
+
+        session()->flash('wiring_message', 'Skill order updated. Report serial will follow this order.');
+        $this->dispatch('sgw-pools-redraw');
+    }
+
+    /** @param list<int|string> $orderedIds */
+    public function reorderCriteria(array $orderedIds): void
+    {
+        $this->authorizeAccess();
+
+        if (!$this->expandedSkillId || $orderedIds === []) {
+            return;
+        }
+
+        $jobRole = JobRole::query()->findOrFail($this->jobRoleId);
+        JobRoleCriteriaOrdering::saveCriteriaOrder(
+            $jobRole,
+            $this->expandedSkillId,
+            array_values(array_unique(array_map('intval', $orderedIds)))
+        );
+
+        session()->flash('wiring_message', 'Criteria order updated. Report serial will follow this order.');
+        $this->dispatch('sgw-pools-redraw');
+    }
+
     public function render()
     {
         $jobRole = JobRole::query()
@@ -266,7 +507,7 @@ class SkillGapWiringBoard extends Component
         $this->syncRoleCategoriesFromAssignments();
 
         $roleCategories = $this->buildRoleCategories($jobRole, $search);
-        $skills = $this->buildSkillsForCategory($roleCategories, $search);
+        $skills = $this->buildSkillsForCategory($jobRole, $roleCategories, $search);
         $criteria = $this->buildCriteriaForSkill($jobRole, $skills, $search);
         $pickerOptions = $this->buildPickerOptions($jobRole);
         $pickerParentLabel = $this->buildPickerParentLabel();
@@ -306,14 +547,21 @@ class SkillGapWiringBoard extends Component
     private function persistRoleCategories(): void
     {
         session()->put($this->roleCategoriesSessionKey(), $this->roleCategoryIds);
+
+        JobRole::query()
+            ->whereKey($this->jobRoleId)
+            ->update(['wiring_category_order' => $this->roleCategoryIds]);
     }
 
     private function buildRoleCategories(JobRole $jobRole, string $search): Collection
     {
+        $order = array_flip(JobRoleCriteriaOrdering::categoryOrder($jobRole));
+
         return SkillCategory::query()
             ->whereIn('id', $this->roleCategoryIds)
-            ->orderBy('name')
             ->get()
+            ->sortBy(fn (SkillCategory $category) => $order[$category->id] ?? 999)
+            ->values()
             ->map(function (SkillCategory $category) use ($jobRole, $search) {
                 if ($search !== '' && !str_contains(mb_strtolower($category->name), $search)) {
                     $hasMatch = $category->specificSkills()->whereHas('assessmentCriterias.jobRoles', fn ($q) => $q->where('job_roles.id', $this->jobRoleId))->exists();
@@ -338,7 +586,7 @@ class SkillGapWiringBoard extends Component
             ->values();
     }
 
-    private function buildSkillsForCategory(Collection $roleCategories, string $search): Collection
+    private function buildSkillsForCategory(JobRole $jobRole, Collection $roleCategories, string $search): Collection
     {
         if (!$this->expandedCategoryId) {
             return collect();
@@ -348,9 +596,10 @@ class SkillGapWiringBoard extends Component
             return collect();
         }
 
-        return SpecificSkill::query()
+        $skillOrder = JobRoleCriteriaOrdering::skillOrder($jobRole, $this->expandedCategoryId);
+
+        $skills = SpecificSkill::query()
             ->where('skill_category_id', $this->expandedCategoryId)
-            ->orderBy('name')
             ->get()
             ->map(function (SpecificSkill $skill) use ($search) {
                 if ($search !== '' && !str_contains(mb_strtolower($skill->name), $search)) {
@@ -377,6 +626,16 @@ class SkillGapWiringBoard extends Component
             })
             ->filter()
             ->values();
+
+        if ($skillOrder !== []) {
+            $orderMap = array_flip($skillOrder);
+
+            return $skills
+                ->sortBy(fn (array $skill) => $orderMap[$skill['id']] ?? 999)
+                ->values();
+        }
+
+        return $skills->sortBy('label')->values();
     }
 
     private function buildCriteriaForSkill(JobRole $jobRole, Collection $skills, string $search): Collection
@@ -389,13 +648,9 @@ class SkillGapWiringBoard extends Component
             return collect();
         }
 
-        $attachedIds = $jobRole->assessmentCriterias->pluck('id')->all();
-
-        return AssessmentCriteria::query()
+        $criteria = JobRoleCriteriaOrdering::orderedCriteria($jobRole)
             ->where('specific_skill_id', $this->expandedSkillId)
-            ->orderBy('description')
-            ->get()
-            ->map(function (AssessmentCriteria $criteria) use ($search, $attachedIds) {
+            ->map(function (AssessmentCriteria $criteria) use ($search) {
                 if ($search !== '' && !str_contains(mb_strtolower($criteria->description), $search)) {
                     return null;
                 }
@@ -403,12 +658,15 @@ class SkillGapWiringBoard extends Component
                 return [
                     'id' => $criteria->id,
                     'label' => $criteria->description,
-                    'attached' => in_array($criteria->id, $attachedIds, true),
-                    'max_marks' => $criteria->max_marks,
+                    'min_marks' => (int) ($criteria->pivot->min_marks ?? $criteria->min_marks ?? 0),
+                    'max_marks' => (int) ($criteria->pivot->max_marks ?? $criteria->max_marks ?? 0),
+                    'pass_marks' => (int) ($criteria->pivot->pass_marks ?? $criteria->pass_marks ?? 0),
                 ];
             })
             ->filter()
             ->values();
+
+        return $criteria;
     }
 
     private function buildPickerParentLabel(): ?string
@@ -469,7 +727,7 @@ class SkillGapWiringBoard extends Component
                     ->map(fn (AssessmentCriteria $criteria) => [
                         'id' => $criteria->id,
                         'label' => $criteria->description,
-                        'meta' => 'Max ' . ($criteria->max_marks ?? 0),
+                        'meta' => 'Min ' . ($criteria->min_marks ?? 0) . ' · Max ' . ($criteria->max_marks ?? 0) . ' · Pass ' . ($criteria->pass_marks ?? 0),
                     ])
                     ->all()
                 : [],

@@ -1,7 +1,7 @@
 <div
     class="sgw-board"
     wire:key="sgw-board-{{ $jobRole->id }}"
-    x-data="sgwPools({ zoom: 1 })"
+    x-data="sgwPools({ zoom: 1, jobRoleId: {{ $jobRole->id }} })"
     x-init="init()"
     @sgw-pools-redraw.window="drawLinks()"
 >
@@ -36,7 +36,8 @@
             <button type="button" class="sgw-btn" @click="fitZoom()">Fit</button>
         </div>
         <div class="sgw-zoom-readout" x-text="Math.round(zoom * 100) + '%'"></div>
-        <div class="sgw-toolbar-meta">{{ $attachedCount }} criteria on this role</div>
+        <button type="button" class="sgw-btn" @click="resetLayout()" title="Reset panel positions">Reset layout</button>
+        <div class="sgw-toolbar-meta">{{ $attachedCount }} criteria on this role · Drag panel headers to move · Drag ⠿ to reorder</div>
     </div>
 
     <div class="sgw-pools-viewport" x-ref="viewport">
@@ -45,8 +46,8 @@
 
             <div class="sgw-pools-grid">
                 {{-- Job role --}}
-                <section class="sgw-pool sgw-pool-role">
-                    <header class="sgw-pool-head">
+                <section class="sgw-pool sgw-pool-role" data-sgw-pool="role" :style="poolStyle('role')">
+                    <header class="sgw-pool-head sgw-pool-drag-handle" @mousedown="startPoolDrag($event, 'role')">
                         <span>Job role</span>
                         <button type="button" class="sgw-add-btn" wire:click="openCategoryPicker" title="Add category">+</button>
                     </header>
@@ -60,20 +61,24 @@
                 </section>
 
                 {{-- Categories --}}
-                <section class="sgw-pool sgw-pool-category">
-                    <header class="sgw-pool-head">
+                <section class="sgw-pool sgw-pool-category" data-sgw-pool="category" :style="poolStyle('category')">
+                    <header class="sgw-pool-head sgw-pool-drag-handle" @mousedown="startPoolDrag($event, 'category')">
                         <span>Categories</span>
+                        <button type="button" class="sgw-add-btn" wire:click="openCategoryPicker" title="Add category">+</button>
                     </header>
-                    <div class="sgw-pool-body">
+                    <div class="sgw-pool-body sgw-sortable-list" data-sgw-sort="category">
                         @forelse($roleCategories as $category)
                             <article
                                 class="sgw-card sgw-card-category {{ $expandedCategoryId === $category['id'] ? 'is-active' : '' }}"
                                 data-sgw-node="category"
                                 data-sgw-id="cat-{{ $category['id'] }}"
+                                data-sgw-sort-id="{{ $category['id'] }}"
                                 id="sgw-node-cat-{{ $category['id'] }}"
                                 wire:click="selectCategory({{ $category['id'] }})"
+                                wire:key="sgw-cat-{{ $category['id'] }}"
                             >
                                 <div class="sgw-card-top">
+                                    <span class="sgw-drag-handle" title="Drag to reorder">⠿</span>
                                     <div class="sgw-card-title">{{ $category['label'] }}</div>
                                     <div class="sgw-card-actions">
                                         <button
@@ -93,20 +98,20 @@
                                 <div class="sgw-card-meta">{{ $category['skill_count'] }} skills · {{ $category['criteria_count'] }} on role</div>
                             </article>
                         @empty
-                            <div class="sgw-pool-empty">No categories yet. Click <strong>+</strong> on Job role.</div>
+                            <div class="sgw-pool-empty">No categories yet. Click <strong>+</strong> above to add one.</div>
                         @endforelse
                     </div>
                 </section>
 
                 {{-- Skills --}}
-                <section class="sgw-pool sgw-pool-skill">
-                    <header class="sgw-pool-head">
+                <section class="sgw-pool sgw-pool-skill" data-sgw-pool="skill" :style="poolStyle('skill')">
+                    <header class="sgw-pool-head sgw-pool-drag-handle" @mousedown="startPoolDrag($event, 'skill')">
                         <span>Specific skills</span>
                         @if($expandedCategoryId && !$expandedSkillId)
                             <button type="button" class="sgw-add-btn" wire:click="openSkillPicker({{ $expandedCategoryId }})" title="Add skill">+</button>
                         @endif
                     </header>
-                    <div class="sgw-pool-body">
+                    <div class="sgw-pool-body @if($expandedCategoryId) sgw-sortable-list @endif" @if($expandedCategoryId) data-sgw-sort="skill" data-sgw-category="{{ $expandedCategoryId }}" @endif>
                         @if(!$expandedCategoryId)
                             <div class="sgw-pool-empty">Select a category to manage skills.</div>
                         @else
@@ -115,10 +120,13 @@
                                     class="sgw-card sgw-card-skill {{ $expandedSkillId === $skill['id'] ? 'is-active' : '' }}"
                                     data-sgw-node="skill"
                                     data-sgw-id="skill-{{ $skill['id'] }}"
+                                    data-sgw-sort-id="{{ $skill['id'] }}"
                                     id="sgw-node-skill-{{ $skill['id'] }}"
                                     wire:click="selectSkill({{ $skill['id'] }})"
+                                    wire:key="sgw-skill-{{ $skill['id'] }}"
                                 >
                                     <div class="sgw-card-top">
+                                        <span class="sgw-drag-handle" title="Drag to reorder">⠿</span>
                                         <div class="sgw-card-title">{{ $skill['label'] }}</div>
                                         <div class="sgw-card-actions">
                                             <button
@@ -145,45 +153,76 @@
                 </section>
 
                 {{-- Criteria --}}
-                <section class="sgw-pool sgw-pool-criteria">
-                    <header class="sgw-pool-head">
+                <section class="sgw-pool sgw-pool-criteria" data-sgw-pool="criteria" :style="poolStyle('criteria')">
+                    <header class="sgw-pool-head sgw-pool-drag-handle" @mousedown="startPoolDrag($event, 'criteria')">
                         <span>Criteria</span>
                         @if($expandedSkillId && $expandedCategoryId)
                             <button type="button" class="sgw-add-btn" wire:click="openCriteriaPicker({{ $expandedSkillId }}, {{ $expandedCategoryId }})" title="Add criteria">+</button>
                         @endif
                     </header>
-                    <div class="sgw-pool-body">
+                    <div class="sgw-pool-body @if($expandedSkillId) sgw-sortable-list @endif" @if($expandedSkillId) data-sgw-sort="criteria" @endif>
                         @if(!$expandedSkillId)
                             <div class="sgw-pool-empty">Select a skill to manage criteria.</div>
                         @else
                             @forelse($criteria as $item)
                                 <article
-                                    class="sgw-card sgw-card-criteria {{ $item['attached'] ? 'is-attached' : '' }}"
+                                    class="sgw-card sgw-card-criteria is-attached"
                                     data-sgw-node="criteria"
                                     data-sgw-id="crit-{{ $item['id'] }}"
+                                    data-sgw-sort-id="{{ $item['id'] }}"
                                     id="sgw-node-crit-{{ $item['id'] }}"
+                                    wire:key="sgw-crit-{{ $item['id'] }}"
                                 >
                                     <div class="sgw-card-top">
+                                        <span class="sgw-drag-handle" title="Drag to reorder">⠿</span>
                                         <div class="sgw-card-title">{{ \Illuminate\Support\Str::limit($item['label'], 72) }}</div>
-                                        @if($item['attached'])
+                                        <div class="sgw-card-actions">
                                             <button
                                                 type="button"
                                                 class="sgw-del-btn"
                                                 wire:click.stop="detachCriteriaFromJobRole({{ $item['id'] }})"
                                                 title="Remove from job role"
                                             >×</button>
-                                        @else
-                                            <button
-                                                type="button"
-                                                class="sgw-link-btn-inline"
-                                                wire:click.stop="attachCriteriaToJobRole({{ $item['id'] }})"
-                                            >Add</button>
-                                        @endif
+                                        </div>
                                     </div>
-                                    <div class="sgw-card-meta">Max {{ $item['max_marks'] }}</div>
+                                    <div class="sgw-marks-row" wire:click.stop @mousedown.stop>
+                                        <label class="sgw-mark-field">
+                                            <span>Min</span>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                class="sgw-mark-input"
+                                                value="{{ $item['min_marks'] }}"
+                                                @blur="$wire.updateCriteriaMarks({{ $item['id'] }}, 'min_marks', $event.target.value)"
+                                            >
+                                        </label>
+                                        <label class="sgw-mark-field">
+                                            <span>Max</span>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                class="sgw-mark-input"
+                                                value="{{ $item['max_marks'] }}"
+                                                @blur="$wire.updateCriteriaMarks({{ $item['id'] }}, 'max_marks', $event.target.value)"
+                                            >
+                                        </label>
+                                        <label class="sgw-mark-field">
+                                            <span>Pass</span>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                class="sgw-mark-input"
+                                                value="{{ $item['pass_marks'] }}"
+                                                @blur="$wire.updateCriteriaMarks({{ $item['id'] }}, 'pass_marks', $event.target.value)"
+                                            >
+                                        </label>
+                                    </div>
                                 </article>
                             @empty
-                                <div class="sgw-pool-empty">No criteria for this skill. Click <strong>+</strong> to add.</div>
+                                <div class="sgw-pool-empty">No criteria on this role for this skill. Click <strong>+</strong> to add.</div>
                             @endforelse
                         @endif
                     </div>
@@ -197,26 +236,26 @@
         <span><i class="sgw-swatch sgw-swatch-cat"></i> Category</span>
         <span><i class="sgw-swatch sgw-swatch-skill"></i> Specific skill</span>
         <span><i class="sgw-swatch sgw-swatch-crit"></i> Criteria</span>
-        <span class="sgw-legend-note">Lines: role→category→skill→criteria only</span>
+        <span class="sgw-legend-note">Drag ⠿ to set report serial order · Saved to job role wiring</span>
     </div>
 
     @if($showPicker)
         <div class="sgw-modal-backdrop" wire:click.self="closePicker">
-            <div class="sgw-modal" role="dialog" aria-modal="true">
+            <div class="sgw-modal" role="dialog" aria-modal="true" wire:click.stop>
                 <div class="sgw-modal-head">
                     <h4>
                         @if($pickerContext === 'category')
-                            Choose category to add
+                            Add or create category
                         @elseif($pickerContext === 'skill')
-                            Choose skill under {{ $pickerParentLabel ?? 'category' }}
+                            Add or create skill under {{ $pickerParentLabel ?? 'category' }}
                         @else
-                            Choose criteria under {{ $pickerParentLabel ?? 'skill' }}
+                            Add or create criteria under {{ $pickerParentLabel ?? 'skill' }}
                         @endif
                     </h4>
                     <button type="button" class="sgw-del-btn" wire:click="closePicker">×</button>
                 </div>
                 <div class="sgw-modal-search">
-                    <input type="search" class="sgw-search" placeholder="Search..." wire:model.live.debounce.300ms="pickerSearch">
+                    <input type="search" class="sgw-search" placeholder="Search existing..." wire:model.live.debounce.300ms="pickerSearch">
                 </div>
                 <div class="sgw-modal-list">
                     @forelse($pickerOptions as $option)
@@ -227,16 +266,46 @@
                             @endif
                         </button>
                     @empty
-                        <p class="sgw-pool-empty">
-                            @if($pickerContext === 'skill')
-                                No skills found for this category. Create skills under this category in setup, or link unassigned skills.
-                            @elseif($pickerContext === 'criteria')
-                                No criteria available for this skill on this role.
-                            @else
-                                No items found. Try another search or create records in setup first.
-                            @endif
-                        </p>
+                        <p class="sgw-pool-empty">No matching items. Create a new one below.</p>
                     @endforelse
+                </div>
+
+                <div class="sgw-modal-create">
+                    <div class="sgw-modal-create-title">Create new</div>
+
+                    @if($pickerContext === 'category')
+                        <label class="sgw-modal-field">
+                            <span>Category name</span>
+                            <input type="text" class="sgw-search" placeholder="e.g. Safety & Compliance" wire:model="newItemName">
+                        </label>
+                        <button type="button" class="sgw-create-btn" wire:click="createCategory">Create &amp; add to role</button>
+                    @elseif($pickerContext === 'skill')
+                        <label class="sgw-modal-field">
+                            <span>Specific skill name</span>
+                            <input type="text" class="sgw-search" placeholder="e.g. Emergency Handling" wire:model="newItemName">
+                        </label>
+                        <button type="button" class="sgw-create-btn" wire:click="createSkill">Create &amp; link to category</button>
+                    @else
+                        <label class="sgw-modal-field">
+                            <span>Criteria description</span>
+                            <textarea class="sgw-modal-textarea" rows="3" placeholder="Describe the assessment criteria..." wire:model="newCriteriaDescription"></textarea>
+                        </label>
+                        <div class="sgw-modal-marks-grid">
+                            <label class="sgw-modal-field">
+                                <span>Min</span>
+                                <input type="number" min="0" step="1" class="sgw-mark-input" wire:model="newCriteriaMinMarks">
+                            </label>
+                            <label class="sgw-modal-field">
+                                <span>Max</span>
+                                <input type="number" min="0" step="1" class="sgw-mark-input" wire:model="newCriteriaMaxMarks">
+                            </label>
+                            <label class="sgw-modal-field">
+                                <span>Pass</span>
+                                <input type="number" min="0" step="1" class="sgw-mark-input" wire:model="newCriteriaPassMarks">
+                            </label>
+                        </div>
+                        <button type="button" class="sgw-create-btn" wire:click="createCriteria">Create &amp; attach to role</button>
+                    @endif
                 </div>
             </div>
         </div>

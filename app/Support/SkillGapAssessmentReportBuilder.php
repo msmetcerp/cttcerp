@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\JobRole;
 use App\Models\SkillGapAssessment;
+use App\Support\JobRoleCriteriaOrdering;
 use Illuminate\Support\Facades\Storage;
 
 class SkillGapAssessmentReportBuilder
@@ -137,10 +138,34 @@ class SkillGapAssessmentReportBuilder
 
     protected static function buildGroupedCriteria(SkillGapAssessment $assessment): array
     {
+        $jobRole = $assessment->jobRole ?? $assessment->vendorEmployee?->jobRole;
+
+        if ($jobRole) {
+            $jobRole = JobRole::query()->find($jobRole->id);
+
+            if ($jobRole) {
+                $savedByCriteria = $assessment->criteria->keyBy('assessment_criteria_id');
+
+                return JobRoleCriteriaOrdering::buildGroupedCriteria($jobRole, function ($criteria, $rowIndex) use ($savedByCriteria) {
+                    $saved = $savedByCriteria->get($criteria->id);
+
+                    return [
+                        'row_index' => $rowIndex,
+                        'criteria_id' => $criteria->id,
+                        'specific_skill' => $criteria->specificSkill?->name ?? '',
+                        'description' => $criteria->description,
+                        'max_marks' => $criteria->pivot->max_marks ?? $criteria->max_marks ?? 5,
+                        'pass_marks' => $criteria->pivot->pass_marks ?? $criteria->pass_marks ?? 2,
+                        'marks_secured' => $saved?->marks_secured,
+                    ];
+                });
+            }
+        }
+
         $grouped = [];
         $rowIndex = 0;
 
-        foreach ($assessment->criteria->sortBy('id') as $saved) {
+        foreach ($assessment->criteria as $saved) {
             $criteria = $saved->assessmentCriteria;
             if (!$criteria) {
                 continue;
@@ -156,36 +181,6 @@ class SkillGapAssessmentReportBuilder
                 'max_marks' => $criteria->max_marks ?? 5,
                 'pass_marks' => $criteria->pass_marks ?? 2,
                 'marks_secured' => $saved->marks_secured,
-            ];
-
-            $rowIndex++;
-        }
-
-        if ($grouped !== []) {
-            return $grouped;
-        }
-
-        $jobRole = $assessment->jobRole ?? $assessment->vendorEmployee?->jobRole;
-
-        if (!$jobRole) {
-            return [];
-        }
-
-        $jobRole = JobRole::with([
-            'assessmentCriterias' => fn ($q) => $q->with('specificSkill.skillCategory')->orderByPivot('sort_order'),
-        ])->find($jobRole->id);
-
-        foreach ($jobRole?->assessmentCriterias ?? [] as $criteria) {
-            $categoryName = $criteria->specificSkill?->skillCategory?->name ?? 'Uncategorized';
-
-            $grouped[$categoryName][] = [
-                'row_index' => $rowIndex,
-                'criteria_id' => $criteria->id,
-                'specific_skill' => $criteria->specificSkill?->name ?? '',
-                'description' => $criteria->description,
-                'max_marks' => $criteria->pivot->max_marks ?? $criteria->max_marks ?? 5,
-                'pass_marks' => $criteria->pivot->pass_marks ?? $criteria->pass_marks ?? 2,
-                'marks_secured' => null,
             ];
 
             $rowIndex++;

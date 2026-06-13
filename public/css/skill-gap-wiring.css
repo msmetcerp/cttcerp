@@ -110,11 +110,18 @@
         radial-gradient(circle at 1px 1px, #cbd5e1 1px, transparent 0) 0 0 / 20px 20px,
         linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
     padding: 1rem;
+    cursor: grab;
+}
+
+.sgw-pools-viewport.is-panning {
+    cursor: grabbing;
+    user-select: none;
 }
 
 .sgw-pools-stage {
     position: relative;
     min-width: 1080px;
+    min-height: 520px;
     margin: 0 auto;
     transition: transform 0.15s ease;
 }
@@ -131,19 +138,28 @@
 .sgw-pools-grid {
     position: relative;
     z-index: 2;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(220px, 1fr));
-    gap: 1.25rem;
+    min-height: 480px;
+    min-width: 1060px;
 }
 
 .sgw-pool {
+    position: absolute;
+    width: 240px;
     background: rgba(255, 255, 255, 0.95);
     border: 1px solid #e2e8f0;
     border-radius: 12px;
-    min-height: 420px;
+    min-height: 320px;
+    max-height: 460px;
     display: flex;
     flex-direction: column;
     box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+    transition: box-shadow 0.15s ease;
+}
+
+.sgw-pool.is-dragging {
+    z-index: 20;
+    box-shadow: 0 16px 40px rgba(37, 99, 235, 0.18);
+    opacity: 0.96;
 }
 
 .sgw-pool-role { border-top: 4px solid #d97706; }
@@ -165,12 +181,22 @@
     color: #334155;
 }
 
+.sgw-pool-drag-handle {
+    cursor: grab;
+    user-select: none;
+}
+
+.sgw-pool-drag-handle:active {
+    cursor: grabbing;
+}
+
 .sgw-pool-body {
     padding: 0.7rem;
     display: flex;
     flex-direction: column;
     gap: 0.55rem;
     flex: 1;
+    overflow-y: auto;
 }
 
 .sgw-pool-hint,
@@ -224,6 +250,31 @@
     gap: 0.35rem;
 }
 
+.sgw-drag-handle {
+    flex-shrink: 0;
+    width: 16px;
+    color: #94a3b8;
+    font-size: 0.9rem;
+    line-height: 1.2;
+    cursor: grab;
+    user-select: none;
+    margin-top: 0.05rem;
+}
+
+.sgw-drag-handle:active {
+    cursor: grabbing;
+}
+
+.sgw-card.is-sortable-dragging {
+    opacity: 0.45;
+}
+
+.sgw-sortable-placeholder {
+    border: 2px dashed #93c5fd;
+    border-radius: 10px;
+    background: rgba(239, 246, 255, 0.65);
+}
+
 .sgw-card-actions {
     display: flex;
     align-items: center;
@@ -232,6 +283,8 @@
 }
 
 .sgw-card-title {
+    flex: 1;
+    min-width: 0;
     font-size: 0.82rem;
     font-weight: 700;
     color: #0f172a;
@@ -242,6 +295,48 @@
     margin-top: 0.2rem;
     font-size: 0.72rem;
     color: #64748b;
+}
+
+.sgw-marks-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.35rem;
+}
+
+.sgw-mark-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    flex: 1;
+    min-width: 52px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.sgw-mark-input {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 0.2rem 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #0f172a;
+    background: #fff;
+}
+
+.sgw-mark-input:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.sgw-board .sgw-mark-input {
+    appearance: none;
+    -webkit-appearance: none;
 }
 
 .sgw-add-btn {
@@ -262,6 +357,9 @@
 }
 
 .sgw-del-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     width: 24px;
     height: 24px;
     border: none;
@@ -272,6 +370,13 @@
     line-height: 1;
     cursor: pointer;
     flex-shrink: 0;
+    visibility: visible;
+    opacity: 1;
+}
+
+.sgw-board .sgw-del-btn {
+    appearance: none;
+    -webkit-appearance: none;
 }
 
 .sgw-del-btn:hover {
@@ -393,12 +498,78 @@
     font-size: 0.72rem;
 }
 
-@media (max-width: 1100px) {
-    .sgw-pools-grid {
-        grid-template-columns: 1fr 1fr;
-    }
+.sgw-modal-create {
+    border-top: 1px solid #e2e8f0;
+    padding: 0.85rem 1rem 1rem;
+    background: #f8fafc;
+}
 
+.sgw-modal-create-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #475569;
+    margin-bottom: 0.55rem;
+}
+
+.sgw-modal-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 0.55rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+.sgw-modal-textarea {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 0.55rem 0.7rem;
+    font-size: 0.82rem;
+    background: #fff;
+    resize: vertical;
+    min-height: 72px;
+}
+
+.sgw-modal-textarea:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+
+.sgw-modal-marks-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+    margin-bottom: 0.55rem;
+}
+
+.sgw-create-btn {
+    width: 100%;
+    border: 1px solid #2563eb;
+    background: #2563eb;
+    color: #fff;
+    border-radius: 8px;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.sgw-create-btn:hover {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+
+@media (max-width: 1100px) {
     .sgw-pools-stage {
         min-width: 720px;
+    }
+
+    .sgw-pool {
+        width: 220px;
     }
 }

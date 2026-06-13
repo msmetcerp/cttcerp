@@ -241,6 +241,18 @@ class SkillGapAuthorization
     public static function assessorUserOptions(): array
     {
         return User::query()
+            ->where(function ($query) {
+                $query
+                    ->whereHas('employee', fn ($employeeQuery) => $employeeQuery->where('is_skill_gap_assessor', true))
+                    ->orWhereHas('employee', fn ($employeeQuery) => $employeeQuery->where('is_skill_gap_faculty', true))
+                    ->orWhereHas('roles', fn ($roleQuery) => $roleQuery->whereIn('name', [
+                        'Skill Gap Assessor',
+                        'Skill Gap Faculty',
+                        'super_admin',
+                        'Super Admin',
+                        'Admin',
+                    ]));
+            })
             ->orderBy('name')
             ->pluck('name', 'id')
             ->all();

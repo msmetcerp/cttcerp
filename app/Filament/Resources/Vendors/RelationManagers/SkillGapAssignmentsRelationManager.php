@@ -14,8 +14,14 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -46,7 +52,15 @@ class SkillGapAssignmentsRelationManager extends RelationManager
                     ->disabled(fn (?VendorSkillGapAssignment $record) => $record !== null),
                 Select::make('assessor_id')
                     ->label('Assessor')
-                    ->options(fn () => SkillGapAuthorization::assessorUserOptions())
+                    ->options(function (?VendorSkillGapAssignment $record): array {
+                        $options = SkillGapAuthorization::assessorUserOptions();
+
+                        if ($record?->assessor_id && ! array_key_exists($record->assessor_id, $options)) {
+                            $options[$record->assessor_id] = $record->assessor?->name ?? "User #{$record->assessor_id}";
+                        }
+
+                        return $options;
+                    })
                     ->searchable()
                     ->required()
                     ->rule(function (?VendorSkillGapAssignment $record) {
@@ -130,25 +144,120 @@ class SkillGapAssignmentsRelationManager extends RelationManager
                     ->label('Add employees to roster')
                     ->icon('heroicon-o-user-plus')
                     ->modalHeading('Create assignments')
-                    ->modalDescription('Select employees and one or more assessors. The same employee can be assigned to different assessors; each assessor assesses independently.')
+                    ->modalDescription('Filter the lists below, tick employees and assessors, and use Select all for bulk batches. Each employee × assessor creates one roster row.')
+                    ->modalWidth('5xl')
                     ->schema([
-                        CheckboxList::make('vendor_employee_ids')
-                            ->label('Employees')
-                            ->options(fn () => $this->getVendorEmployeeCheckboxOptions())
-                            ->searchable()
-                            ->bulkToggleable()
-                            ->columns(2)
-                            ->required()
-                            ->minItems(1)
-                            ->noSearchResultsMessage('No employees found for this vendor.'),
-                        CheckboxList::make('assessor_ids')
-                            ->label('Assessors')
-                            ->options(fn () => SkillGapAuthorization::assessorUserOptions())
-                            ->searchable()
-                            ->bulkToggleable()
-                            ->columns(2)
-                            ->required()
-                            ->minItems(1),
+                        View::make('filament.resources.vendors.components.roster-picker-styles'),
+                        Section::make('Employees to assign')
+                            ->description('All vendor employees appear below. Narrow with filters, then check names or use Select all on the visible batch.')
+                            ->schema([
+                                Grid::make(3)
+                                    ->schema([
+                                        TextInput::make('employee_filter_search')
+                                            ->label('Search')
+                                            ->placeholder('Name or ref. no.')
+                                            ->live(debounce: 300)
+                                            ->dehydrated(false),
+                                        Select::make('employee_filter_job_role_id')
+                                            ->label('Job role')
+                                            ->placeholder('All job roles')
+                                            ->options(fn (): array => $this->getVendorEmployeeJobRoleOptions())
+                                            ->live()
+                                            ->dehydrated(false),
+                                        Select::make('employee_filter_roster')
+                                            ->label('Roster status')
+                                            ->options([
+                                                'all' => 'All employees',
+                                                'unassigned' => 'Not on any roster',
+                                                'assigned' => 'Already on a roster',
+                                            ])
+                                            ->default('all')
+                                            ->live()
+                                            ->dehydrated(false),
+                                    ])
+                                    ->extraAttributes(['class' => 'sga-roster-filter-grid']),
+                                Text::make(function (Get $get): string {
+                                    return $this->formatSelectionSummary(
+                                        ids: $get('vendor_employee_ids') ?? [],
+                                        labelResolver: fn (array $ids): array => $this->labelVendorEmployees($ids),
+                                        emptyText: 'No employees selected yet. Check names in the list below or use Select all.',
+                                    );
+                                })
+                                    ->extraAttributes(fn (Get $get): array => [
+                                        'class' => ($get('vendor_employee_ids') ?? []) === []
+                                            ? 'sga-roster-summary sga-roster-summary--muted'
+                                            : 'sga-roster-summary',
+                                    ]),
+                                CheckboxList::make('vendor_employee_ids')
+                                    ->label('Available employees')
+                                    ->options(function (Get $get): array {
+                                        return $this->getFilteredVendorEmployeeCheckboxOptions(
+                                            search: (string) ($get('employee_filter_search') ?? ''),
+                                            jobRoleId: $get('employee_filter_job_role_id'),
+                                            rosterFilter: (string) ($get('employee_filter_roster') ?? 'all'),
+                                        );
+                                    })
+                                    ->searchable()
+                                    ->bulkToggleable()
+                                    ->columns(1)
+                                    ->live()
+                                    ->extraAttributes(['class' => 'sga-roster-checkbox-scroll'])
+                                    ->noSearchResultsMessage('No employees match the current filters.')
+                                    ->helperText('Scroll inside the list for more rows. Select all applies to the employees currently visible after filters/search.')
+                                    ->required(),
+                            ]),
+                        Section::make('Assessors')
+                            ->description('Nominated assessors and faculty only. Use search and Select all to pick a batch at once.')
+                            ->schema([
+                                TextInput::make('assessor_filter_search')
+                                    ->label('Search assessor')
+                                    ->placeholder('Filter by name')
+                                    ->live(debounce: 300)
+                                    ->dehydrated(false),
+                                Text::make(function (Get $get): string {
+                                    return $this->formatSelectionSummary(
+                                        ids: $get('assessor_ids') ?? [],
+                                        labelResolver: fn (array $ids): array => $this->labelAssessors($ids),
+                                        emptyText: 'No assessors selected yet. Check names below or use Select all.',
+                                    );
+                                })
+                                    ->extraAttributes(fn (Get $get): array => [
+                                        'class' => ($get('assessor_ids') ?? []) === []
+                                            ? 'sga-roster-summary sga-roster-summary--muted'
+                                            : 'sga-roster-summary',
+                                    ]),
+                                CheckboxList::make('assessor_ids')
+                                    ->label('Available assessors')
+                                    ->options(function (Get $get): array {
+                                        return $this->getFilteredAssessorOptions(
+                                            search: (string) ($get('assessor_filter_search') ?? ''),
+                                        );
+                                    })
+                                    ->searchable()
+                                    ->bulkToggleable()
+                                    ->columns(2)
+                                    ->live()
+                                    ->extraAttributes(['class' => 'sga-roster-checkbox-scroll'])
+                                    ->noSearchResultsMessage('No assessors match the current search.')
+                                    ->helperText('Selected assessors stay checked here. Select all applies to the visible assessor list.')
+                                    ->required(),
+                            ]),
+                        Text::make(function (Get $get): string {
+                            $employeeCount = count($get('vendor_employee_ids') ?? []);
+                            $assessorCount = count($get('assessor_ids') ?? []);
+
+                            if ($employeeCount === 0 || $assessorCount === 0) {
+                                return 'Choose at least one employee and one assessor to preview how many roster rows will be created.';
+                            }
+
+                            return sprintf(
+                                'Ready to create up to %d roster row(s) (%d employee(s) × %d assessor(s)). Existing pairs are skipped automatically.',
+                                $employeeCount * $assessorCount,
+                                $employeeCount,
+                                $assessorCount,
+                            );
+                        })
+                            ->extraAttributes(['class' => 'sga-roster-summary sga-roster-summary--success']),
                         Textarea::make('admin_notes')
                             ->label('Admin notes')
                             ->rows(2)
@@ -266,33 +375,149 @@ class SkillGapAssignmentsRelationManager extends RelationManager
             ->all();
     }
 
-    protected function getVendorEmployeeCheckboxOptions(): array
+    protected function formatVendorEmployeeLabel(VendorEmployee $employee): string
+    {
+        $label = $employee->name;
+
+        if ($employee->employee_ref_no) {
+            $label .= ' (' . $employee->employee_ref_no . ')';
+        }
+
+        if ($employee->jobRole?->name) {
+            $label .= ' — ' . $employee->jobRole->name;
+        }
+
+        $activeAssessors = $employee->skillGapAssignments
+            ->whereIn('status', ['draft', 'released'])
+            ->pluck('assessor.name')
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($activeAssessors->isNotEmpty()) {
+            $label .= ' · active: ' . $activeAssessors->implode(', ');
+        }
+
+        return $label;
+    }
+
+    protected function getVendorEmployeeJobRoleOptions(): array
     {
         return $this->getVendorEmployees()
-            ->mapWithKeys(function (VendorEmployee $employee): array {
-                $label = $employee->name;
+            ->filter(fn (VendorEmployee $employee): bool => filled($employee->job_role_id) && filled($employee->jobRole?->name))
+            ->mapWithKeys(fn (VendorEmployee $employee): array => [
+                $employee->job_role_id => $employee->jobRole->name,
+            ])
+            ->sort()
+            ->all();
+    }
 
-                if ($employee->employee_ref_no) {
-                    $label .= ' (' . $employee->employee_ref_no . ')';
+    protected function getFilteredVendorEmployeeCheckboxOptions(
+        string $search = '',
+        mixed $jobRoleId = null,
+        string $rosterFilter = 'all',
+    ): array {
+        $search = mb_strtolower(trim($search));
+        $jobRoleId = filled($jobRoleId) ? (int) $jobRoleId : null;
+
+        return $this->getVendorEmployees()
+            ->filter(function (VendorEmployee $employee) use ($search, $jobRoleId, $rosterFilter): bool {
+                if ($jobRoleId && (int) $employee->job_role_id !== $jobRoleId) {
+                    return false;
                 }
 
-                if ($employee->jobRole?->name) {
-                    $label .= ' — ' . $employee->jobRole->name;
+                if ($search !== '') {
+                    $haystack = mb_strtolower(trim($employee->name . ' ' . ($employee->employee_ref_no ?? '')));
+
+                    if (! str_contains($haystack, $search)) {
+                        return false;
+                    }
                 }
 
-                $activeAssessors = $employee->skillGapAssignments
-                    ->whereIn('status', ['draft', 'released'])
-                    ->pluck('assessor.name')
-                    ->filter()
-                    ->unique()
-                    ->values();
+                $activeAssignments = $employee->skillGapAssignments
+                    ->whereIn('status', ['draft', 'released']);
 
-                if ($activeAssessors->isNotEmpty()) {
-                    $label .= ' · active: ' . $activeAssessors->implode(', ');
-                }
-
-                return [$employee->id => $label];
+                return match ($rosterFilter) {
+                    'unassigned' => $activeAssignments->isEmpty(),
+                    'assigned' => $activeAssignments->isNotEmpty(),
+                    default => true,
+                };
             })
+            ->mapWithKeys(fn (VendorEmployee $employee): array => [
+                $employee->id => $this->formatVendorEmployeeLabel($employee),
+            ])
+            ->all();
+    }
+
+    protected function getFilteredAssessorOptions(string $search = ''): array
+    {
+        $search = mb_strtolower(trim($search));
+        $options = SkillGapAuthorization::assessorUserOptions();
+
+        if ($search === '') {
+            return $options;
+        }
+
+        return array_filter(
+            $options,
+            fn (string $label): bool => str_contains(mb_strtolower($label), $search),
+        );
+    }
+
+    /** @param  list<int|string>  $ids */
+    protected function labelAssessors(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return User::query()
+            ->whereIn('id', $ids)
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->all();
+    }
+
+    /**
+     * @param  list<int|string>  $ids
+     * @param  callable(list<int|string>): array<int|string, string>  $labelResolver
+     */
+    protected function formatSelectionSummary(array $ids, callable $labelResolver, string $emptyText): string
+    {
+        $ids = array_values(array_filter($ids, fn ($id): bool => filled($id)));
+
+        if ($ids === []) {
+            return $emptyText;
+        }
+
+        $labels = array_values($labelResolver($ids));
+        $count = count($labels);
+        $preview = array_slice($labels, 0, 8);
+        $summary = implode('; ', $preview);
+
+        if ($count > 8) {
+            $summary .= '; +' . ($count - 8) . ' more';
+        }
+
+        return "{$count} selected: {$summary}";
+    }
+
+    /** @param  list<int|string>  $values */
+    protected function labelVendorEmployees(array $values): array
+    {
+        if ($values === []) {
+            return [];
+        }
+
+        return VendorEmployee::query()
+            ->with(['jobRole', 'skillGapAssignments.assessor'])
+            ->where('vendor_id', $this->getOwnerRecord()->getKey())
+            ->whereIn('id', $values)
+            ->orderBy('name')
+            ->get()
+            ->mapWithKeys(fn (VendorEmployee $employee): array => [
+                $employee->id => $this->formatVendorEmployeeLabel($employee),
+            ])
             ->all();
     }
 

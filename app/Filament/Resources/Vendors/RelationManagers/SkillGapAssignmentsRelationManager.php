@@ -201,7 +201,7 @@ class SkillGapAssignmentsRelationManager extends RelationManager
                                     ->bulkToggleable()
                                     ->columns(1)
                                     ->live()
-                                    ->extraAttributes(['class' => 'sga-roster-checkbox-scroll'])
+                                    ->extraAttributes(['class' => 'sga-roster-checkbox-scroll sga-roster-checkbox-scroll--employees'])
                                     ->noSearchResultsMessage('No employees match the current filters.')
                                     ->helperText('Scroll inside the list for more rows. Select all applies to the employees currently visible after filters/search.')
                                     ->required(),
@@ -237,7 +237,7 @@ class SkillGapAssignmentsRelationManager extends RelationManager
                                     ->bulkToggleable()
                                     ->columns(2)
                                     ->live()
-                                    ->extraAttributes(['class' => 'sga-roster-checkbox-scroll'])
+                                    ->extraAttributes(['class' => 'sga-roster-checkbox-scroll sga-roster-checkbox-scroll--assessors'])
                                     ->noSearchResultsMessage('No assessors match the current search.')
                                     ->helperText('Selected assessors stay checked here. Select all applies to the visible assessor list.')
                                     ->required(),

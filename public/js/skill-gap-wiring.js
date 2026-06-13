@@ -23,12 +23,15 @@
             poolDrag: null,
             sortableBound: false,
             sortDrag: null,
+            linkRedrawBound: false,
+            drawLinksFrame: null,
 
             init() {
                 this.loadPoolPositions();
                 this.$nextTick(() => {
                     this.drawLinks();
                     this.bindSortableEvents();
+                    this.bindLinkRedraw();
                     this.prepareSortableLists();
                     this.bindPan();
                 });
@@ -40,6 +43,7 @@
                         if (component.name === 'skill-gap-wiring-board') {
                             this.$nextTick(() => {
                                 this.drawLinks();
+                                this.bindPoolScrollRedraw();
                                 this.prepareSortableLists();
                             });
                         }
@@ -113,6 +117,8 @@
                     x: Math.max(0, this.poolDrag.originX + dx),
                     y: Math.max(0, this.poolDrag.originY + dy),
                 };
+
+                this.scheduleDrawLinks();
             },
 
             endPoolDrag() {
@@ -164,6 +170,7 @@
                     const dy = event.clientY - this.panning.startY;
                     viewport.scrollLeft = this.panning.scrollLeft - dx;
                     viewport.scrollTop = this.panning.scrollTop - dy;
+                    this.scheduleDrawLinks();
                 });
 
                 window.addEventListener('mouseup', () => {
@@ -173,6 +180,47 @@
                         this.panning = null;
                         this.drawLinks();
                     }
+                });
+            },
+
+            scheduleDrawLinks() {
+                if (this.drawLinksFrame) {
+                    return;
+                }
+
+                this.drawLinksFrame = requestAnimationFrame(() => {
+                    this.drawLinksFrame = null;
+                    this.drawLinks();
+                });
+            },
+
+            bindLinkRedraw() {
+                if (this.linkRedrawBound) {
+                    this.bindPoolScrollRedraw();
+
+                    return;
+                }
+
+                this.linkRedrawBound = true;
+
+                const viewport = this.$refs.viewport;
+                viewport?.addEventListener('scroll', () => this.scheduleDrawLinks(), { passive: true });
+                this.bindPoolScrollRedraw();
+            },
+
+            bindPoolScrollRedraw() {
+                const board = this.$el;
+                if (!board) {
+                    return;
+                }
+
+                board.querySelectorAll('.sgw-pool-body').forEach((el) => {
+                    if (el.dataset.sgwScrollRedraw === '1') {
+                        return;
+                    }
+
+                    el.dataset.sgwScrollRedraw = '1';
+                    el.addEventListener('scroll', () => this.scheduleDrawLinks(), { passive: true });
                 });
             },
 
@@ -190,6 +238,7 @@
 
                     event.preventDefault();
                     this.moveSortPlaceholder(event.clientY);
+                    this.scheduleDrawLinks();
                 };
 
                 const onDrop = (event) => {
@@ -219,6 +268,8 @@
                 if (!board) {
                     return;
                 }
+
+                this.bindPoolScrollRedraw();
 
                 board.querySelectorAll('[data-sgw-sort]').forEach((list) => {
                     if (!list.querySelector('.sgw-sort-drop-end')) {
@@ -433,7 +484,9 @@
             drawLinks() {
                 const svg = this.$refs.svg;
                 const stage = this.$refs.stage;
-                if (!svg || !stage) {
+                const board = this.$el;
+
+                if (!svg || !stage || !board) {
                     return;
                 }
 
@@ -470,9 +523,9 @@
                     svg.appendChild(path);
                 };
 
-                const roleEl = document.getElementById('sgw-node-role');
-                const activeCategory = document.querySelector('.sgw-card-category.is-active');
-                const activeSkill = document.querySelector('.sgw-card-skill.is-active');
+                const roleEl = board.querySelector('#sgw-node-role');
+                const activeCategory = board.querySelector('.sgw-card-category.is-active');
+                const activeSkill = board.querySelector('.sgw-card-skill.is-active');
 
                 if (roleEl && activeCategory) {
                     draw(roleEl, activeCategory, '#d97706', 3);
@@ -483,7 +536,7 @@
                 }
 
                 if (activeSkill) {
-                    document.querySelectorAll('.sgw-card-criteria.is-attached').forEach((criteriaEl) => {
+                    board.querySelectorAll('.sgw-card-criteria.is-attached').forEach((criteriaEl) => {
                         draw(activeSkill, criteriaEl, '#059669', 2);
                     });
                 }

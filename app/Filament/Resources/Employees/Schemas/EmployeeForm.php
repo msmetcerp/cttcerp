@@ -40,8 +40,7 @@ class EmployeeForm
                             ->password()
                             ->required()
                             ->visibleOn('create')
-                            ->default('password')
-                            ->dehydrateStateUsing(fn ($state) => bcrypt($state)),
+                            ->default('password'),
                     ]),
 
                 \Filament\Schemas\Components\Section::make('Employee Details')

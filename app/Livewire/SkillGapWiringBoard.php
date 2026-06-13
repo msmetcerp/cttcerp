@@ -278,6 +278,13 @@ class SkillGapWiringBoard extends Component
         $skill = SpecificSkill::query()->findOrFail($skillId);
         $skill->update(['skill_category_id' => $categoryId]);
 
+        $jobRole = JobRole::query()->findOrFail($this->jobRoleId);
+        $storedOrder = JobRoleCriteriaOrdering::skillOrder($jobRole, $categoryId);
+
+        if (!in_array($skillId, $storedOrder, true)) {
+            JobRoleCriteriaOrdering::saveSkillOrder($jobRole, $categoryId, [...$storedOrder, $skillId]);
+        }
+
         $this->expandedCategoryId = $categoryId;
         $this->expandedSkillId = $skillId;
 
@@ -358,10 +365,20 @@ class SkillGapWiringBoard extends Component
             ->where('specific_skill_id', $skillId)
             ->pluck('id');
 
-        JobRole::query()
-            ->findOrFail($this->jobRoleId)
-            ->assessmentCriterias()
-            ->detach($criteriaIds);
+        $jobRole = JobRole::query()->findOrFail($this->jobRoleId);
+
+        $jobRole->assessmentCriterias()->detach($criteriaIds);
+
+        $categoryId = SpecificSkill::query()->whereKey($skillId)->value('skill_category_id');
+
+        if ($categoryId) {
+            $storedOrder = array_values(array_filter(
+                JobRoleCriteriaOrdering::skillOrder($jobRole, (int) $categoryId),
+                fn (int $id): bool => $id !== $skillId
+            ));
+
+            JobRoleCriteriaOrdering::saveSkillOrder($jobRole, (int) $categoryId, $storedOrder);
+        }
 
         if ($this->expandedSkillId === $skillId) {
             $this->expandedSkillId = null;
@@ -575,14 +592,21 @@ class SkillGapWiringBoard extends Component
                     ->whereHas('jobRoles', fn ($q) => $q->where('job_roles.id', $this->jobRoleId))
                     ->count();
 
+                $alignedSkillIds = $this->alignedSkillIdsForCategory($jobRole, $category->id);
+
                 return [
                     'id' => $category->id,
                     'label' => $category->name,
                     'criteria_count' => $criteriaCount,
-                    'skill_count' => $category->specificSkills()->count(),
+                    'skill_count' => count($alignedSkillIds),
                 ];
             })
             ->filter()
+            ->filter(function (array $category): bool {
+                return $category['criteria_count'] > 0
+                    || $category['skill_count'] > 0
+                    || $this->expandedCategoryId === $category['id'];
+            })
             ->values();
     }
 
@@ -596,10 +620,16 @@ class SkillGapWiringBoard extends Component
             return collect();
         }
 
+        $alignedSkillIds = $this->alignedSkillIdsForCategory($jobRole, $this->expandedCategoryId);
+
+        if ($alignedSkillIds === []) {
+            return collect();
+        }
+
         $skillOrder = JobRoleCriteriaOrdering::skillOrder($jobRole, $this->expandedCategoryId);
 
         $skills = SpecificSkill::query()
-            ->where('skill_category_id', $this->expandedCategoryId)
+            ->whereIn('id', $alignedSkillIds)
             ->get()
             ->map(function (SpecificSkill $skill) use ($search) {
                 if ($search !== '' && !str_contains(mb_strtolower($skill->name), $search)) {
@@ -621,7 +651,6 @@ class SkillGapWiringBoard extends Component
                     'label' => $skill->name,
                     'category_id' => $skill->skill_category_id,
                     'criteria_count' => $criteriaCount,
-                    'total_criteria' => $skill->assessmentCriterias()->count(),
                 ];
             })
             ->filter()
@@ -669,6 +698,22 @@ class SkillGapWiringBoard extends Component
         return $criteria;
     }
 
+    /** @return list<int> */
+    private function alignedSkillIdsForCategory(JobRole $jobRole, int $categoryId): array
+    {
+        $storedOrder = array_map('intval', JobRoleCriteriaOrdering::skillOrder($jobRole, $categoryId));
+
+        $criteriaSkillIds = AssessmentCriteria::query()
+            ->whereHas('jobRoles', fn ($query) => $query->where('job_roles.id', $this->jobRoleId))
+            ->whereHas('specificSkill', fn ($query) => $query->where('skill_category_id', $categoryId))
+            ->pluck('specific_skill_id')
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return array_values(array_unique([...$storedOrder, ...$criteriaSkillIds]));
+    }
+
     private function buildPickerParentLabel(): ?string
     {
         return match ($this->pickerContext) {
@@ -704,6 +749,7 @@ class SkillGapWiringBoard extends Component
                             ->where('skill_category_id', $this->pickerCategoryId)
                             ->orWhereNull('skill_category_id');
                     })
+                    ->whereNotIn('id', $this->alignedSkillIdsForCategory($jobRole, $this->pickerCategoryId))
                     ->orderBy('name')
                     ->limit(50)
                     ->get()

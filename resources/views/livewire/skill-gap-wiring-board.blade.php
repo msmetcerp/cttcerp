@@ -98,7 +98,7 @@
                                         >×</button>
                                     </div>
                                 </div>
-                                <div class="sgw-card-meta">{{ $category['skill_count'] }} skills · {{ $category['criteria_count'] }} on role</div>
+                                <div class="sgw-card-meta">{{ $category['skill_count'] }} aligned skills · {{ $category['criteria_count'] }} criteria on role</div>
                             </article>
                         @empty
                             <div class="sgw-pool-empty">No categories yet. Click <strong>+</strong> above to add one.</div>
@@ -147,10 +147,10 @@
                                             >×</button>
                                         </div>
                                     </div>
-                                    <div class="sgw-card-meta">{{ $skill['criteria_count'] }}/{{ $skill['total_criteria'] }} criteria on role</div>
+                                    <div class="sgw-card-meta">{{ $skill['criteria_count'] }} criteria on role</div>
                                 </article>
                             @empty
-                                <div class="sgw-pool-empty">No skills in this category. Click <strong>+</strong> to link one.</div>
+                                <div class="sgw-pool-empty">No aligned skills yet. Click <strong>+</strong> to link one to this role.</div>
                             @endforelse
                         @endif
                     </div>

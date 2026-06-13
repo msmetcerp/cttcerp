@@ -22,12 +22,14 @@
             panning: null,
             poolDrag: null,
             sortableBound: false,
+            sortDrag: null,
 
             init() {
                 this.loadPoolPositions();
                 this.$nextTick(() => {
                     this.drawLinks();
-                    this.bindSortables();
+                    this.bindSortableEvents();
+                    this.prepareSortableLists();
                     this.bindPan();
                 });
 
@@ -38,7 +40,7 @@
                         if (component.name === 'skill-gap-wiring-board') {
                             this.$nextTick(() => {
                                 this.drawLinks();
-                                this.bindSortables();
+                                this.prepareSortableLists();
                             });
                         }
                     });
@@ -174,95 +176,197 @@
                 });
             },
 
-            bindSortables() {
+            bindSortableEvents() {
+                if (this.sortableBound) {
+                    return;
+                }
+
+                this.sortableBound = true;
+
+                const onDragOver = (event) => {
+                    if (!this.sortDrag?.list || !this.sortDrag?.placeholder) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    this.moveSortPlaceholder(event.clientY);
+                };
+
+                const onDrop = (event) => {
+                    if (!this.sortDrag?.list) {
+                        return;
+                    }
+
+                    event.preventDefault();
+                    this.finishSortDrop();
+                };
+
+                const onDragEnd = () => {
+                    this.cancelSortDrag();
+                };
+
+                this.$el.addEventListener('dragstart', (event) => this.onSortDragStart(event));
+                this.$el.addEventListener('dragover', onDragOver);
+                this.$el.addEventListener('drop', onDrop);
+                this.$el.addEventListener('dragend', onDragEnd);
+                window.addEventListener('dragover', onDragOver);
+                window.addEventListener('drop', onDrop);
+                window.addEventListener('dragend', onDragEnd);
+            },
+
+            prepareSortableLists() {
                 const board = this.$el;
                 if (!board) {
                     return;
                 }
 
                 board.querySelectorAll('[data-sgw-sort]').forEach((list) => {
-                    list.querySelectorAll('[data-sgw-sort-id]').forEach((item) => {
-                        if (item.dataset.sgwSortReady === '1') {
-                            return;
-                        }
+                    if (!list.querySelector('.sgw-sort-drop-end')) {
+                        const dropEnd = document.createElement('div');
+                        dropEnd.className = 'sgw-sort-drop-end';
+                        dropEnd.innerHTML = '<span>Drop at end</span>';
+                        list.appendChild(dropEnd);
+                    }
 
-                        item.dataset.sgwSortReady = '1';
-                        this.bindSortableItem(list, item);
+                    list.querySelectorAll('[data-sgw-sort-id]').forEach((item) => {
+                        item.removeAttribute('draggable');
+                        item.style.removeProperty('display');
+                        item.classList.remove('is-sortable-dragging');
+                    });
+
+                    list.querySelectorAll('.sgw-drag-handle').forEach((handle) => {
+                        handle.setAttribute('draggable', 'true');
+                        handle.setAttribute('title', 'Drag up or down to reorder in this column');
                     });
                 });
             },
 
-            bindSortableItem(list, item) {
-                const handle = item.querySelector('.sgw-drag-handle');
-                if (!handle) {
+            onSortDragStart(event) {
+                const handle = event.target.closest('.sgw-drag-handle');
+                if (!handle || !this.$el.contains(handle)) {
                     return;
                 }
 
-                let dragged = null;
-                let placeholder = null;
+                const list = handle.closest('[data-sgw-sort]');
+                const item = handle.closest('[data-sgw-sort-id]');
 
-                handle.addEventListener('mousedown', (event) => event.stopPropagation());
-                handle.addEventListener('click', (event) => event.stopPropagation());
+                if (!list || !item) {
+                    return;
+                }
 
-                item.setAttribute('draggable', 'true');
+                const placeholder = document.createElement('div');
+                placeholder.className = 'sgw-sortable-placeholder';
+                placeholder.innerHTML = '<span>Drop here</span>';
 
-                item.addEventListener('dragstart', (event) => {
-                    dragged = item;
-                    placeholder = document.createElement('div');
-                    placeholder.className = 'sgw-sortable-placeholder';
-                    placeholder.style.height = `${item.offsetHeight}px`;
-                    item.classList.add('is-sortable-dragging');
-                    event.dataTransfer.effectAllowed = 'move';
-                    event.dataTransfer.setData('text/plain', item.dataset.sgwSortId || '');
-                    setTimeout(() => {
-                        if (dragged && placeholder) {
-                            list.insertBefore(placeholder, dragged.nextSibling);
-                            dragged.style.display = 'none';
-                        }
-                    }, 0);
-                });
+                this.sortDrag = {
+                    list,
+                    dragged: item,
+                    placeholder,
+                };
 
-                item.addEventListener('dragend', () => {
-                    item.classList.remove('is-sortable-dragging');
-                    item.style.display = '';
-                    placeholder?.remove();
-                    dragged = null;
-                    placeholder = null;
-                });
+                placeholder.style.minHeight = `${Math.max(item.offsetHeight, 52)}px`;
+                item.classList.add('is-sortable-dragging');
+                list.classList.add('is-sort-active');
+                list.querySelector('.sgw-sort-drop-end')?.classList.add('is-active');
 
-                item.addEventListener('dragover', (event) => {
-                    event.preventDefault();
-                    if (!dragged || dragged === item) {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', item.dataset.sgwSortId || '');
+
+                requestAnimationFrame(() => {
+                    if (!this.sortDrag) {
                         return;
                     }
 
+                    list.insertBefore(this.sortDrag.placeholder, item.nextSibling);
+                    item.style.display = 'none';
+                    this.moveSortPlaceholder(event.clientY || 0);
+                });
+            },
+
+            moveSortPlaceholder(clientY) {
+                const drag = this.sortDrag;
+                if (!drag?.list || !drag.placeholder) {
+                    return;
+                }
+
+                const list = drag.list;
+                const dropEnd = list.querySelector('.sgw-sort-drop-end');
+                const items = [...list.querySelectorAll('[data-sgw-sort-id]')].filter(
+                    (item) => item !== drag.dragged && item.style.display !== 'none'
+                );
+
+                if (dropEnd) {
+                    const endRect = dropEnd.getBoundingClientRect();
+                    if (clientY >= endRect.top - 8) {
+                        list.insertBefore(drag.placeholder, dropEnd);
+                        return;
+                    }
+                }
+
+                if (items.length === 0) {
+                    list.insertBefore(drag.placeholder, dropEnd || null);
+                    return;
+                }
+
+                for (const item of items) {
                     const rect = item.getBoundingClientRect();
-                    const after = event.clientY > rect.top + rect.height / 2;
-                    list.insertBefore(placeholder || dragged, after ? item.nextSibling : item);
-                });
+                    const midpoint = rect.top + rect.height / 2;
 
-                item.addEventListener('drop', (event) => {
-                    event.preventDefault();
-                    if (!dragged) {
+                    if (clientY < midpoint) {
+                        list.insertBefore(drag.placeholder, item);
                         return;
                     }
+                }
 
-                    dragged.style.display = '';
-                    if (placeholder) {
-                        list.insertBefore(dragged, placeholder);
-                        placeholder.remove();
-                    }
+                if (dropEnd) {
+                    list.insertBefore(drag.placeholder, dropEnd);
+                } else {
+                    list.appendChild(drag.placeholder);
+                }
+            },
 
-                    const ids = [...list.querySelectorAll('[data-sgw-sort-id]')]
-                        .map((el) => parseInt(el.dataset.sgwSortId, 10))
-                        .filter((id) => !Number.isNaN(id));
+            finishSortDrop() {
+                const drag = this.sortDrag;
+                if (!drag?.dragged || !drag.list) {
+                    return;
+                }
 
-                    this.persistSortOrder(list, ids);
-                    dragged.classList.remove('is-sortable-dragging');
-                    dragged = null;
-                    placeholder = null;
-                    this.$nextTick(() => this.drawLinks());
-                });
+                drag.dragged.classList.remove('is-sortable-dragging');
+                drag.dragged.style.display = '';
+
+                if (drag.placeholder?.parentNode) {
+                    drag.placeholder.parentNode.insertBefore(drag.dragged, drag.placeholder);
+                    drag.placeholder.remove();
+                }
+
+                drag.list.classList.remove('is-sort-active');
+                drag.list.querySelector('.sgw-sort-drop-end')?.classList.remove('is-active');
+
+                const ids = [...drag.list.querySelectorAll('[data-sgw-sort-id]')]
+                    .map((el) => parseInt(el.dataset.sgwSortId, 10))
+                    .filter((id) => !Number.isNaN(id));
+
+                this.persistSortOrder(drag.list, ids);
+                this.sortDrag = null;
+                this.$nextTick(() => this.drawLinks());
+            },
+
+            cancelSortDrag() {
+                const drag = this.sortDrag;
+                if (!drag) {
+                    return;
+                }
+
+                drag.dragged?.classList.remove('is-sortable-dragging');
+
+                if (drag.dragged) {
+                    drag.dragged.style.display = '';
+                }
+
+                drag.placeholder?.remove();
+                drag.list?.classList.remove('is-sort-active');
+                drag.list?.querySelector('.sgw-sort-drop-end')?.classList.remove('is-active');
+                this.sortDrag = null;
             },
 
             persistSortOrder(list, ids) {

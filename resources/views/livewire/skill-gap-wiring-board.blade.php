@@ -3,6 +3,8 @@
     wire:key="sgw-board-{{ $jobRole->id }}"
     x-data="sgwPools({ zoom: 1, jobRoleId: {{ $jobRole->id }} })"
     x-init="init()"
+    :class="{ 'is-modal-open': $wire.showPicker }"
+    x-effect="document.documentElement.classList.toggle('sgw-scroll-locked', $wire.showPicker)"
     @sgw-pools-redraw.window="drawLinks()"
 >
     <link rel="stylesheet" href="{{ asset('css/skill-gap-wiring.css') }}">
@@ -37,7 +39,7 @@
         </div>
         <div class="sgw-zoom-readout" x-text="Math.round(zoom * 100) + '%'"></div>
         <button type="button" class="sgw-btn" @click="resetLayout()" title="Reset panel positions">Reset layout</button>
-        <div class="sgw-toolbar-meta">{{ $attachedCount }} criteria on this role · Drag panel headers to move · Drag ⠿ to reorder</div>
+        <div class="sgw-toolbar-meta">{{ $attachedCount }} criteria on this role · Drag ⠿ within a column to reorder · Drop on blue slot</div>
     </div>
 
     <div class="sgw-pools-viewport" x-ref="viewport">
@@ -67,6 +69,7 @@
                         <button type="button" class="sgw-add-btn" wire:click="openCategoryPicker" title="Add category">+</button>
                     </header>
                     <div class="sgw-pool-body sgw-sortable-list" data-sgw-sort="category">
+                        <p class="sgw-sort-hint">Drag <strong>⠿</strong> up or down. Blue <strong>Drop here</strong> marks the slot · <strong>Drop at end</strong> zone appears at the bottom while dragging.</p>
                         @forelse($roleCategories as $category)
                             <article
                                 class="sgw-card sgw-card-category {{ $expandedCategoryId === $category['id'] ? 'is-active' : '' }}"
@@ -78,7 +81,7 @@
                                 wire:key="sgw-cat-{{ $category['id'] }}"
                             >
                                 <div class="sgw-card-top">
-                                    <span class="sgw-drag-handle" title="Drag to reorder">⠿</span>
+                                    <span class="sgw-drag-handle" title="Drag to reorder" @mousedown.stop @click.stop>⠿</span>
                                     <div class="sgw-card-title">{{ $category['label'] }}</div>
                                     <div class="sgw-card-actions">
                                         <button
@@ -115,6 +118,7 @@
                         @if(!$expandedCategoryId)
                             <div class="sgw-pool-empty">Select a category to manage skills.</div>
                         @else
+                            <p class="sgw-sort-hint">Drag <strong>⠿</strong> up or down. Blue <strong>Drop here</strong> marks the slot · <strong>Drop at end</strong> zone appears at the bottom while dragging.</p>
                             @forelse($skills as $skill)
                                 <article
                                     class="sgw-card sgw-card-skill {{ $expandedSkillId === $skill['id'] ? 'is-active' : '' }}"
@@ -126,7 +130,7 @@
                                     wire:key="sgw-skill-{{ $skill['id'] }}"
                                 >
                                     <div class="sgw-card-top">
-                                        <span class="sgw-drag-handle" title="Drag to reorder">⠿</span>
+                                        <span class="sgw-drag-handle" title="Drag to reorder" @mousedown.stop @click.stop>⠿</span>
                                         <div class="sgw-card-title">{{ $skill['label'] }}</div>
                                         <div class="sgw-card-actions">
                                             <button
@@ -164,6 +168,7 @@
                         @if(!$expandedSkillId)
                             <div class="sgw-pool-empty">Select a skill to manage criteria.</div>
                         @else
+                            <p class="sgw-sort-hint">Drag <strong>⠿</strong> up or down. Blue <strong>Drop here</strong> marks the slot · <strong>Drop at end</strong> zone appears at the bottom while dragging.</p>
                             @forelse($criteria as $item)
                                 <article
                                     class="sgw-card sgw-card-criteria is-attached"
@@ -174,7 +179,7 @@
                                     wire:key="sgw-crit-{{ $item['id'] }}"
                                 >
                                     <div class="sgw-card-top">
-                                        <span class="sgw-drag-handle" title="Drag to reorder">⠿</span>
+                                        <span class="sgw-drag-handle" title="Drag to reorder" @mousedown.stop @click.stop>⠿</span>
                                         <div class="sgw-card-title">{{ \Illuminate\Support\Str::limit($item['label'], 72) }}</div>
                                         <div class="sgw-card-actions">
                                             <button
@@ -257,20 +262,21 @@
                 <div class="sgw-modal-search">
                     <input type="search" class="sgw-search" placeholder="Search existing..." wire:model.live.debounce.300ms="pickerSearch">
                 </div>
-                <div class="sgw-modal-list">
-                    @forelse($pickerOptions as $option)
-                        <button type="button" class="sgw-modal-item" wire:click="pickItem({{ $option['id'] }})">
-                            <span>{{ $option['label'] }}</span>
-                            @if(!empty($option['meta']))
-                                <small>{{ $option['meta'] }}</small>
-                            @endif
-                        </button>
-                    @empty
-                        <p class="sgw-pool-empty">No matching items. Create a new one below.</p>
-                    @endforelse
-                </div>
+                <div class="sgw-modal-body">
+                    <div class="sgw-modal-list" tabindex="0">
+                        @forelse($pickerOptions as $option)
+                            <button type="button" class="sgw-modal-item" wire:click="pickItem({{ $option['id'] }})">
+                                <span>{{ $option['label'] }}</span>
+                                @if(!empty($option['meta']))
+                                    <small>{{ $option['meta'] }}</small>
+                                @endif
+                            </button>
+                        @empty
+                            <p class="sgw-pool-empty">No matching items. Create a new one below.</p>
+                        @endforelse
+                    </div>
 
-                <div class="sgw-modal-create">
+                    <div class="sgw-modal-create">
                     <div class="sgw-modal-create-title">Create new</div>
 
                     @if($pickerContext === 'category')
@@ -306,6 +312,7 @@
                         </div>
                         <button type="button" class="sgw-create-btn" wire:click="createCriteria">Create &amp; attach to role</button>
                     @endif
+                    </div>
                 </div>
             </div>
         </div>

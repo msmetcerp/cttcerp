@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Support\JobRoleCriteriaOrdering;
+use App\Support\SkillGapAssessmentReportBuilder;
 use App\Support\SkillGapAuthorization;
 use App\Models\JobRole;
 use App\Models\SkillKnowledgeBank;
@@ -74,10 +75,12 @@ class SkillGapAssessmentForm extends Component
 
     public bool $overallCompetencyCustomized = false;
 
+    public bool $trainingRecommendedCustomized = false;
+
     protected bool $syncingOverallCompetency = false;
 
     public string $competencyEvaluation = 'Competent';
-    public string $trainingRecommended = '0';
+    public string $trainingRecommended = 'no';
     public string $trainingNeeds = '';
     public string $secondTrainingNeed = '';
     public string $participantRemarks = '';
@@ -177,7 +180,9 @@ class SkillGapAssessmentForm extends Component
             $this->overallCompetency = $assessment->overall_competency ?? '';
             $this->overallCompetencyCustomized = filled(trim($this->overallCompetency));
             $this->competencyEvaluation = $assessment->competency_evaluation ?? 'Competent';
-            $this->trainingRecommended = $assessment->training_recommended ? '1' : '0';
+            $this->trainingRecommended = $assessment->training_recommended_status
+                ?? ($assessment->training_recommended ? 'yes' : 'no');
+            $this->trainingRecommendedCustomized = true;
 
             $needs = explode("\n", $assessment->training_needs ?? '');
             $this->trainingNeeds = $needs[0] ?? '';
@@ -432,6 +437,7 @@ class SkillGapAssessmentForm extends Component
 
         if (!$newRoleId) {
             $this->overallCompetencyCustomized = false;
+            $this->trainingRecommendedCustomized = false;
         }
 
         $this->syncOverallCompetencyFromPerformance();
@@ -750,6 +756,72 @@ class SkillGapAssessmentForm extends Component
         $this->overallCompetency = $level;
     }
 
+    public function applyStrengthObservedSuggestion(string $value): void
+    {
+        if (!in_array($value, self::strengthObservedSuggestions(), true)) {
+            return;
+        }
+
+        $this->strengthObserved = $value;
+    }
+
+    public function applyAreaOfImprovementSuggestion(string $value): void
+    {
+        if (!in_array($value, self::areaOfImprovementSuggestions(), true)) {
+            return;
+        }
+
+        $this->areaOfImprovement = $value;
+    }
+
+    public function applyTrainingRecommendedSuggestion(string $value): void
+    {
+        if (! array_key_exists($value, self::trainingRecommendedSuggestions())) {
+            return;
+        }
+
+        $this->trainingRecommendedCustomized = true;
+        $this->trainingRecommended = $value;
+    }
+
+    /** @return list<string> */
+    public static function strengthObservedSuggestions(): array
+    {
+        return ['Excellent', 'Good', 'Average', 'Needs improvement'];
+    }
+
+    /** @return list<string> */
+    public static function areaOfImprovementSuggestions(): array
+    {
+        return [
+            'Communication',
+            'Safety awareness',
+            'Adaptability',
+            'Leadership and supervision',
+            'Professional Attitude',
+            'Operation and Control skills',
+            'Maintenance practices',
+            'SoPs',
+            'Technical knowledge',
+            'Troubleshooting',
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function trainingRecommendedSuggestions(): array
+    {
+        return [
+            'yes' => 'Yes',
+            'no' => 'No',
+            'no_already_competent' => 'No - Already Competent',
+        ];
+    }
+
+    public static function trainingRecommendedLabel(string $value): string
+    {
+        return self::trainingRecommendedSuggestions()[$value] ?? 'No';
+    }
+
     public static function performanceLevelHierarchy(): array
     {
         return ['EXCELLENT', 'VERY GOOD', 'GOOD', 'AVERAGE', 'BELOW AVERAGE', 'NA'];
@@ -794,10 +866,14 @@ class SkillGapAssessmentForm extends Component
 
     protected function syncTrainingRecommendedFromGaps(): void
     {
+        if ($this->trainingRecommendedCustomized) {
+            return;
+        }
+
         foreach ($this->groupedCriteria as $rows) {
             foreach ($rows as $row) {
-                if ($this->getSkillGap($row['row_index'], $row['pass_marks']) === '1') {
-                    $this->trainingRecommended = '1';
+                if ((int) $this->getSkillGap($row['row_index'], $row['pass_marks']) > 0) {
+                    $this->trainingRecommended = 'yes';
                     return;
                 }
             }
@@ -806,12 +882,10 @@ class SkillGapAssessmentForm extends Component
 
     public function getSkillGap(int $rowIndex, $passMarks): string
     {
-        $marks = $this->marksSecured[$rowIndex] ?? '';
-        if ($marks === '' || $marks === null) {
-            return '0';
-        }
-
-        return (int) $marks < (int) $passMarks ? '1' : '0';
+        return SkillGapAssessmentReportBuilder::skillGap(
+            $this->marksSecured[$rowIndex] ?? '',
+            $passMarks
+        );
     }
 
     public function getCategoryFullMarks(string $categoryName): int
@@ -975,7 +1049,8 @@ class SkillGapAssessmentForm extends Component
                 'area_of_improvement' => $this->areaOfImprovement,
                 'overall_competency' => $this->overallCompetency,
                 'competency_evaluation' => $this->competencyEvaluation,
-                'training_recommended' => $this->trainingRecommended === '1',
+                'training_recommended' => $this->trainingRecommended === 'yes',
+                'training_recommended_status' => $this->trainingRecommended,
                 'training_needs' => $this->trainingNeeds . ($this->secondTrainingNeed ? "\n" . $this->secondTrainingNeed : ''),
                 'participant_remarks' => $this->participantRemarks,
                 'status' => $submit ? SkillGapAssessment::STATUS_SUBMITTED : SkillGapAssessment::STATUS_DRAFT,

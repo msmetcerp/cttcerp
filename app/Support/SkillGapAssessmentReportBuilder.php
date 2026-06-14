@@ -212,7 +212,14 @@ class SkillGapAssessmentReportBuilder
             return '0';
         }
 
-        return (int) $marks < (int) $passMarks ? '1' : '0';
+        $secured = (int) $marks;
+        $pass = (int) $passMarks;
+
+        if ($secured >= $pass) {
+            return '0';
+        }
+
+        return (string) ($pass - $secured);
     }
 
     protected static function performanceLevel(int $totalFull, int $totalObtained): string

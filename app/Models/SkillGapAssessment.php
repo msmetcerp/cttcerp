@@ -31,6 +31,18 @@ class SkillGapAssessment extends Model
         return $this->status === self::STATUS_SUBMITTED;
     }
 
+    public function trainingRecommendedLabel(): string
+    {
+        $status = $this->training_recommended_status
+            ?? ($this->training_recommended ? 'yes' : 'no');
+
+        return match ($status) {
+            'yes' => 'Yes',
+            'no_already_competent' => 'No - Already Competent',
+            default => 'No',
+        };
+    }
+
     public function vendorSkillGapAssignment(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(VendorSkillGapAssignment::class, 'skill_gap_assessment_id');

@@ -521,7 +521,7 @@
                         </tr>
                         <tr>
                             <td><label>4. Recommended for training :</label></td>
-                            <td>{{ $a->training_recommended ? 'Yes' : 'No' }}</td>
+                            <td>{{ $a->trainingRecommendedLabel() }}</td>
                         </tr>
                     </tbody>
                 </table>

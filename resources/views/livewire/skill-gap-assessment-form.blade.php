@@ -1773,7 +1773,20 @@
                                 <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
                             </div>
                         </td>
-                        <td><textarea wire:model="strengthObserved" class="sga-obs-textarea" rows="3" placeholder="Enter strength..."></textarea></td>
+                        <td>
+                            <div class="sga-overall-competency-wrap">
+                                <textarea wire:model="strengthObserved" class="sga-obs-textarea" rows="3" placeholder="Enter strength..."></textarea>
+                                <div class="sga-competency-suggestions sga-no-print">
+                                    @foreach(\App\Livewire\SkillGapAssessmentForm::strengthObservedSuggestions() as $suggestion)
+                                        <button
+                                            type="button"
+                                            class="sga-competency-chip{{ trim($strengthObserved) === $suggestion ? ' is-selected' : '' }}"
+                                            wire:click="applyStrengthObservedSuggestion(@js($suggestion))"
+                                        >{{ $suggestion }}</button>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </td>
                     </tr>
                     <tr>
                         <td>
@@ -1782,7 +1795,20 @@
                                 <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
                             </div>
                         </td>
-                        <td><textarea wire:model="areaOfImprovement" class="sga-obs-textarea" rows="3" placeholder="Enter area..."></textarea></td>
+                        <td>
+                            <div class="sga-overall-competency-wrap">
+                                <textarea wire:model="areaOfImprovement" class="sga-obs-textarea" rows="3" placeholder="Enter area..."></textarea>
+                                <div class="sga-competency-suggestions sga-no-print">
+                                    @foreach(\App\Livewire\SkillGapAssessmentForm::areaOfImprovementSuggestions() as $suggestion)
+                                        <button
+                                            type="button"
+                                            class="sga-competency-chip{{ trim($areaOfImprovement) === $suggestion ? ' is-selected' : '' }}"
+                                            wire:click="applyAreaOfImprovementSuggestion(@js($suggestion))"
+                                        >{{ $suggestion }}</button>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </td>
                     </tr>
                     <tr>
                         <td>
@@ -1822,11 +1848,18 @@
                     <tr>
                         <td><label>4. Recommended for training :</label></td>
                         <td>
-                            <select class="sga-obs-select sga-no-print" wire:model.live="trainingRecommended">
-                                <option value="0">No</option>
-                                <option value="1">Yes</option>
-                            </select>
-                            <span class="sga-obs-select-print sga-only-print">{{ $trainingRecommended === '1' ? 'Yes' : 'No' }}</span>
+                            <div class="sga-overall-competency-wrap">
+                                <div class="sga-competency-suggestions sga-no-print">
+                                    @foreach(\App\Livewire\SkillGapAssessmentForm::trainingRecommendedSuggestions() as $value => $label)
+                                        <button
+                                            type="button"
+                                            class="sga-competency-chip{{ $trainingRecommended === $value ? ' is-selected' : '' }}"
+                                            wire:click="applyTrainingRecommendedSuggestion(@js($value))"
+                                        >{{ $label }}</button>
+                                    @endforeach
+                                </div>
+                                <span class="sga-obs-select-print sga-only-print">{{ \App\Livewire\SkillGapAssessmentForm::trainingRecommendedLabel($trainingRecommended) }}</span>
+                            </div>
                         </td>
                     </tr>
                 </tbody>

@@ -10,9 +10,12 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
 class SkillGapAssessmentsTable
@@ -26,6 +29,9 @@ class SkillGapAssessmentsTable
                     ->label('Employee')
                     ->searchable()
                     ->sortable(),
+                TextColumn::make('vendorEmployee.employee_ref_no')
+                    ->label('Ref. no')
+                    ->searchable(),
                 TextColumn::make('vendorEmployee.vendor.name')
                     ->label('Vendor')
                     ->searchable()
@@ -34,6 +40,7 @@ class SkillGapAssessmentsTable
                     ->label('Job role')
                     ->placeholder('—'),
                 TextColumn::make('assessment_date')
+                    ->label('Assessment date')
                     ->date()
                     ->sortable(),
                 TextColumn::make('submitted_at')
@@ -90,6 +97,60 @@ class SkillGapAssessmentsTable
                         ),
                     ))
                     ->visible(fn (): bool => SkillGapAuthorization::isSuperAdmin(auth()->user())),
+                SelectFilter::make('status')
+                    ->label('Assessment status')
+                    ->options([
+                        SkillGapAssessment::STATUS_DRAFT => 'Draft',
+                        SkillGapAssessment::STATUS_SUBMITTED => 'Submitted',
+                    ]),
+                SelectFilter::make('overall_competency')
+                    ->label('Overall competency')
+                    ->options([
+                        'EXCELLENT' => 'EXCELLENT',
+                        'VERY GOOD' => 'VERY GOOD',
+                        'GOOD' => 'GOOD',
+                        'AVERAGE' => 'AVERAGE',
+                        'BELOW AVERAGE' => 'BELOW AVERAGE',
+                        'NA' => 'NA',
+                    ]),
+                TernaryFilter::make('training_recommended')
+                    ->label('Training recommended')
+                    ->trueLabel('Yes')
+                    ->falseLabel('No'),
+                Filter::make('assessment_date_range')
+                    ->label('Assessment date')
+                    ->form([
+                        DatePicker::make('from')->label('From'),
+                        DatePicker::make('until')->label('Until'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when(
+                                filled($data['from'] ?? null),
+                                fn (Builder $query): Builder => $query->whereDate('assessment_date', '>=', $data['from'])
+                            )
+                            ->when(
+                                filled($data['until'] ?? null),
+                                fn (Builder $query): Builder => $query->whereDate('assessment_date', '<=', $data['until'])
+                            );
+                    }),
+                Filter::make('submitted_at_range')
+                    ->label('Submitted date')
+                    ->form([
+                        DatePicker::make('from')->label('From'),
+                        DatePicker::make('until')->label('Until'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when(
+                                filled($data['from'] ?? null),
+                                fn (Builder $query): Builder => $query->whereDate('submitted_at', '>=', $data['from'])
+                            )
+                            ->when(
+                                filled($data['until'] ?? null),
+                                fn (Builder $query): Builder => $query->whereDate('submitted_at', '<=', $data['until'])
+                            );
+                    }),
             ])
             ->recordActions([
                 EditAction::make()

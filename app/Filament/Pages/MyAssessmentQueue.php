@@ -7,12 +7,16 @@ use App\Models\VendorSkillGapAssignment;
 use App\Support\SkillGapAuthorization;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Url;
@@ -23,9 +27,9 @@ class MyAssessmentQueue extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
 
-    protected static ?string $navigationLabel = 'My Students';
+    protected static ?string $navigationLabel = 'My Vendor Employees';
 
-    protected static ?string $title = 'My Students — Assessment Queue';
+    protected static ?string $title = 'My Vendor Employees — Assessment Queue';
 
     protected static ?string $slug = 'assessor';
 
@@ -73,6 +77,11 @@ class MyAssessmentQueue extends Page implements HasTable
         return $this->assessedAssignmentQuery($this->baseAssignmentQuery())->count();
     }
 
+    public function getDraftCount(): int
+    {
+        return $this->draftAssignmentQuery($this->baseAssignmentQuery())->count();
+    }
+
     public function getAllCount(): int
     {
         return $this->baseAssignmentQuery()->count();
@@ -84,17 +93,19 @@ class MyAssessmentQueue extends Page implements HasTable
             ->query($this->getTableQuery())
             ->heading(match ($this->activeTab) {
                 'pending' => 'Pending for assessment',
-                'assessed' => 'Assessed students',
-                default => 'All assigned students',
+                'draft' => 'Draft assessments',
+                'assessed' => 'Assessed vendor employees',
+                default => 'All assigned vendor employees',
             })
             ->description(match ($this->activeTab) {
-                'pending' => 'Students released by admin for you to assess. Click Review to open the assessment form.',
-                'assessed' => 'Students you have already assessed. Click Review to view or update the assessment.',
-                default => 'Every student assigned to you for skill gap assessment.',
+                'pending' => 'Vendor employees released by admin for you to assess. Click Start assessment to begin.',
+                'draft' => 'Assessments you started but not submitted yet. Click Continue assessment to resume.',
+                'assessed' => 'Vendor employees you have already assessed. Click Review to view or update the assessment.',
+                default => 'Every vendor employee assigned to you for skill gap assessment.',
             })
             ->columns([
                 TextColumn::make('vendorEmployee.name')
-                    ->label('Student / Employee')
+                    ->label('Vendor Employee')
                     ->searchable()
                     ->sortable()
                     ->weight('bold'),
@@ -151,12 +162,12 @@ class MyAssessmentQueue extends Page implements HasTable
                 TextColumn::make('skillGapAssessment.overall_competency')
                     ->label('Overall competency')
                     ->placeholder('—')
-                    ->visible(fn (): bool => in_array($this->activeTab, ['assessed', 'all'], true)),
+                    ->visible(fn (): bool => in_array($this->activeTab, ['draft', 'assessed', 'all'], true)),
                 IconColumn::make('skillGapAssessment.training_recommended')
                     ->label('Training recommended')
                     ->boolean()
                     ->placeholder('—')
-                    ->visible(fn (): bool => in_array($this->activeTab, ['assessed', 'all'], true)),
+                    ->visible(fn (): bool => in_array($this->activeTab, ['draft', 'assessed', 'all'], true)),
                 TextColumn::make('skillGapAssessment.status')
                     ->label('Assessment status')
                     ->badge()
@@ -171,11 +182,110 @@ class MyAssessmentQueue extends Page implements HasTable
                         default => '—',
                     })
                     ->placeholder('—')
-                    ->visible(fn (): bool => in_array($this->activeTab, ['assessed', 'all'], true)),
+                    ->visible(fn (): bool => in_array($this->activeTab, ['draft', 'assessed', 'all'], true)),
                 TextColumn::make('skillGapAssessment.id')
                     ->label('Assessment #')
                     ->placeholder('—')
-                    ->visible(fn (): bool => in_array($this->activeTab, ['assessed', 'all'], true)),
+                    ->visible(fn (): bool => in_array($this->activeTab, ['draft', 'assessed', 'all'], true)),
+            ])
+            ->filters([
+                SelectFilter::make('vendor_id')
+                    ->label('Vendor')
+                    ->relationship('vendor', 'name')
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('job_role_id')
+                    ->label('Job role')
+                    ->relationship('vendorEmployee.jobRole', 'name')
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('assessment_status')
+                    ->label('Assessment status')
+                    ->options([
+                        'none' => 'Not started',
+                        'draft' => 'Draft',
+                        'submitted' => 'Submitted',
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return match ($data['value'] ?? null) {
+                            'none' => $query->whereNull('skill_gap_assessment_id'),
+                            'draft' => $query->whereHas('skillGapAssessment', fn (Builder $assessment) => $assessment->where('status', 'draft')),
+                            'submitted' => $query->whereHas('skillGapAssessment', fn (Builder $assessment) => $assessment->where('status', 'submitted')),
+                            default => $query,
+                        };
+                    }),
+                SelectFilter::make('overall_competency')
+                    ->label('Overall competency')
+                    ->options([
+                        'EXCELLENT' => 'EXCELLENT',
+                        'VERY GOOD' => 'VERY GOOD',
+                        'GOOD' => 'GOOD',
+                        'AVERAGE' => 'AVERAGE',
+                        'BELOW AVERAGE' => 'BELOW AVERAGE',
+                        'NA' => 'NA',
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        filled($data['value'] ?? null),
+                        fn (Builder $query): Builder => $query->whereHas(
+                            'skillGapAssessment',
+                            fn (Builder $assessment): Builder => $assessment->where('overall_competency', $data['value']),
+                        ),
+                    )),
+                TernaryFilter::make('training_recommended')
+                    ->label('Training recommended')
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->whereHas(
+                            'skillGapAssessment',
+                            fn (Builder $assessment): Builder => $assessment->where('training_recommended', true),
+                        ),
+                        false: fn (Builder $query): Builder => $query->whereHas(
+                            'skillGapAssessment',
+                            fn (Builder $assessment): Builder => $assessment->where('training_recommended', false),
+                        ),
+                        blank: fn (Builder $query): Builder => $query,
+                    ),
+                Filter::make('assessment_date_range')
+                    ->label('Assessment date')
+                    ->form([
+                        DatePicker::make('from')->label('From'),
+                        DatePicker::make('until')->label('Until'),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when(
+                            filled($data['from'] ?? null),
+                            fn (Builder $query): Builder => $query->whereHas(
+                                'skillGapAssessment',
+                                fn (Builder $assessment): Builder => $assessment->whereDate('assessment_date', '>=', $data['from']),
+                            ),
+                        )
+                        ->when(
+                            filled($data['until'] ?? null),
+                            fn (Builder $query): Builder => $query->whereHas(
+                                'skillGapAssessment',
+                                fn (Builder $assessment): Builder => $assessment->whereDate('assessment_date', '<=', $data['until']),
+                            ),
+                        )),
+                Filter::make('submitted_date_range')
+                    ->label('Submitted date')
+                    ->form([
+                        DatePicker::make('from')->label('From'),
+                        DatePicker::make('until')->label('Until'),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when(
+                            filled($data['from'] ?? null),
+                            fn (Builder $query): Builder => $query->whereHas(
+                                'skillGapAssessment',
+                                fn (Builder $assessment): Builder => $assessment->whereDate('submitted_at', '>=', $data['from']),
+                            ),
+                        )
+                        ->when(
+                            filled($data['until'] ?? null),
+                            fn (Builder $query): Builder => $query->whereHas(
+                                'skillGapAssessment',
+                                fn (Builder $assessment): Builder => $assessment->whereDate('submitted_at', '<=', $data['until']),
+                            ),
+                        )),
             ])
             ->defaultSort('signed_at', 'desc')
             ->recordActions([
@@ -195,14 +305,16 @@ class MyAssessmentQueue extends Page implements HasTable
                     ->visible(fn (VendorSkillGapAssignment $record): bool => $record->status !== 'draft'),
             ])
             ->emptyStateHeading(match ($this->activeTab) {
-                'pending' => 'No students pending for assessment',
-                'assessed' => 'No assessed students yet',
-                default => 'No students assigned yet',
+                'pending' => 'No vendor employees pending for assessment',
+                'draft' => 'No draft assessments yet',
+                'assessed' => 'No assessed vendor employees yet',
+                default => 'No vendor employees assigned yet',
             })
             ->emptyStateDescription(match ($this->activeTab) {
                 'pending' => 'When an admin signs and releases employees for you, they will appear here.',
+                'draft' => 'Start an assessment and save it as draft to see it here.',
                 'assessed' => 'Submitted assessments appear here. Drafts stay in Pending until you submit.',
-                default => 'When an admin assigns you as assessor on a vendor roster, students will appear here.',
+                default => 'When an admin assigns you as assessor on a vendor roster, vendor employees will appear here.',
             });
     }
 
@@ -212,6 +324,10 @@ class MyAssessmentQueue extends Page implements HasTable
 
         if ($this->activeTab === 'assessed') {
             return $this->assessedAssignmentQuery($query);
+        }
+
+        if ($this->activeTab === 'draft') {
+            return $this->draftAssignmentQuery($query);
         }
 
         if ($this->activeTab === 'pending') {
@@ -225,11 +341,14 @@ class MyAssessmentQueue extends Page implements HasTable
     {
         return $query
             ->where('status', 'released')
-            ->where(function (Builder $pending): void {
-                $pending
-                    ->whereNull('skill_gap_assessment_id')
-                    ->orWhereHas('skillGapAssessment', fn (Builder $assessment) => $assessment->where('status', 'draft'));
-            });
+            ->whereNull('skill_gap_assessment_id');
+    }
+
+    protected function draftAssignmentQuery(Builder $query): Builder
+    {
+        return $query
+            ->where('status', 'released')
+            ->whereHas('skillGapAssessment', fn (Builder $assessment) => $assessment->where('status', 'draft'));
     }
 
     protected function assessedAssignmentQuery(Builder $query): Builder

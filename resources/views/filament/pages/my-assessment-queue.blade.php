@@ -4,7 +4,7 @@
             :color="$activeTab === 'all' ? 'primary' : 'gray'"
             wire:click="setActiveTab('all')"
         >
-            All students
+            All vendor employees
             <span class="ms-1 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-semibold">
                 {{ $this->getAllCount() }}
             </span>
@@ -17,6 +17,16 @@
             Pending for assessment
             <span class="ms-1 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-semibold">
                 {{ $this->getPendingCount() }}
+            </span>
+        </x-filament::button>
+
+        <x-filament::button
+            :color="$activeTab === 'draft' ? 'primary' : 'gray'"
+            wire:click="setActiveTab('draft')"
+        >
+            Draft assessments
+            <span class="ms-1 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-semibold">
+                {{ $this->getDraftCount() }}
             </span>
         </x-filament::button>
 

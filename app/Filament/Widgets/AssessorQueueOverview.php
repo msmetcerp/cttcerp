@@ -40,13 +40,13 @@ class AssessorQueueOverview extends StatsOverviewWidget
             ->count();
 
         return [
-            Stat::make('Assigned students', $all)
-                ->description('Students assigned to you')
+            Stat::make('Assigned vendor employees', $all)
+                ->description('Vendor employees assigned to you')
                 ->descriptionIcon('heroicon-m-user-group')
                 ->color('info')
                 ->url(MyAssessmentQueue::getUrl(['activeTab' => 'all'])),
             Stat::make('Pending assessment', $pending)
-                ->description($pending > 0 ? 'Click to start assessing' : 'No pending students')
+                ->description($pending > 0 ? 'Click to start assessing' : 'No pending vendor employees')
                 ->descriptionIcon('heroicon-m-clock')
                 ->color($pending > 0 ? 'warning' : 'gray')
                 ->url(MyAssessmentQueue::getUrl(['activeTab' => 'pending'])),

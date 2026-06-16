@@ -9,16 +9,12 @@ use App\Support\SkillGapAuthorization;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
 
 class ListSkillGapAssessments extends ListRecords
 {
     protected static string $resource = SkillGapAssessmentResource::class;
-
-    protected function getTableQuery(): ?Builder
-    {
-        return parent::getTableQuery()?->where('status', SkillGapAssessment::STATUS_SUBMITTED);
-    }
 
     public function mount(): void
     {
@@ -44,17 +40,39 @@ class ListSkillGapAssessments extends ListRecords
     public function getSubheading(): ?string
     {
         if (SkillGapAuthorization::isSuperAdmin(auth()->user())) {
-            return 'All final submissions from every assessor. Drafts remain in each assessor\'s queue until submitted.';
+            return 'Use tabs to switch between submitted assessments and assessor drafts.';
         }
 
-        return 'Assessments you have finally submitted. Click a row to view the full record.';
+        return 'Use tabs to switch between your submitted assessments and your drafts.';
+    }
+
+    public function getTabs(): array
+    {
+        $baseQuery = SkillGapAssessmentResource::getEloquentQuery();
+
+        return [
+            'submitted' => Tab::make('Submitted')
+                ->icon('heroicon-o-check-badge')
+                ->modifyQueryUsing(
+                    fn (Builder $query): Builder => $query->where('status', SkillGapAssessment::STATUS_SUBMITTED)
+                )
+                ->badge((clone $baseQuery)->where('status', SkillGapAssessment::STATUS_SUBMITTED)->count())
+                ->badgeColor('success'),
+            'draft' => Tab::make('Draft')
+                ->icon('heroicon-o-document-text')
+                ->modifyQueryUsing(
+                    fn (Builder $query): Builder => $query->where('status', SkillGapAssessment::STATUS_DRAFT)
+                )
+                ->badge((clone $baseQuery)->where('status', SkillGapAssessment::STATUS_DRAFT)->count())
+                ->badgeColor('warning'),
+        ];
     }
 
     protected function getHeaderActions(): array
     {
         return [
             Action::make('openQueue')
-                ->label('Go to My Students')
+                ->label('Go to My Vendor Employees')
                 ->icon('heroicon-o-user-group')
                 ->url(MyAssessmentQueue::getUrl())
                 ->visible(fn () => !SkillGapAuthorization::isSuperAdmin(auth()->user())

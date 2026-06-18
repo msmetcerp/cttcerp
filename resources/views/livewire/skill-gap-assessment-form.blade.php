@@ -1566,7 +1566,18 @@
         <div class="sga-emp-col">
             <div class="sga-emp-cell" style="align-items: center;">
                 <label>ID Type :</label>
-                <div class="sga-no-print" style="width:100%;"><input type="text" wire:model="empIdType" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) readonly @endif></div>
+                <div class="sga-no-print" style="width:100%;">
+                    <select wire:model.live="empIdTypeChoice" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}"@if(!$canEditEmployeeDetails) disabled @endif>
+                        <option value="">-- Select ID Type --</option>
+                        @foreach(\App\Livewire\SkillGapAssessmentForm::ID_TYPE_OPTIONS as $idTypeOption)
+                            <option value="{{ $idTypeOption }}">{{ $idTypeOption }}</option>
+                        @endforeach
+                        <option value="Others">Others</option>
+                    </select>
+                    @if($empIdTypeChoice === 'Others')
+                        <input type="text" wire:model.live="empIdTypeOther" placeholder="Enter ID type" class="sga-emp-input{{ $canEditEmployeeDetails ? '' : ' sga-emp-readonly' }}" style="margin-top:4px;"@if(!$canEditEmployeeDetails) readonly @endif>
+                    @endif
+                </div>
                 <span class="sga-only-print">{{ $empIdType ?? 'N/A' }}</span>
             </div>
             <div class="sga-emp-cell" style="align-items: center;">

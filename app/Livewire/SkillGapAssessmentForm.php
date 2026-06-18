@@ -58,6 +58,8 @@ class SkillGapAssessmentForm extends Component
     public ?string $empDesignation = null;
     public ?string $empTrade = null;
     public ?string $empIdType = null;
+    public string $empIdTypeChoice = '';
+    public ?string $empIdTypeOther = null;
     public ?string $empIdProofNo = null;
     public ?string $empPhoneNumber = null;
     public ?string $empAddress = null;
@@ -295,6 +297,44 @@ class SkillGapAssessmentForm extends Component
         }
     }
 
+    /** @var list<string> */
+    public const ID_TYPE_OPTIONS = ['Aadhaar Card', 'PAN Card', 'Driving Licence'];
+
+    protected function syncIdTypeChoiceFromValue(): void
+    {
+        $value = trim((string) $this->empIdType);
+
+        if ($value === '') {
+            $this->empIdTypeChoice = '';
+            $this->empIdTypeOther = null;
+        } elseif (in_array($value, self::ID_TYPE_OPTIONS, true)) {
+            $this->empIdTypeChoice = $value;
+            $this->empIdTypeOther = null;
+        } else {
+            $this->empIdTypeChoice = 'Others';
+            $this->empIdTypeOther = $value;
+        }
+    }
+
+    public function updatedEmpIdTypeChoice($value): void
+    {
+        if ($value === 'Others') {
+            $this->empIdType = trim((string) $this->empIdTypeOther);
+
+            return;
+        }
+
+        $this->empIdTypeOther = null;
+        $this->empIdType = (string) $value;
+    }
+
+    public function updatedEmpIdTypeOther($value): void
+    {
+        if ($this->empIdTypeChoice === 'Others') {
+            $this->empIdType = trim((string) $value);
+        }
+    }
+
     protected function loadEmployeeDetails(int $employeeId): void
     {
         $this->employee = VendorEmployee::with('vendor', 'jobRole')->find($employeeId);
@@ -314,6 +354,7 @@ class SkillGapAssessmentForm extends Component
         $this->empDesignation = $this->employee->designation;
         $this->empTrade = $this->employee->trade;
         $this->empIdType = $this->employee->id_type;
+        $this->syncIdTypeChoiceFromValue();
         $this->empIdProofNo = $this->employee->id_proof_no;
         $this->empPhoneNumber = $this->employee->phone_number;
         $this->empAddress = $this->employee->address;

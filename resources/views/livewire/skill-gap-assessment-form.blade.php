@@ -1869,12 +1869,12 @@
                         </td>
                         <td>
                             <div class="sga-overall-competency-wrap">
-                                <textarea wire:model="areaOfImprovement" class="sga-obs-textarea" rows="3" placeholder="Enter area..."></textarea>
+                                <textarea wire:model.live="areaOfImprovement" class="sga-obs-textarea" rows="3" placeholder="Enter area..."></textarea>
                                 <div class="sga-competency-suggestions sga-no-print">
                                     @foreach(\App\Livewire\SkillGapAssessmentForm::areaOfImprovementSuggestions() as $suggestion)
                                         <button
                                             type="button"
-                                            class="sga-competency-chip{{ trim($areaOfImprovement) === $suggestion ? ' is-selected' : '' }}"
+                                            class="sga-competency-chip{{ $this->isAreaOfImprovementSelected($suggestion) ? ' is-selected' : '' }}"
                                             wire:click="applyAreaOfImprovementSuggestion(@js($suggestion))"
                                         >{{ $suggestion }}</button>
                                     @endforeach

@@ -812,7 +812,34 @@ class SkillGapAssessmentForm extends Component
             return;
         }
 
-        $this->areaOfImprovement = $value;
+        $items = $this->splitCsvValues($this->areaOfImprovement);
+        $key = array_search($value, $items, true);
+
+        if ($key !== false) {
+            unset($items[$key]);
+        } else {
+            $items[] = $value;
+        }
+
+        $this->areaOfImprovement = implode(', ', array_values($items));
+    }
+
+    public function isAreaOfImprovementSelected(string $value): bool
+    {
+        return in_array($value, $this->splitCsvValues($this->areaOfImprovement), true);
+    }
+
+    /** @return list<string> */
+    protected function splitCsvValues(?string $raw): array
+    {
+        if ($raw === null || trim($raw) === '') {
+            return [];
+        }
+
+        return array_values(array_filter(
+            array_map('trim', explode(',', $raw)),
+            fn (string $item): bool => $item !== ''
+        ));
     }
 
     public function applyTrainingRecommendedSuggestion(string $value): void

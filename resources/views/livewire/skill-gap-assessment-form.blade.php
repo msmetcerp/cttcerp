@@ -213,6 +213,10 @@
 .sga-wrapper .sga-emp-cell.sga-flex-1 {
     flex: 1;
 }
+.sga-wrapper .sga-emp-cell > .sga-no-print {
+    flex: 1 1 auto;
+    min-width: 0;
+}
 .sga-wrapper .sga-emp-cell label {
     color: #555;
     font-size: 10px;
@@ -1022,6 +1026,63 @@
     max-width: 70px;
     max-height: 55px;
     object-fit: contain;
+}
+
+/* ============================================================
+   RESPONSIVE (SCREEN ONLY) — keep employee details readable
+   ============================================================ */
+/* Keep truncated readonly values legible with an ellipsis */
+.sga-wrapper .sga-emp-input {
+    text-overflow: ellipsis;
+}
+
+@media screen and (max-width: 1024px) {
+    .sga-wrapper .sga-emp-grid-with-photo {
+        grid-template-columns: 1fr 1fr;
+    }
+    .sga-wrapper .sga-photo-cell {
+        grid-row: auto;
+        grid-column: 1 / -1;
+        min-height: 96px;
+        border-right: none;
+        border-top: 1px solid #1a3c8f;
+    }
+    .sga-wrapper .sga-emp-col {
+        border-right: 1px solid #1a3c8f;
+    }
+    .sga-wrapper .sga-emp-col:nth-child(2n),
+    .sga-wrapper .sga-emp-col:last-of-type {
+        border-right: none;
+    }
+}
+
+@media screen and (max-width: 640px) {
+    .sga-wrapper .sga-emp-grid-with-photo {
+        grid-template-columns: 1fr;
+    }
+    .sga-wrapper .sga-emp-col,
+    .sga-wrapper .sga-emp-col:nth-child(2n) {
+        border-right: none;
+    }
+    .sga-wrapper .sga-emp-cell {
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 3px;
+        padding: 6px 8px;
+    }
+    .sga-wrapper .sga-emp-cell label {
+        width: auto;
+        font-size: 11px;
+    }
+    .sga-wrapper .sga-emp-cell > .sga-no-print,
+    .sga-wrapper .sga-emp-cell .sga-tom-select-wrap {
+        width: 100%;
+    }
+    .sga-wrapper .sga-emp-input,
+    .sga-wrapper .sga-emp-cell select.sga-bp-select {
+        max-width: 100%;
+        width: 100%;
+    }
 }
 
 /* ============================================================

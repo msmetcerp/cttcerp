@@ -534,11 +534,11 @@
             <td class="tni-label">Training Recommended</td>
             <td class="tni-field" style="width:50%;">
                 <label>1. Training Needs :</label><br>
-                {{ $trainingNeeds }}
+                {!! nl2br(e($trainingNeeds)) !!}
             </td>
             <td class="tni-field" style="width:50%;">
                 <label>2. Training Needs :</label><br>
-                {{ $secondTrainingNeed }}
+                {!! nl2br(e($secondTrainingNeed)) !!}
             </td>
         </tr>
     </table>

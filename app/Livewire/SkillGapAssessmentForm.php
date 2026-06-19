@@ -186,9 +186,8 @@ class SkillGapAssessmentForm extends Component
                 ?? ($assessment->training_recommended ? 'yes' : 'no');
             $this->trainingRecommendedCustomized = true;
 
-            $needs = explode("\n", $assessment->training_needs ?? '');
-            $this->trainingNeeds = $needs[0] ?? '';
-            $this->secondTrainingNeed = $needs[1] ?? '';
+            $this->trainingNeeds = $assessment->training_needs ?? '';
+            $this->secondTrainingNeed = $assessment->second_training_need ?? '';
 
             $this->participantRemarks = $assessment->participant_remarks ?? '';
             $this->assessorPunchCode = $assessment->assessor?->username
@@ -1119,7 +1118,8 @@ class SkillGapAssessmentForm extends Component
                 'competency_evaluation' => $this->competencyEvaluation,
                 'training_recommended' => $this->trainingRecommended === 'yes',
                 'training_recommended_status' => $this->trainingRecommended,
-                'training_needs' => $this->trainingNeeds . ($this->secondTrainingNeed ? "\n" . $this->secondTrainingNeed : ''),
+                'training_needs' => $this->trainingNeeds,
+                'second_training_need' => $this->secondTrainingNeed,
                 'participant_remarks' => $this->participantRemarks,
                 'status' => $submit ? SkillGapAssessment::STATUS_SUBMITTED : SkillGapAssessment::STATUS_DRAFT,
                 'submitted_at' => $submit ? now() : null,

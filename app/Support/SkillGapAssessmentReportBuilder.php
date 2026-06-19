@@ -49,7 +49,6 @@ class SkillGapAssessmentReportBuilder
             $totalObtained += $obtained;
         }
 
-        $trainingNeeds = explode("\n", $assessment->training_needs ?? '');
         $type = self::typographyForRowCount($rowCount);
 
         return [
@@ -64,8 +63,8 @@ class SkillGapAssessmentReportBuilder
             'totalFull' => $totalFull,
             'totalObtained' => $totalObtained,
             'performanceLevel' => self::performanceLevel($totalFull, $totalObtained),
-            'trainingNeeds' => $trainingNeeds[0] ?? '',
-            'secondTrainingNeed' => $trainingNeeds[1] ?? '',
+            'trainingNeeds' => $assessment->training_needs ?? '',
+            'secondTrainingNeed' => $assessment->second_training_need ?? '',
             'vendorLogoDataUri' => self::imageToDataUri($vendor?->logo_path, maxWidth: 220, maxHeight: 80),
             'employeePhotoDataUri' => self::imageToDataUri(
                 $employee?->photo_path,

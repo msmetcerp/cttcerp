@@ -88,6 +88,12 @@ class SkillGapAssessmentForm extends Component
     public string $participantRemarks = '';
     public string $assessorPunchCode = '';
 
+    // Pre-save review modal
+    public bool $showReviewModal = false;
+    public string $reviewMode = 'draft';
+    public array $reviewBlanks = [];
+    public array $reviewSummary = [];
+
     public bool $showKnowledgeBankModal = false;
 
     public bool $knowledgeBankLoading = false;
@@ -1026,6 +1032,112 @@ class SkillGapAssessmentForm extends Component
         }
 
         return $this->persistAssessment(submit: true);
+    }
+
+    public function openReview(string $mode): void
+    {
+        if (!$this->ensureFormIsEditable()) {
+            return;
+        }
+
+        $this->reviewMode = $mode === 'submit' ? 'submit' : 'draft';
+        $this->buildReviewData();
+        $this->showReviewModal = true;
+    }
+
+    public function closeReviewModal(): void
+    {
+        $this->showReviewModal = false;
+    }
+
+    public function confirmReview()
+    {
+        $this->showReviewModal = false;
+
+        return $this->persistAssessment(submit: $this->reviewMode === 'submit');
+    }
+
+    protected function buildReviewData(): void
+    {
+        $blanks = [];
+        $summary = [];
+
+        $add = function (string $label, $value) use (&$blanks, &$summary): void {
+            $text = is_string($value) ? trim($value) : $value;
+
+            if ($text === null || $text === '') {
+                $blanks[] = $label;
+
+                return;
+            }
+
+            $summary[] = ['label' => $label, 'value' => (string) $text];
+        };
+
+        $jobRoleName = $this->selectedJobRoleId
+            ? JobRole::query()->whereKey($this->selectedJobRoleId)->value('name')
+            : null;
+
+        $add('Company / BP Name', $this->companyBpName);
+        $add('Job Role', $jobRoleName);
+        $add('Assessment Date', $this->assessmentDate);
+
+        if ($this->canEditEmployeeDetails) {
+            $add('Employee Name', $this->empName);
+            $add('Employee Ref No', $this->empRefNo);
+            $add('Gate Pass No', $this->empGatePassNo);
+            $add('Gender', $this->empGender);
+            $add('Basic Qualification', $this->empBasicQualification);
+            $add('Grade', $this->empGrade);
+            $add('Plant / Area / Location', $this->empPlantAreaLocation);
+            $add('Department', $this->empDepartment);
+            $add('Designation', $this->empDesignation);
+            $add('Trade', $this->empTrade);
+            $add('ID Type', $this->empIdType);
+            $add('ID Proof No', $this->empIdProofNo);
+            $add('Phone Number', $this->empPhoneNumber);
+            $add('Address', $this->empAddress);
+        }
+
+        $totalRows = count($this->criteriaRows);
+        $filledRows = 0;
+
+        foreach ($this->criteriaRows as $rowIndex => $row) {
+            if (trim((string) ($this->marksSecured[$rowIndex] ?? '')) !== '') {
+                $filledRows++;
+            }
+        }
+
+        if ($totalRows > 0) {
+            $missing = $totalRows - $filledRows;
+
+            if ($missing > 0) {
+                $blanks[] = $missing . ' of ' . $totalRows . ' assessment criteria marks not entered';
+            } else {
+                $summary[] = ['label' => 'Assessment Criteria Marks', 'value' => 'All ' . $totalRows . ' entered'];
+            }
+        }
+
+        $add('Strength Observed', $this->strengthObserved);
+        $add('Area of Improvement', $this->areaOfImprovement);
+        $add('Overall Competency', $this->overallCompetency);
+        $add('Competency Evaluation', $this->competencyEvaluation);
+
+        $summary[] = [
+            'label' => 'Training Recommended',
+            'value' => match ($this->trainingRecommended) {
+                'yes' => 'Yes',
+                'no_already_competent' => 'No - Already Competent',
+                default => 'No',
+            },
+        ];
+
+        $add('Training Needs (1)', $this->trainingNeeds);
+        $add('Training Needs (2)', $this->secondTrainingNeed);
+        $add('Participant Remarks', $this->participantRemarks);
+
+        $this->reviewBlanks = $blanks;
+        $this->reviewSummary = $summary;
     }
 
     public function getIsFormLockedProperty(): bool

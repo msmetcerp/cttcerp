@@ -546,6 +546,102 @@
     border-bottom: 1px solid #1a3c8f;
     background: #fff3cd;
 }
+.sga-review-body {
+    padding: 16px;
+    overflow-y: auto;
+}
+.sga-review-warning {
+    background: #fff3cd;
+    border: 1px solid #ffe08a;
+    border-left: 4px solid #f0a500;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #6b4e00;
+    margin-bottom: 14px;
+}
+.sga-review-blank-list {
+    margin: 8px 0 0;
+    padding-left: 18px;
+}
+.sga-review-blank-list li {
+    margin: 2px 0;
+}
+.sga-review-ok {
+    background: #e6f4ea;
+    border: 1px solid #b7e1c1;
+    border-left: 4px solid #28a745;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #1e6b32;
+    margin-bottom: 14px;
+}
+.sga-review-summary h4 {
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: #1a3c8f;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.sga-review-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.sga-review-table td {
+    border: 1px solid #e2e2e2;
+    padding: 6px 10px;
+    vertical-align: top;
+}
+.sga-review-key {
+    width: 38%;
+    font-weight: 600;
+    color: #333;
+    background: #f7f8fa;
+}
+.sga-review-val {
+    color: #222;
+    word-break: break-word;
+}
+.sga-review-empty {
+    font-size: 13px;
+    color: #777;
+    margin: 0;
+}
+.sga-review-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 12px 16px;
+    border-top: 1px solid #e2e2e2;
+    background: #fafafa;
+}
+.sga-review-actions .sga-btn-save,
+.sga-review-actions .sga-btn-draft {
+    padding: 9px 22px;
+    font-size: 13px;
+    font-weight: bold;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    font-family: Arial, Helvetica, sans-serif;
+}
+.sga-review-actions .sga-btn-save {
+    background: #1a3c8f;
+    color: #fff;
+}
+.sga-review-actions .sga-btn-save:hover {
+    background: #0d2461;
+}
+.sga-review-actions .sga-btn-draft {
+    background: #e2e6ee;
+    color: #1a3c8f;
+}
+.sga-review-actions .sga-btn-draft:hover {
+    background: #d2d8e6;
+}
 .sga-kb-modal-header h3 {
     margin: 0;
     font-size: 14px;
@@ -2016,14 +2112,13 @@
     @if(!empty($groupedCriteria))
     <div class="sga-submit-bar">
         @if(empty($isFormLocked))
-            <button type="button" wire:click="saveDraft" class="sga-btn-draft" wire:loading.attr="disabled" wire:target="saveDraft">
-                <span wire:loading.remove wire:target="saveDraft">Save Draft</span>
-                <span wire:loading wire:target="saveDraft">Saving...</span>
+            <button type="button" wire:click="openReview('draft')" class="sga-btn-draft" wire:loading.attr="disabled" wire:target="openReview">
+                <span wire:loading.remove wire:target="openReview">Save Draft</span>
+                <span wire:loading wire:target="openReview">Loading...</span>
             </button>
-            <button type="button" wire:click="submit" class="sga-btn-save" wire:loading.attr="disabled" wire:target="submit"
-                wire:confirm="Submit this assessment? You will not be able to edit it after submission.">
-                <span wire:loading.remove wire:target="submit">Final Submit</span>
-                <span wire:loading wire:target="submit">Submitting...</span>
+            <button type="button" wire:click="openReview('submit')" class="sga-btn-save" wire:loading.attr="disabled" wire:target="openReview">
+                <span wire:loading.remove wire:target="openReview">Final Submit</span>
+                <span wire:loading wire:target="openReview">Loading...</span>
             </button>
         @endif
 
@@ -2038,6 +2133,59 @@
 
 </div>{{-- sga-doc --}}
 </div>
+@if($showReviewModal)
+<div class="sga-kb-modal-backdrop sga-no-print" wire:click.self="closeReviewModal">
+    <div class="sga-kb-modal" role="dialog" aria-modal="true" aria-labelledby="sga-review-title">
+        <div class="sga-kb-modal-header">
+            <h3 id="sga-review-title">
+                {{ $reviewMode === 'submit' ? 'Review before Final Submit' : 'Review before Saving Draft' }}
+            </h3>
+            <button type="button" class="sga-kb-modal-close" wire:click="closeReviewModal" aria-label="Close">&times;</button>
+        </div>
+
+        <div class="sga-review-body">
+            @if(count($reviewBlanks) > 0)
+            <div class="sga-review-warning">
+                <strong>{{ count($reviewBlanks) }} field(s) are still blank.</strong>
+                If possible, please fill them up. You can still
+                {{ $reviewMode === 'submit' ? 'submit' : 'save the draft' }} without them.
+                <ul class="sga-review-blank-list">
+                    @foreach($reviewBlanks as $blank)
+                    <li>{{ $blank }}</li>
+                    @endforeach
+                </ul>
+            </div>
+            @else
+            <div class="sga-review-ok">All fields are filled. You are good to go.</div>
+            @endif
+
+            <div class="sga-review-summary">
+                <h4>Summary</h4>
+                @if(count($reviewSummary) > 0)
+                <table class="sga-review-table">
+                    @foreach($reviewSummary as $item)
+                    <tr>
+                        <td class="sga-review-key">{{ $item['label'] }}</td>
+                        <td class="sga-review-val">{!! nl2br(e(\Illuminate\Support\Str::limit($item['value'], 300))) !!}</td>
+                    </tr>
+                    @endforeach
+                </table>
+                @else
+                <p class="sga-review-empty">Nothing has been filled in yet.</p>
+                @endif
+            </div>
+        </div>
+
+        <div class="sga-review-actions">
+            <button type="button" class="sga-btn-draft" wire:click="closeReviewModal">Go back &amp; edit</button>
+            <button type="button" class="sga-btn-save" wire:click="confirmReview" wire:loading.attr="disabled" wire:target="confirmReview">
+                <span wire:loading.remove wire:target="confirmReview">{{ $reviewMode === 'submit' ? 'Confirm & Submit' : 'Confirm & Save Draft' }}</span>
+                <span wire:loading wire:target="confirmReview">{{ $reviewMode === 'submit' ? 'Submitting...' : 'Saving...' }}</span>
+            </button>
+        </div>
+    </div>
+</div>
+@endif
 @if($showKnowledgeBankModal)
 <div class="sga-kb-modal-backdrop" wire:click.self="closeKnowledgeBankModal">
     <div class="sga-kb-modal" role="dialog" aria-modal="true" aria-labelledby="sga-kb-modal-title">

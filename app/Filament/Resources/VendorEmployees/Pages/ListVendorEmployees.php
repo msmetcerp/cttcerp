@@ -7,10 +7,12 @@ use App\Exports\VendorEmployeesTemplateExport;
 use App\Filament\Resources\VendorEmployees\VendorEmployeeResource;
 use App\Imports\VendorEmployeeIdUpdateImport;
 use App\Imports\VendorEmployeesImport;
+use App\Models\Vendor;
 use App\Support\SkillGapAuthorization;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Support\Facades\Storage;
@@ -123,8 +125,14 @@ class ListVendorEmployees extends ListRecords
                 ->color('warning')
                 ->visible(fn () => $this->canImportEmployees())
                 ->modalHeading('Bulk update Employee IDs')
-                ->modalDescription('Upload an Excel file with columns: name, employee_id (and optionally vendor). Employees are matched by name and their Employee ID is updated. Add the vendor column when the same name appears under more than one vendor.')
+                ->modalDescription('Upload an Excel file with columns: name, employee_id. Employees are matched by name and their Employee ID is updated. Optionally choose a vendor below to update only that vendor\'s employees — any matched employee not under that vendor will be moved to it.')
                 ->schema([
+                    Select::make('vendor_id')
+                        ->label('Vendor (optional)')
+                        ->options(fn () => Vendor::query()->orderBy('name')->pluck('name', 'id'))
+                        ->searchable()
+                        ->placeholder('All vendors')
+                        ->helperText('When selected, only this vendor\'s employees are updated, and matched employees from other vendors are reassigned to it.'),
                     FileUpload::make('file')
                         ->label('Excel file')
                         ->disk('local')
@@ -141,7 +149,9 @@ class ListVendorEmployees extends ListRecords
                 ->action(function (array $data): void {
                     $path = Storage::disk('local')->path($data['file']);
 
-                    $import = new VendorEmployeeIdUpdateImport();
+                    $import = new VendorEmployeeIdUpdateImport(
+                        isset($data['vendor_id']) ? (int) $data['vendor_id'] : null
+                    );
 
                     try {
                         Excel::import($import, $path);
@@ -160,6 +170,10 @@ class ListVendorEmployees extends ListRecords
                     Storage::disk('local')->delete($data['file']);
 
                     $body = "Updated: {$import->updated}, Unchanged: {$import->unchanged}, Skipped: {$import->skipped}.";
+
+                    if ($import->vendorReassigned > 0) {
+                        $body .= " Reassigned to chosen vendor: {$import->vendorReassigned}.";
+                    }
 
                     $sections = [
                         'Not found' => $import->notFound,

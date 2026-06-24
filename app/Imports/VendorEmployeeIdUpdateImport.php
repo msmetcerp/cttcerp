@@ -32,6 +32,19 @@ class VendorEmployeeIdUpdateImport implements ToCollection, WithHeadingRow
     public array $errors = [];
 
     /**
+     * Per-row outcome for the downloadable report.
+     *
+     * @var list<array<string, string>>
+     */
+    public array $results = [];
+
+    /** @var array<int, array<string, string>> */
+    protected array $inputByLine = [];
+
+    /** @var array<int, array<string, string>> */
+    protected array $outcomeByLine = [];
+
+    /**
      * When set, updates are scoped to this vendor and matched employees that
      * belong to another vendor (or none) are reassigned to it.
      */
@@ -80,17 +93,24 @@ class VendorEmployeeIdUpdateImport implements ToCollection, WithHeadingRow
 
             $name = $this->stringValue($row, 'name');
             $employeeId = $this->stringValue($row, 'employee_id');
+            $sheetVendor = $this->stringValue($row, 'vendor');
+
+            $this->inputByLine[$line] = [
+                'name' => $name,
+                'employee_id' => $employeeId,
+                'vendor' => $chosenVendor ? (string) $chosenVendor->name : $sheetVendor,
+            ];
 
             if ($name === '') {
                 $this->errors[] = "Row {$line}: name is required.";
-                $this->skipped++;
+                $this->skip($line, 'Name is required.');
 
                 continue;
             }
 
             if ($employeeId === '') {
                 $this->errors[] = "Row {$line}: employee_id is required.";
-                $this->skipped++;
+                $this->skip($line, 'Employee ID is required.');
 
                 continue;
             }
@@ -105,25 +125,26 @@ class VendorEmployeeIdUpdateImport implements ToCollection, WithHeadingRow
                 if (count($inVendor) === 1) {
                     $employee = $inVendor[0];
                 } elseif (count($inVendor) > 1) {
-                    $this->ambiguous[] = "Row {$line}: \"{$name}\" matches " . count($inVendor)
-                        . " employees under vendor \"{$chosenVendor->name}\".";
-                    $this->skipped++;
+                    $reason = '"' . $name . '" matches ' . count($inVendor) . ' employees under vendor "' . $chosenVendor->name . '".';
+                    $this->ambiguous[] = "Row {$line}: {$reason}";
+                    $this->skip($line, $reason);
 
                     continue;
                 } else {
                     $global = $byNameGlobal[$nName] ?? [];
 
                     if (count($global) === 0) {
-                        $this->notFound[] = "Row {$line}: no employee named \"{$name}\" found.";
-                        $this->skipped++;
+                        $reason = 'No employee named "' . $name . '" found.';
+                        $this->notFound[] = "Row {$line}: {$reason}";
+                        $this->skip($line, $reason);
 
                         continue;
                     }
 
                     if (count($global) > 1) {
-                        $this->ambiguous[] = "Row {$line}: \"{$name}\" matches " . count($global)
-                            . ' employees across vendors — cannot safely reassign.';
-                        $this->skipped++;
+                        $reason = '"' . $name . '" matches ' . count($global) . ' employees across vendors — cannot safely reassign.';
+                        $this->ambiguous[] = "Row {$line}: {$reason}";
+                        $this->skip($line, $reason);
 
                         continue;
                     }
@@ -132,15 +153,15 @@ class VendorEmployeeIdUpdateImport implements ToCollection, WithHeadingRow
                     $reassignVendor = (int) $employee->vendor_id !== (int) $chosenVendor->id;
                 }
             } else {
-                $vendorName = $this->stringValue($row, 'vendor');
                 $list = $byNameGlobal[$nName] ?? [];
 
-                if ($vendorName !== '') {
-                    $vendor = $this->resolveVendor($vendorName, $vendorCache);
+                if ($sheetVendor !== '') {
+                    $vendor = $this->resolveVendor($sheetVendor, $vendorCache);
 
                     if (! $vendor) {
-                        $this->errors[] = "Row {$line}: vendor \"{$vendorName}\" not found.";
-                        $this->skipped++;
+                        $reason = 'Vendor "' . $sheetVendor . '" not found.';
+                        $this->errors[] = "Row {$line}: {$reason}";
+                        $this->skip($line, $reason);
 
                         continue;
                     }
@@ -149,17 +170,19 @@ class VendorEmployeeIdUpdateImport implements ToCollection, WithHeadingRow
                 }
 
                 if (count($list) === 0) {
-                    $this->notFound[] = "Row {$line}: no employee named \"{$name}\""
-                        . ($vendorName !== '' ? " for vendor \"{$vendorName}\"" : '') . '.';
-                    $this->skipped++;
+                    $reason = 'No employee named "' . $name . '"'
+                        . ($sheetVendor !== '' ? ' for vendor "' . $sheetVendor . '"' : '') . '.';
+                    $this->notFound[] = "Row {$line}: {$reason}";
+                    $this->skip($line, $reason);
 
                     continue;
                 }
 
                 if (count($list) > 1) {
-                    $this->ambiguous[] = "Row {$line}: \"{$name}\" matches " . count($list)
-                        . ' employees' . ($vendorName === '' ? ' — choose a vendor above or add a vendor column.' : ' for this vendor.');
-                    $this->skipped++;
+                    $reason = '"' . $name . '" matches ' . count($list) . ' employees'
+                        . ($sheetVendor === '' ? ' — choose a vendor above or add a vendor column.' : ' for this vendor.');
+                    $this->ambiguous[] = "Row {$line}: {$reason}";
+                    $this->skip($line, $reason);
 
                     continue;
                 }
@@ -171,8 +194,9 @@ class VendorEmployeeIdUpdateImport implements ToCollection, WithHeadingRow
 
             // Same employee targeted by two different rows → can't decide.
             if (isset($planByEmployeeId[$employeeKey])) {
-                $this->conflicts[] = "Row {$line}: \"{$name}\" was already matched on an earlier row.";
-                $this->skipped++;
+                $reason = '"' . $name . '" was already matched on an earlier row.';
+                $this->conflicts[] = "Row {$line}: {$reason}";
+                $this->skip($line, $reason);
 
                 continue;
             }
@@ -197,12 +221,14 @@ class VendorEmployeeIdUpdateImport implements ToCollection, WithHeadingRow
             foreach ($plans as $plan) {
                 $employee = $plan['employee'];
                 $newRefNorm = $plan['newRefNorm'];
-                $currentRefNorm = $this->normalizeRef((string) $employee->employee_ref_no);
+                $previousId = (string) $employee->employee_ref_no;
+                $currentRefNorm = $this->normalizeRef($previousId);
 
                 // The same Employee ID assigned to two different people in the file.
                 if (($targetRefCounts[$newRefNorm] ?? 0) > 1) {
-                    $this->conflicts[] = "Row {$plan['line']}: Employee ID \"{$plan['newRef']}\" is assigned to multiple people in the file.";
-                    $this->skipped++;
+                    $reason = 'Employee ID "' . $plan['newRef'] . '" is assigned to multiple people in the file.';
+                    $this->conflicts[] = "Row {$plan['line']}: {$reason}";
+                    $this->skip($plan['line'], $reason, $employee, $previousId);
 
                     continue;
                 }
@@ -228,30 +254,89 @@ class VendorEmployeeIdUpdateImport implements ToCollection, WithHeadingRow
 
                 if ($blockingOwnerId !== null) {
                     $holder = VendorEmployee::find($blockingOwnerId);
-                    $this->conflicts[] = "Row {$plan['line']}: Employee ID \"{$plan['newRef']}\" is already used by \""
-                        . ($holder?->name ?? 'unknown') . "\" (#{$blockingOwnerId}).";
-                    $this->skipped++;
+                    $reason = 'Employee ID "' . $plan['newRef'] . '" is already used by "'
+                        . ($holder?->name ?? 'unknown') . '" (#' . $blockingOwnerId . ').';
+                    $this->conflicts[] = "Row {$plan['line']}: {$reason}";
+                    $this->skip($plan['line'], $reason, $employee, $previousId);
 
                     continue;
                 }
 
                 if (! $plan['reassign'] && $currentRefNorm === $newRefNorm) {
                     $this->unchanged++;
+                    $this->setOutcome($plan['line'], 'Unchanged', 'No', 'Already up to date.', $employee, $previousId);
 
                     continue;
                 }
 
                 $attributes = ['employee_ref_no' => $plan['newRef']];
+                $reason = 'Employee ID updated.';
 
                 if ($plan['reassign'] && $chosenVendor) {
                     $attributes['vendor_id'] = $chosenVendor->id;
                     $this->vendorReassigned++;
+                    $reason = 'Employee ID updated and reassigned to vendor "' . $chosenVendor->name . '".';
                 }
 
                 $employee->update($attributes);
                 $this->updated++;
+                $this->setOutcome($plan['line'], 'Updated', 'Yes', $reason, $employee, $previousId);
             }
         });
+
+        $this->buildResults();
+    }
+
+    protected function buildResults(): void
+    {
+        $lines = array_keys($this->inputByLine);
+        sort($lines);
+
+        foreach ($lines as $line) {
+            $input = $this->inputByLine[$line];
+            $outcome = $this->outcomeByLine[$line] ?? [
+                'status' => 'Skipped',
+                'uploaded' => 'No',
+                'reason' => 'Not processed.',
+                'matched_name' => '',
+                'previous_id' => '',
+            ];
+
+            $this->results[] = [
+                'row' => (string) $line,
+                'name' => $input['name'],
+                'employee_id' => $input['employee_id'],
+                'vendor' => $input['vendor'],
+                'uploaded' => $outcome['uploaded'],
+                'status' => $outcome['status'],
+                'reason' => $outcome['reason'],
+                'previous_employee_id' => $outcome['previous_id'],
+                'matched_employee' => $outcome['matched_name'],
+            ];
+        }
+    }
+
+    protected function skip(int $line, string $reason, ?VendorEmployee $employee = null, ?string $previousId = null): void
+    {
+        $this->skipped++;
+        $this->setOutcome($line, 'Skipped', 'No', $reason, $employee, $previousId);
+    }
+
+    protected function setOutcome(
+        int $line,
+        string $status,
+        string $uploaded,
+        string $reason,
+        ?VendorEmployee $employee = null,
+        ?string $previousId = null
+    ): void {
+        $this->outcomeByLine[$line] = [
+            'status' => $status,
+            'uploaded' => $uploaded,
+            'reason' => $reason,
+            'matched_name' => $employee?->name ?? '',
+            'previous_id' => $previousId ?? '',
+        ];
     }
 
     protected function resolveVendor(string $vendorName, array &$cache): ?Vendor

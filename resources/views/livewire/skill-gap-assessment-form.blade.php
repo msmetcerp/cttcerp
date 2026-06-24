@@ -546,6 +546,41 @@
     border-bottom: 1px solid #1a3c8f;
     background: #fff3cd;
 }
+.sga-wrapper .sga-assessor-remarks {
+    margin: 10px 0;
+    border: 1px dashed #f0a500;
+    background: #fffbf0;
+    border-radius: 6px;
+    padding: 10px 12px;
+}
+.sga-wrapper .sga-assessor-remarks-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.sga-wrapper .sga-assessor-remarks-title {
+    font-weight: bold;
+    font-size: 12px;
+    color: #8a5a00;
+}
+.sga-wrapper .sga-assessor-remarks-note {
+    font-size: 10px;
+    color: #b07c1d;
+    font-style: italic;
+}
+.sga-wrapper .sga-assessor-remarks-input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #e0c98a;
+    border-radius: 4px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-family: Arial, Helvetica, sans-serif;
+    resize: vertical;
+    background: #fff;
+}
 .sga-review-body {
     padding: 16px;
     overflow-y: auto;
@@ -2071,6 +2106,15 @@
         <div class="sga-value-cell">
             <textarea wire:model="participantRemarks" rows="3" placeholder="Enter participant remarks here..."></textarea>
         </div>
+    </div>
+
+    {{-- Assessor's internal remarks (never printed; visible to admin & assessor) --}}
+    <div class="sga-assessor-remarks sga-no-print">
+        <div class="sga-assessor-remarks-head">
+            <span class="sga-assessor-remarks-title">Assessor's Remarks (internal)</span>
+            <span class="sga-assessor-remarks-note">Visible to admin &amp; assessor only — not included in print / PDF.</span>
+        </div>
+        <textarea wire:model="assessorRemarks" rows="3" class="sga-assessor-remarks-input" placeholder="Internal notes between assessor and admin..."></textarea>
     </div>
 
     {{-- Performance scale --}}

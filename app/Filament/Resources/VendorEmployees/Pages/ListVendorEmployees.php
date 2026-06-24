@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\VendorEmployees\Pages;
 
+use App\Exports\VendorEmployeeIdUpdateResultExport;
 use App\Exports\VendorEmployeeIdUpdateTemplateExport;
 use App\Exports\VendorEmployeesTemplateExport;
 use App\Filament\Resources\VendorEmployees\VendorEmployeeResource;
@@ -146,7 +147,7 @@ class ListVendorEmployees extends ListRecords
                         ->required()
                         ->maxSize(10240),
                 ])
-                ->action(function (array $data): void {
+                ->action(function (array $data) {
                     $path = Storage::disk('local')->path($data['file']);
 
                     $import = new VendorEmployeeIdUpdateImport(
@@ -164,7 +165,7 @@ class ListVendorEmployees extends ListRecords
                             ->danger()
                             ->send();
 
-                        return;
+                        return null;
                     }
 
                     Storage::disk('local')->delete($data['file']);
@@ -211,6 +212,11 @@ class ListVendorEmployees extends ListRecords
                     }
 
                     $notification->send();
+
+                    return Excel::download(
+                        new VendorEmployeeIdUpdateResultExport($import->results),
+                        'employee-id-update-result-' . now()->format('Y-m-d_His') . '.xlsx'
+                    );
                 }),
             CreateAction::make(),
         ];

@@ -86,6 +86,7 @@ class SkillGapAssessmentForm extends Component
     public string $trainingNeeds = '';
     public string $secondTrainingNeed = '';
     public string $participantRemarks = '';
+    public string $assessorRemarks = '';
     public string $assessorPunchCode = '';
 
     // Pre-save review modal
@@ -196,6 +197,7 @@ class SkillGapAssessmentForm extends Component
             $this->secondTrainingNeed = $assessment->second_training_need ?? '';
 
             $this->participantRemarks = $assessment->participant_remarks ?? '';
+            $this->assessorRemarks = $assessment->assessor_remarks ?? '';
             $this->assessorPunchCode = $assessment->assessor?->username
                 ?? auth()->user()?->username
                 ?? '';
@@ -1135,6 +1137,7 @@ class SkillGapAssessmentForm extends Component
         $add('Training Needs (1)', $this->trainingNeeds);
         $add('Training Needs (2)', $this->secondTrainingNeed);
         $add('Participant Remarks', $this->participantRemarks);
+        $add('Assessor Remarks (internal)', $this->assessorRemarks);
 
         $this->reviewBlanks = $blanks;
         $this->reviewSummary = $summary;
@@ -1233,6 +1236,7 @@ class SkillGapAssessmentForm extends Component
                 'training_needs' => $this->trainingNeeds,
                 'second_training_need' => $this->secondTrainingNeed,
                 'participant_remarks' => $this->participantRemarks,
+                'assessor_remarks' => $this->assessorRemarks,
                 'status' => $submit ? SkillGapAssessment::STATUS_SUBMITTED : SkillGapAssessment::STATUS_DRAFT,
                 'submitted_at' => $submit ? now() : null,
             ];

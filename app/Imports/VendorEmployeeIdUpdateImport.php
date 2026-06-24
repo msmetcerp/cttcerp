@@ -5,6 +5,7 @@ namespace App\Imports;
 use App\Models\Vendor;
 use App\Models\VendorEmployee;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
@@ -44,6 +45,32 @@ class VendorEmployeeIdUpdateImport implements ToCollection, WithHeadingRow
             ? Vendor::query()->find($this->vendorId)
             : null;
 
+        // Load everything once and match in PHP so case / extra spaces /
+        // non-breaking spaces never block a legitimate match.
+        $allEmployees = VendorEmployee::query()->get();
+
+        $byNameGlobal = [];   // normalizedName => [employees]
+        $byNameVendor = [];   // vendorId => normalizedName => [employees]
+        $refOwners = [];      // normalizedRef => [employeeId]
+
+        foreach ($allEmployees as $employee) {
+            $nName = $this->normalizeName((string) $employee->name);
+            $byNameGlobal[$nName][] = $employee;
+            $byNameVendor[$employee->vendor_id][$nName][] = $employee;
+
+            $nRef = $this->normalizeRef((string) $employee->employee_ref_no);
+            if ($nRef !== '') {
+                $refOwners[$nRef][] = (int) $employee->id;
+            }
+        }
+
+        $vendorCache = [];
+
+        // ---- Pass 1: resolve each row to a single employee + desired ID ----
+        $plans = [];                 // list of plan rows
+        $planByEmployeeId = [];      // employeeId => plan
+        $targetRefCounts = [];       // normalizedRef => count across the file
+
         foreach ($rows as $index => $row) {
             $line = $index + 2;
 
@@ -68,136 +95,178 @@ class VendorEmployeeIdUpdateImport implements ToCollection, WithHeadingRow
                 continue;
             }
 
-            $employee = $chosenVendor
-                ? $this->resolveWithChosenVendor($line, $name, $chosenVendor)
-                : $this->resolveWithSheetVendor($line, $name, $this->stringValue($row, 'vendor'));
+            $nName = $this->normalizeName($name);
+            $employee = null;
+            $reassignVendor = false;
 
-            if (! $employee) {
-                continue;
+            if ($chosenVendor) {
+                $inVendor = $byNameVendor[$chosenVendor->id][$nName] ?? [];
+
+                if (count($inVendor) === 1) {
+                    $employee = $inVendor[0];
+                } elseif (count($inVendor) > 1) {
+                    $this->ambiguous[] = "Row {$line}: \"{$name}\" matches " . count($inVendor)
+                        . " employees under vendor \"{$chosenVendor->name}\".";
+                    $this->skipped++;
+
+                    continue;
+                } else {
+                    $global = $byNameGlobal[$nName] ?? [];
+
+                    if (count($global) === 0) {
+                        $this->notFound[] = "Row {$line}: no employee named \"{$name}\" found.";
+                        $this->skipped++;
+
+                        continue;
+                    }
+
+                    if (count($global) > 1) {
+                        $this->ambiguous[] = "Row {$line}: \"{$name}\" matches " . count($global)
+                            . ' employees across vendors — cannot safely reassign.';
+                        $this->skipped++;
+
+                        continue;
+                    }
+
+                    $employee = $global[0];
+                    $reassignVendor = (int) $employee->vendor_id !== (int) $chosenVendor->id;
+                }
+            } else {
+                $vendorName = $this->stringValue($row, 'vendor');
+                $list = $byNameGlobal[$nName] ?? [];
+
+                if ($vendorName !== '') {
+                    $vendor = $this->resolveVendor($vendorName, $vendorCache);
+
+                    if (! $vendor) {
+                        $this->errors[] = "Row {$line}: vendor \"{$vendorName}\" not found.";
+                        $this->skipped++;
+
+                        continue;
+                    }
+
+                    $list = $byNameVendor[$vendor->id][$nName] ?? [];
+                }
+
+                if (count($list) === 0) {
+                    $this->notFound[] = "Row {$line}: no employee named \"{$name}\""
+                        . ($vendorName !== '' ? " for vendor \"{$vendorName}\"" : '') . '.';
+                    $this->skipped++;
+
+                    continue;
+                }
+
+                if (count($list) > 1) {
+                    $this->ambiguous[] = "Row {$line}: \"{$name}\" matches " . count($list)
+                        . ' employees' . ($vendorName === '' ? ' — choose a vendor above or add a vendor column.' : ' for this vendor.');
+                    $this->skipped++;
+
+                    continue;
+                }
+
+                $employee = $list[0];
             }
 
-            $reassignVendor = $chosenVendor && (int) $employee->vendor_id !== (int) $chosenVendor->id;
+            $employeeKey = (int) $employee->id;
 
-            // Already correct (and no vendor change needed) — nothing to do.
-            if (! $reassignVendor
-                && strcasecmp(trim((string) $employee->employee_ref_no), $employeeId) === 0) {
-                $this->unchanged++;
-
-                continue;
-            }
-
-            // Ensure the new Employee ID is not already taken by someone else.
-            $conflict = VendorEmployee::query()
-                ->whereRaw('LOWER(TRIM(employee_ref_no)) = ?', [strtolower($employeeId)])
-                ->where('id', '!=', $employee->id)
-                ->first();
-
-            if ($conflict) {
-                $this->conflicts[] = "Row {$line}: Employee ID \"{$employeeId}\" is already used by \"{$conflict->name}\" (#{$conflict->id}).";
+            // Same employee targeted by two different rows → can't decide.
+            if (isset($planByEmployeeId[$employeeKey])) {
+                $this->conflicts[] = "Row {$line}: \"{$name}\" was already matched on an earlier row.";
                 $this->skipped++;
 
                 continue;
             }
 
-            $attributes = ['employee_ref_no' => $employeeId];
+            $nRef = $this->normalizeRef($employeeId);
 
-            if ($reassignVendor) {
-                $attributes['vendor_id'] = $chosenVendor->id;
-                $this->vendorReassigned++;
-            }
+            $plan = [
+                'employee' => $employee,
+                'line' => $line,
+                'newRef' => $employeeId,
+                'newRefNorm' => $nRef,
+                'reassign' => $reassignVendor,
+            ];
 
-            $employee->update($attributes);
-            $this->updated++;
+            $plans[] = $plan;
+            $planByEmployeeId[$employeeKey] = $plan;
+            $targetRefCounts[$nRef] = ($targetRefCounts[$nRef] ?? 0) + 1;
         }
+
+        // ---- Pass 2: validate ID conflicts, then apply ----
+        DB::transaction(function () use ($plans, $planByEmployeeId, $targetRefCounts, $refOwners, $chosenVendor) {
+            foreach ($plans as $plan) {
+                $employee = $plan['employee'];
+                $newRefNorm = $plan['newRefNorm'];
+                $currentRefNorm = $this->normalizeRef((string) $employee->employee_ref_no);
+
+                // The same Employee ID assigned to two different people in the file.
+                if (($targetRefCounts[$newRefNorm] ?? 0) > 1) {
+                    $this->conflicts[] = "Row {$plan['line']}: Employee ID \"{$plan['newRef']}\" is assigned to multiple people in the file.";
+                    $this->skipped++;
+
+                    continue;
+                }
+
+                // Is anyone else currently holding this ID and NOT giving it up here?
+                $blockingOwnerId = null;
+
+                foreach ($refOwners[$newRefNorm] ?? [] as $ownerId) {
+                    if ($ownerId === (int) $employee->id) {
+                        continue;
+                    }
+
+                    $ownerPlan = $planByEmployeeId[$ownerId] ?? null;
+
+                    // Owner is being changed to a different ID in this same file → it frees up.
+                    if ($ownerPlan && $ownerPlan['newRefNorm'] !== $newRefNorm) {
+                        continue;
+                    }
+
+                    $blockingOwnerId = $ownerId;
+                    break;
+                }
+
+                if ($blockingOwnerId !== null) {
+                    $holder = VendorEmployee::find($blockingOwnerId);
+                    $this->conflicts[] = "Row {$plan['line']}: Employee ID \"{$plan['newRef']}\" is already used by \""
+                        . ($holder?->name ?? 'unknown') . "\" (#{$blockingOwnerId}).";
+                    $this->skipped++;
+
+                    continue;
+                }
+
+                if (! $plan['reassign'] && $currentRefNorm === $newRefNorm) {
+                    $this->unchanged++;
+
+                    continue;
+                }
+
+                $attributes = ['employee_ref_no' => $plan['newRef']];
+
+                if ($plan['reassign'] && $chosenVendor) {
+                    $attributes['vendor_id'] = $chosenVendor->id;
+                    $this->vendorReassigned++;
+                }
+
+                $employee->update($attributes);
+                $this->updated++;
+            }
+        });
     }
 
-    /**
-     * Vendor chosen in the dropdown: match within that vendor first; otherwise
-     * fall back to a unique name match and reassign that employee to the vendor.
-     */
-    protected function resolveWithChosenVendor(int $line, string $name, Vendor $vendor): ?VendorEmployee
+    protected function resolveVendor(string $vendorName, array &$cache): ?Vendor
     {
-        $inVendor = VendorEmployee::query()
-            ->whereRaw('LOWER(TRIM(name)) = ?', [strtolower($name)])
-            ->where('vendor_id', $vendor->id)
-            ->get();
+        $key = $this->normalizeName($vendorName);
 
-        if ($inVendor->count() === 1) {
-            return $inVendor->first();
+        if (array_key_exists($key, $cache)) {
+            return $cache[$key];
         }
 
-        if ($inVendor->count() > 1) {
-            $this->ambiguous[] = "Row {$line}: \"{$name}\" matches {$inVendor->count()} employees under vendor \"{$vendor->name}\".";
-            $this->skipped++;
+        $vendor = Vendor::query()
+            ->whereRaw('LOWER(TRIM(name)) = ?', [$key])
+            ->first();
 
-            return null;
-        }
-
-        // Not under the chosen vendor — try to find them elsewhere by name.
-        $global = VendorEmployee::query()
-            ->whereRaw('LOWER(TRIM(name)) = ?', [strtolower($name)])
-            ->get();
-
-        if ($global->isEmpty()) {
-            $this->notFound[] = "Row {$line}: no employee named \"{$name}\" found.";
-            $this->skipped++;
-
-            return null;
-        }
-
-        if ($global->count() > 1) {
-            $this->ambiguous[] = "Row {$line}: \"{$name}\" matches {$global->count()} employees across vendors — cannot safely reassign.";
-            $this->skipped++;
-
-            return null;
-        }
-
-        // Unique match elsewhere — will be moved to the chosen vendor.
-        return $global->first();
-    }
-
-    /**
-     * No dropdown vendor: optionally narrow by the sheet's vendor column.
-     */
-    protected function resolveWithSheetVendor(int $line, string $name, string $vendorName): ?VendorEmployee
-    {
-        $query = VendorEmployee::query()
-            ->whereRaw('LOWER(TRIM(name)) = ?', [strtolower($name)]);
-
-        if ($vendorName !== '') {
-            $vendor = Vendor::query()
-                ->whereRaw('LOWER(name) = ?', [strtolower($vendorName)])
-                ->first();
-
-            if (! $vendor) {
-                $this->errors[] = "Row {$line}: vendor \"{$vendorName}\" not found.";
-                $this->skipped++;
-
-                return null;
-            }
-
-            $query->where('vendor_id', $vendor->id);
-        }
-
-        $matches = $query->get();
-
-        if ($matches->isEmpty()) {
-            $this->notFound[] = "Row {$line}: no employee named \"{$name}\""
-                . ($vendorName !== '' ? " for vendor \"{$vendorName}\"" : '') . '.';
-            $this->skipped++;
-
-            return null;
-        }
-
-        if ($matches->count() > 1) {
-            $this->ambiguous[] = "Row {$line}: \"{$name}\" matches {$matches->count()} employees"
-                . ($vendorName === '' ? ' — choose a vendor above or add a vendor column.' : ' for this vendor.');
-            $this->skipped++;
-
-            return null;
-        }
-
-        return $matches->first();
+        return $cache[$key] = $vendor;
     }
 
     protected function isEmptyRow(Collection $row): bool
@@ -208,5 +277,25 @@ class VendorEmployeeIdUpdateImport implements ToCollection, WithHeadingRow
     protected function stringValue(Collection $row, string $key): string
     {
         return trim((string) ($row[$key] ?? ''));
+    }
+
+    /**
+     * Lower-case, strip non-breaking spaces and collapse all whitespace so that
+     * casing and stray spaces never prevent a match.
+     */
+    protected function normalizeName(string $value): string
+    {
+        $value = str_replace(["\xc2\xa0", "\xe2\x80\xaf"], ' ', $value);
+        $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
+
+        return mb_strtolower(trim($value));
+    }
+
+    protected function normalizeRef(string $value): string
+    {
+        $value = str_replace(["\xc2\xa0", "\xe2\x80\xaf"], ' ', $value);
+        $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
+
+        return mb_strtolower(trim($value));
     }
 }

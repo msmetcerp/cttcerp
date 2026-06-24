@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\SkillGapAssessment;
 use App\Models\VendorEmployee;
 use App\Models\VendorSkillGapAssignment;
+use App\Support\VendorEmployeeMerger;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -15,18 +16,6 @@ class DedupeVendorEmployees extends Command
         {--scope=vendor : How duplicates are matched: "vendor" (same vendor + Employee ID) or "global" (same Employee ID anywhere).}';
 
     protected $description = 'Detect and safely merge duplicate vendor employees (same Employee ID) without losing linked data.';
-
-    /**
-     * Employee fields that should be back-filled onto the keeper from losers
-     * when the keeper's value is empty. Never overwrites an existing value.
-     *
-     * @var list<string>
-     */
-    protected array $fillableFields = [
-        'job_role_id', 'name', 'gate_pass_no', 'gender', 'basic_qualification',
-        'grade', 'plant_area_location', 'department', 'designation', 'trade',
-        'id_type', 'id_proof_no', 'phone_number', 'address', 'photo_path',
-    ];
 
     public function handle(): int
     {
@@ -146,69 +135,7 @@ class DedupeVendorEmployees extends Command
 
     protected function mergeGroup(VendorEmployee $keeper, $losers): void
     {
-        DB::transaction(function () use ($keeper, $losers) {
-            foreach ($losers as $loser) {
-                // 1. Back-fill empty keeper fields from this loser (no overwrite).
-                foreach ($this->fillableFields as $field) {
-                    $keeperValue = $keeper->{$field};
-                    $loserValue = $loser->{$field};
-
-                    if ($this->isBlank($keeperValue) && ! $this->isBlank($loserValue)) {
-                        $keeper->{$field} = $loserValue;
-                    }
-                }
-
-                // 2. Move assessments to the keeper.
-                SkillGapAssessment::where('vendor_employee_id', $loser->id)
-                    ->update(['vendor_employee_id' => $keeper->id]);
-
-                // 3. Move assignments, respecting the (vendor_employee_id, assessor_id) unique key.
-                $loserAssignments = VendorSkillGapAssignment::where('vendor_employee_id', $loser->id)->get();
-
-                foreach ($loserAssignments as $incoming) {
-                    $existing = VendorSkillGapAssignment::where('vendor_employee_id', $keeper->id)
-                        ->where('assessor_id', $incoming->assessor_id)
-                        ->first();
-
-                    if (! $existing) {
-                        $incoming->update([
-                            'vendor_employee_id' => $keeper->id,
-                            'vendor_id' => $keeper->vendor_id,
-                        ]);
-
-                        continue;
-                    }
-
-                    // Collision: keep the stronger assignment, delete the weaker.
-                    if ($this->assignmentScore($incoming) > $this->assignmentScore($existing)) {
-                        $existing->delete();
-                        $incoming->update([
-                            'vendor_employee_id' => $keeper->id,
-                            'vendor_id' => $keeper->vendor_id,
-                        ]);
-                    } else {
-                        $incoming->delete();
-                    }
-                }
-
-                // 4. Remove the now-empty duplicate employee.
-                $loser->delete();
-            }
-
-            $keeper->save();
-        });
-    }
-
-    protected function assignmentScore(VendorSkillGapAssignment $assignment): int
-    {
-        $statusRank = match ($assignment->status) {
-            'completed' => 3,
-            'released' => 2,
-            'draft' => 1,
-            default => 0,
-        };
-
-        return ($assignment->skill_gap_assessment_id ? 100 : 0) + $statusRank;
+        VendorEmployeeMerger::merge($keeper, $losers);
     }
 
     protected function assessmentCount(int $employeeId): int

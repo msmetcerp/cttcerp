@@ -2,8 +2,10 @@
 
 namespace App\Filament\Resources\VendorEmployees\Pages;
 
+use App\Exports\VendorEmployeeIdUpdateTemplateExport;
 use App\Exports\VendorEmployeesTemplateExport;
 use App\Filament\Resources\VendorEmployees\VendorEmployeeResource;
+use App\Imports\VendorEmployeeIdUpdateImport;
 use App\Imports\VendorEmployeesImport;
 use App\Support\SkillGapAuthorization;
 use Filament\Actions\Action;
@@ -96,6 +98,96 @@ class ListVendorEmployees extends ListRecords
 
                     $notification = Notification::make()
                         ->title($import->duplicates !== [] ? 'Import completed — duplicates found' : 'Import completed')
+                        ->body($body);
+
+                    if ($hasIssues) {
+                        $notification->warning()->persistent();
+                    } else {
+                        $notification->success();
+                    }
+
+                    $notification->send();
+                }),
+            Action::make('downloadIdUpdateTemplate')
+                ->label('Download ID Update Template')
+                ->icon('heroicon-o-document-arrow-down')
+                ->color('gray')
+                ->visible(fn () => $this->canImportEmployees())
+                ->action(fn () => Excel::download(
+                    new VendorEmployeeIdUpdateTemplateExport(),
+                    'employee-id-update-template.xlsx'
+                )),
+            Action::make('bulkUpdateEmployeeIds')
+                ->label('Bulk Update Employee IDs')
+                ->icon('heroicon-o-identification')
+                ->color('warning')
+                ->visible(fn () => $this->canImportEmployees())
+                ->modalHeading('Bulk update Employee IDs')
+                ->modalDescription('Upload an Excel file with columns: name, employee_id (and optionally vendor). Employees are matched by name and their Employee ID is updated. Add the vendor column when the same name appears under more than one vendor.')
+                ->schema([
+                    FileUpload::make('file')
+                        ->label('Excel file')
+                        ->disk('local')
+                        ->directory('vendor-employee-imports')
+                        ->acceptedFileTypes([
+                            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                            'application/vnd.ms-excel',
+                            'text/csv',
+                            'text/plain',
+                        ])
+                        ->required()
+                        ->maxSize(10240),
+                ])
+                ->action(function (array $data): void {
+                    $path = Storage::disk('local')->path($data['file']);
+
+                    $import = new VendorEmployeeIdUpdateImport();
+
+                    try {
+                        Excel::import($import, $path);
+                    } catch (\Throwable $exception) {
+                        Storage::disk('local')->delete($data['file']);
+
+                        Notification::make()
+                            ->title('Update failed')
+                            ->body($exception->getMessage())
+                            ->danger()
+                            ->send();
+
+                        return;
+                    }
+
+                    Storage::disk('local')->delete($data['file']);
+
+                    $body = "Updated: {$import->updated}, Unchanged: {$import->unchanged}, Skipped: {$import->skipped}.";
+
+                    $sections = [
+                        'Not found' => $import->notFound,
+                        'Ambiguous names' => $import->ambiguous,
+                        'ID conflicts' => $import->conflicts,
+                        'Other issues' => $import->errors,
+                    ];
+
+                    foreach ($sections as $heading => $items) {
+                        if ($items === []) {
+                            continue;
+                        }
+
+                        $count = count($items);
+                        $body .= "\n\n{$heading} ({$count}):\n" . implode("\n", array_slice($items, 0, 10));
+
+                        if ($count > 10) {
+                            $body .= "\n...and " . ($count - 10) . ' more.';
+                        }
+                    }
+
+                    $hasIssues = $import->notFound !== []
+                        || $import->ambiguous !== []
+                        || $import->conflicts !== []
+                        || $import->errors !== [];
+
+                    $notification = Notification::make()
+                        ->title($hasIssues ? 'Update completed with issues' : 'Employee IDs updated')
                         ->body($body);
 
                     if ($hasIssues) {

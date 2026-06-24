@@ -19,7 +19,12 @@ class VendorEmployeeForm
                     ->relationship('jobRole', 'name')
                     ->default(null),
                 TextInput::make('employee_ref_no')
-                    ->default(null),
+                    ->label('Employee ID')
+                    ->required()
+                    ->unique(ignoreRecord: true)
+                    ->validationMessages([
+                        'unique' => 'This Employee ID already exists.',
+                    ]),
                 TextInput::make('name')
                     ->required(),
                 TextInput::make('gate_pass_no')

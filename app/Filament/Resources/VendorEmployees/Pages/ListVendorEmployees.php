@@ -36,7 +36,7 @@ class ListVendorEmployees extends ListRecords
                 ->color('success')
                 ->visible(fn () => $this->canImportEmployees())
                 ->modalHeading('Bulk upload vendor employees')
-                ->modalDescription('Upload an Excel file (.xlsx, .xls, or .csv). Use the template for correct column headers. Rows with the same vendor + employee_ref_no will be updated.')
+                ->modalDescription('Upload an Excel file (.xlsx, .xls, or .csv). Use the template for correct column headers. Employee ID and Name are required. Rows whose Employee ID is repeated in the file or already exists in the system are reported as duplicates and skipped.')
                 ->schema([
                     FileUpload::make('file')
                         ->label('Excel file')
@@ -72,22 +72,34 @@ class ListVendorEmployees extends ListRecords
 
                     Storage::disk('local')->delete($data['file']);
 
-                    $body = "Created: {$import->created}, Updated: {$import->updated}, Skipped: {$import->skipped}.";
+                    $body = "Created: {$import->created}, Skipped: {$import->skipped}.";
+
+                    if ($import->duplicates !== []) {
+                        $count = count($import->duplicates);
+                        $body .= "\n\n{$count} duplicate(s) found (not imported):\n"
+                            . implode("\n", array_slice($import->duplicates, 0, 15));
+
+                        if ($count > 15) {
+                            $body .= "\n...and " . ($count - 15) . ' more.';
+                        }
+                    }
 
                     if ($import->errors !== []) {
-                        $body .= "\n\n" . implode("\n", array_slice($import->errors, 0, 10));
+                        $body .= "\n\nOther issues:\n" . implode("\n", array_slice($import->errors, 0, 10));
 
                         if (count($import->errors) > 10) {
                             $body .= "\n...and " . (count($import->errors) - 10) . ' more.';
                         }
                     }
 
+                    $hasIssues = $import->duplicates !== [] || $import->errors !== [];
+
                     $notification = Notification::make()
-                        ->title('Import completed')
+                        ->title($import->duplicates !== [] ? 'Import completed — duplicates found' : 'Import completed')
                         ->body($body);
 
-                    if ($import->errors !== []) {
-                        $notification->warning();
+                    if ($hasIssues) {
+                        $notification->warning()->persistent();
                     } else {
                         $notification->success();
                     }

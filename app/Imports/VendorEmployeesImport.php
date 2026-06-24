@@ -20,6 +20,12 @@ class VendorEmployeesImport implements ToCollection, WithHeadingRow
     /** @var list<string> */
     public array $errors = [];
 
+    /** @var list<string> */
+    public array $duplicates = [];
+
+    /** @var array<string, int> map of lower-cased employee id => first row seen */
+    protected array $seenRefNos = [];
+
     public function collection(Collection $rows): void
     {
         foreach ($rows as $index => $row) {
@@ -58,12 +64,41 @@ class VendorEmployeesImport implements ToCollection, WithHeadingRow
                 continue;
             }
 
+            $refNo = $this->stringValue($row, 'employee_ref_no');
+
+            if ($refNo === '') {
+                $this->errors[] = "Row {$line}: Employee ID is required.";
+                $this->skipped++;
+
+                continue;
+            }
+
+            $refKey = strtolower($refNo);
+
+            // Duplicate within the uploaded file.
+            if (isset($this->seenRefNos[$refKey])) {
+                $this->duplicates[] = "Row {$line}: Employee ID \"{$refNo}\" ({$name}) is repeated in the file (first seen at row {$this->seenRefNos[$refKey]}).";
+                $this->skipped++;
+
+                continue;
+            }
+
+            $this->seenRefNos[$refKey] = $line;
+
+            // Duplicate against an employee already in the system.
+            if (VendorEmployee::query()->whereRaw('LOWER(employee_ref_no) = ?', [$refKey])->exists()) {
+                $this->duplicates[] = "Row {$line}: Employee ID \"{$refNo}\" ({$name}) already exists in the system.";
+                $this->skipped++;
+
+                continue;
+            }
+
             $jobRoleId = $this->resolveJobRoleId($this->stringValue($row, 'job_role'));
 
-            $attributes = [
+            VendorEmployee::create([
                 'vendor_id' => $vendor->id,
                 'job_role_id' => $jobRoleId,
-                'employee_ref_no' => $this->nullableString($row, 'employee_ref_no'),
+                'employee_ref_no' => $refNo,
                 'name' => $name,
                 'gate_pass_no' => $this->nullableString($row, 'gate_pass_no'),
                 'gender' => $this->nullableString($row, 'gender'),
@@ -77,24 +112,9 @@ class VendorEmployeesImport implements ToCollection, WithHeadingRow
                 'id_proof_no' => $this->nullableString($row, 'id_proof_no'),
                 'phone_number' => $this->nullableString($row, 'phone_number'),
                 'address' => $this->nullableString($row, 'address'),
-            ];
+            ]);
 
-            $refNo = $attributes['employee_ref_no'];
-
-            if ($refNo) {
-                $employee = VendorEmployee::query()->updateOrCreate(
-                    [
-                        'vendor_id' => $vendor->id,
-                        'employee_ref_no' => $refNo,
-                    ],
-                    $attributes
-                );
-
-                $employee->wasRecentlyCreated ? $this->created++ : $this->updated++;
-            } else {
-                VendorEmployee::create($attributes);
-                $this->created++;
-            }
+            $this->created++;
         }
     }
 

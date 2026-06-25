@@ -82,6 +82,7 @@ class SkillGapAssessmentForm extends Component
     protected bool $syncingOverallCompetency = false;
 
     public string $competencyEvaluation = 'Competent';
+    public ?string $competencyMarks = null;
     public string $trainingRecommended = 'no';
     public string $trainingNeeds = '';
     public string $secondTrainingNeed = '';
@@ -189,6 +190,9 @@ class SkillGapAssessmentForm extends Component
             $this->overallCompetency = $assessment->overall_competency ?? '';
             $this->overallCompetencyCustomized = filled(trim($this->overallCompetency));
             $this->competencyEvaluation = $assessment->competency_evaluation ?? 'Competent';
+            $this->competencyMarks = $assessment->competency_marks !== null
+                ? rtrim(rtrim((string) $assessment->competency_marks, '0'), '.')
+                : null;
             $this->trainingRecommended = $assessment->training_recommended_status
                 ?? ($assessment->training_recommended ? 'yes' : 'no');
             $this->trainingRecommendedCustomized = true;
@@ -794,6 +798,39 @@ class SkillGapAssessmentForm extends Component
         }
     }
 
+    public function updatedCompetencyMarks($value): void
+    {
+        if (!$this->ensureFormIsEditable()) {
+            return;
+        }
+
+        $evaluation = self::competencyEvaluationForMarks($value);
+
+        if ($evaluation !== null) {
+            $this->competencyEvaluation = $evaluation;
+        }
+    }
+
+    /**
+     * Map a written-test mark to its competency evaluation label.
+     */
+    public static function competencyEvaluationForMarks($marks): ?string
+    {
+        if ($marks === null || $marks === '' || !is_numeric($marks)) {
+            return null;
+        }
+
+        $value = (float) $marks;
+
+        return match (true) {
+            $value >= 80 => 'Excellent',
+            $value >= 65 => 'Competent',
+            $value >= 45 => 'Satisfactory',
+            $value >= 0 => 'Needs Improvement',
+            default => null,
+        };
+    }
+
     public function applyOverallCompetencySuggestion(string $level): void
     {
         if (!in_array($level, self::performanceLevelHierarchy(), true)) {
@@ -1231,6 +1268,9 @@ class SkillGapAssessmentForm extends Component
                 'area_of_improvement' => $this->areaOfImprovement,
                 'overall_competency' => $this->overallCompetency,
                 'competency_evaluation' => $this->competencyEvaluation,
+                'competency_marks' => ($this->competencyMarks === null || $this->competencyMarks === '' || !is_numeric($this->competencyMarks))
+                    ? null
+                    : (float) $this->competencyMarks,
                 'training_recommended' => $this->trainingRecommended === 'yes',
                 'training_recommended_status' => $this->trainingRecommended,
                 'training_needs' => $this->trainingNeeds,

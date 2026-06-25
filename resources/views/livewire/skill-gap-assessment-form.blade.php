@@ -546,6 +546,33 @@
     border-bottom: 1px solid #1a3c8f;
     background: #fff3cd;
 }
+.sga-wrapper .sga-comp-marks {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 6px;
+    text-align: left;
+}
+.sga-wrapper .sga-comp-marks-label {
+    font-size: 10px;
+    font-weight: bold;
+    color: #1a3c8f;
+}
+.sga-wrapper .sga-comp-marks-input {
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #c7d2e8;
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-size: 12px;
+    font-family: Arial, Helvetica, sans-serif;
+}
+.sga-wrapper .sga-comp-marks-hint {
+    font-size: 9px;
+    color: #888;
+    font-style: italic;
+    line-height: 1.25;
+}
 .sga-wrapper .sga-assessor-remarks {
     margin: 10px 0;
     border: 1px dashed #f0a500;
@@ -1951,6 +1978,13 @@
                     <tr>
                         <td colspan="2">Competency Evaluation (Written Test)</td>
                         <td colspan="2" class="sga-num-cell">
+                            <div class="sga-comp-marks sga-no-print">
+                                <label class="sga-comp-marks-label">Written Test Marks (0-100):</label>
+                                <input type="number" min="0" max="100" step="any"
+                                    wire:model.live.debounce.500ms="competencyMarks"
+                                    class="sga-comp-marks-input" placeholder="Enter marks">
+                                <span class="sga-comp-marks-hint">Auto-fills the evaluation below (≥80 Excellent, ≥65 Competent, ≥45 Satisfactory, ≥0 Needs Improvement).</span>
+                            </div>
                             <textarea wire:model="competencyEvaluation" class="sga-obs-textarea" rows="3" placeholder="Enter competency evaluation..."></textarea>
                         </td>
                     </tr>

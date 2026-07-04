@@ -542,7 +542,29 @@ class SkillGapAssessmentForm extends Component
 
     public function getCanViewPdfProperty(): bool
     {
-        return SkillGapAuthorization::canViewAssessmentPdf(auth()->user());
+        $assessment = $this->recordId
+            ? SkillGapAssessment::find($this->recordId)
+            : null;
+
+        return SkillGapAuthorization::canViewAssessmentPdf(auth()->user(), $assessment);
+    }
+
+    public function getCanSaveDraftProperty(): bool
+    {
+        $assessment = $this->recordId
+            ? SkillGapAssessment::find($this->recordId)
+            : null;
+
+        return SkillGapAuthorization::canSaveDraftAssessment(auth()->user(), $assessment);
+    }
+
+    public function getCanFinalSubmitProperty(): bool
+    {
+        $assessment = $this->recordId
+            ? SkillGapAssessment::find($this->recordId)
+            : null;
+
+        return SkillGapAuthorization::canFinalSubmitAssessment(auth()->user(), $assessment);
     }
 
     public function openKnowledgeBankModal(): void
@@ -1079,6 +1101,18 @@ class SkillGapAssessmentForm extends Component
             return;
         }
 
+        $assessment = $this->recordId
+            ? SkillGapAssessment::find($this->recordId)
+            : null;
+
+        if ($mode === 'submit') {
+            if (!SkillGapAuthorization::canFinalSubmitAssessment(auth()->user(), $assessment)) {
+                abort(403);
+            }
+        } elseif (!SkillGapAuthorization::canSaveDraftAssessment(auth()->user(), $assessment)) {
+            abort(403);
+        }
+
         $this->reviewMode = $mode === 'submit' ? 'submit' : 'draft';
         $this->buildReviewData();
         $this->showReviewModal = true;
@@ -1219,9 +1253,26 @@ class SkillGapAssessmentForm extends Component
         }
 
         if ($this->recordId) {
-            $this->authorize('update', SkillGapAssessment::findOrFail($this->recordId));
+            $assessment = SkillGapAssessment::findOrFail($this->recordId);
+            $this->authorize('update', $assessment);
+
+            if ($submit && !SkillGapAuthorization::canFinalSubmitAssessment(auth()->user(), $assessment)) {
+                abort(403);
+            }
+
+            if (!$submit && !SkillGapAuthorization::canSaveDraftAssessment(auth()->user(), $assessment)) {
+                abort(403);
+            }
         } else {
             $this->authorize('create', SkillGapAssessment::class);
+
+            if ($submit && !SkillGapAuthorization::canFinalSubmitAssessment(auth()->user())) {
+                abort(403);
+            }
+
+            if (!$submit && !SkillGapAuthorization::canSaveDraftAssessment(auth()->user())) {
+                abort(403);
+            }
         }
 
         $this->validate([
@@ -1365,6 +1416,8 @@ class SkillGapAssessmentForm extends Component
             'canEditEmployeeDetails'   => $this->canEditEmployeeDetails,
             'canEditEmployeePhoto'     => $this->canEditEmployeePhoto,
             'canViewPdf'               => $this->canViewPdf,
+            'canSaveDraft'             => $this->canSaveDraft,
+            'canFinalSubmit'           => $this->canFinalSubmit,
             'isFormLocked'             => $this->isFormLocked,
             'assessmentStatus'         => $this->assessmentStatus,
             'canEditAsSuperAdmin'      => $this->canEditAsSuperAdmin,

@@ -27,7 +27,7 @@ return [
             'pages' => true,
             'widgets' => true,
             'resources' => true,
-            'custom_permissions' => false,
+            'custom_permissions' => true,
         ],
     ],
 
@@ -232,7 +232,11 @@ return [
     |
     */
 
-    'custom_permissions' => [],
+    'custom_permissions' => [
+        'ViewPdf:SkillGapAssessment' => 'Print / PDF',
+        'SaveDraft:SkillGapAssessment' => 'Save Draft',
+        'FinalSubmit:SkillGapAssessment' => 'Final Submit',
+    ],
 
     /*
     |--------------------------------------------------------------------------

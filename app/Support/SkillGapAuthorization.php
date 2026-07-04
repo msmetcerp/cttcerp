@@ -201,7 +201,78 @@ class SkillGapAuthorization
 
     public static function canViewAssessmentPdf(?User $user, ?SkillGapAssessment $assessment = null): bool
     {
-        return self::isSuperAdmin($user);
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        if (self::hasShieldPermission($user, 'ViewPdf:SkillGapAssessment')) {
+            return true;
+        }
+
+        if ($assessment && self::canViewAssessment($user, $assessment)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    public static function canSaveDraftAssessment(?User $user, ?SkillGapAssessment $assessment = null): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        if (self::hasShieldPermission($user, 'SaveDraft:SkillGapAssessment')) {
+            return true;
+        }
+
+        if ($assessment) {
+            return self::canModifyAssessment($user, $assessment);
+        }
+
+        return self::canAssess($user);
+    }
+
+    public static function canFinalSubmitAssessment(?User $user, ?SkillGapAssessment $assessment = null): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        if (self::hasShieldPermission($user, 'FinalSubmit:SkillGapAssessment')) {
+            return true;
+        }
+
+        if ($assessment) {
+            return self::canModifyAssessment($user, $assessment);
+        }
+
+        return self::canAssess($user);
+    }
+
+    public static function canDeleteAssessment(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        return self::hasShieldPermission($user, 'Delete:SkillGapAssessment');
     }
 
     public static function canEditVendorEmployeeDetails(?User $user): bool

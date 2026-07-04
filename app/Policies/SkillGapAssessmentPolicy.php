@@ -41,12 +41,12 @@ class SkillGapAssessmentPolicy
 
     public function delete(AuthUser $authUser, SkillGapAssessment $skillGapAssessment): bool
     {
-        return SkillGapAuthorization::isSuperAdmin($authUser);
+        return SkillGapAuthorization::canDeleteAssessment($authUser);
     }
 
     public function deleteAny(AuthUser $authUser): bool
     {
-        return SkillGapAuthorization::isSuperAdmin($authUser);
+        return SkillGapAuthorization::canDeleteAssessment($authUser);
     }
 
     public function restore(AuthUser $authUser, SkillGapAssessment $skillGapAssessment): bool

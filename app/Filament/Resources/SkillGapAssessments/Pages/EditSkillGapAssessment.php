@@ -39,7 +39,7 @@ class EditSkillGapAssessment extends Page
                 ->visible(fn () => SkillGapAuthorization::canViewAssessmentPdf(auth()->user(), $this->record)),
             DeleteAction::make()
                 ->record($this->record)
-                ->visible(fn () => SkillGapAuthorization::isSuperAdmin(auth()->user()))
+                ->visible(fn () => auth()->user()?->can('delete', $this->record) ?? false)
                 ->successRedirectUrl(SkillGapAssessmentResource::getUrl('index')),
         ];
     }

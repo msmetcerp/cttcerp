@@ -164,7 +164,7 @@ class SkillGapAssessmentsTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        ->visible(fn () => SkillGapAuthorization::isSuperAdmin(auth()->user())),
+                        ->visible(fn () => SkillGapAuthorization::canDeleteAssessment(auth()->user())),
                 ]),
             ]);
     }

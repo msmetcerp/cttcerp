@@ -2190,14 +2190,18 @@
     @if(!empty($groupedCriteria))
     <div class="sga-submit-bar">
         @if(empty($isFormLocked))
+            @if($canSaveDraft)
             <button type="button" wire:click="openReview('draft')" class="sga-btn-draft" wire:loading.attr="disabled" wire:target="openReview">
                 <span wire:loading.remove wire:target="openReview">Save Draft</span>
                 <span wire:loading wire:target="openReview">Loading...</span>
             </button>
+            @endif
+            @if($canFinalSubmit)
             <button type="button" wire:click="openReview('submit')" class="sga-btn-save" wire:loading.attr="disabled" wire:target="openReview">
                 <span wire:loading.remove wire:target="openReview">Final Submit</span>
                 <span wire:loading wire:target="openReview">Loading...</span>
             </button>
+            @endif
         @endif
 
         @if($recordId && $canViewPdf)

@@ -2,15 +2,23 @@
 
 namespace App\Filament\Resources\SkillGapAssessments\Pages;
 
+use App\Exports\SkillGapCompetencyMarksResultExport;
+use App\Exports\SkillGapCompetencyMarksTemplateExport;
 use App\Filament\Pages\MyAssessmentQueue;
 use App\Filament\Resources\SkillGapAssessments\SkillGapAssessmentResource;
+use App\Imports\SkillGapCompetencyMarksImport;
 use App\Models\SkillGapAssessment;
 use App\Support\SkillGapAuthorization;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
+use Filament\Forms\Components\FileUpload;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Storage;
+use Maatwebsite\Excel\Facades\Excel;
 
 class ListSkillGapAssessments extends ListRecords
 {
@@ -77,8 +85,108 @@ class ListSkillGapAssessments extends ListRecords
                 ->url(MyAssessmentQueue::getUrl())
                 ->visible(fn () => !SkillGapAuthorization::isSuperAdmin(auth()->user())
                     && SkillGapAuthorization::hasAssignedAssessments(auth()->user())),
-            CreateAction::make()
-                ->visible(fn () => SkillGapAuthorization::isSuperAdmin(auth()->user())),
+            ActionGroup::make([
+                CreateAction::make()
+                    ->label('New skill gap assessment'),
+                Action::make('downloadCompetencyMarksTemplate')
+                    ->label('Download Marks Template')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->action(fn () => Excel::download(
+                        new SkillGapCompetencyMarksTemplateExport(),
+                        'skill-gap-competency-marks-template.xlsx'
+                    )),
+                Action::make('bulkMarkUpload')
+                    ->label('Bulk Mark Upload')
+                    ->icon('heroicon-o-arrow-up-tray')
+                    ->modalHeading('Bulk upload competency marks')
+                    ->modalDescription('Upload an Excel file with columns: employee_id, marks. Marks must be between 0 and 100. Each row updates the latest assessment for that employee and sets the competency evaluation automatically.')
+                    ->schema([
+                        FileUpload::make('file')
+                            ->label('Excel file')
+                            ->disk('local')
+                            ->directory('skill-gap-mark-imports')
+                            ->acceptedFileTypes([
+                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                'application/vnd.ms-excel',
+                                'text/csv',
+                                'text/plain',
+                            ])
+                            ->required()
+                            ->maxSize(10240),
+                    ])
+                    ->action(function (array $data) {
+                        $path = Storage::disk('local')->path($data['file']);
+
+                        $import = new SkillGapCompetencyMarksImport();
+
+                        try {
+                            Excel::import($import, $path);
+                        } catch (\Throwable $exception) {
+                            Storage::disk('local')->delete($data['file']);
+
+                            Notification::make()
+                                ->title('Upload failed')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return null;
+                        }
+
+                        Storage::disk('local')->delete($data['file']);
+
+                        $body = "Updated: {$import->updated}, Unchanged: {$import->unchanged}, Skipped: {$import->skipped}.";
+
+                        if ($import->notFound !== []) {
+                            $count = count($import->notFound);
+                            $body .= "\n\nNot found ({$count}):\n" . implode("\n", array_slice($import->notFound, 0, 10));
+
+                            if ($count > 10) {
+                                $body .= "\n...and " . ($count - 10) . ' more.';
+                            }
+                        }
+
+                        if ($import->errors !== []) {
+                            $body .= "\n\nIssues:\n" . implode("\n", array_slice($import->errors, 0, 10));
+
+                            if (count($import->errors) > 10) {
+                                $body .= "\n...and " . (count($import->errors) - 10) . ' more.';
+                            }
+                        }
+
+                        $body .= "\n\nA result Excel file is downloading with the upload status for each row.";
+
+                        $hasIssues = $import->notFound !== [] || $import->errors !== [];
+
+                        $notification = Notification::make()
+                            ->title($hasIssues ? 'Upload completed with issues' : 'Competency marks updated')
+                            ->body($body);
+
+                        if ($hasIssues) {
+                            $notification->warning()->persistent();
+                        } else {
+                            $notification->success();
+                        }
+
+                        $notification->send();
+
+                        return Excel::download(
+                            new SkillGapCompetencyMarksResultExport($import->results),
+                            'skill-gap-marks-upload-result-' . now()->format('Y-m-d_His') . '.xlsx'
+                        );
+                    }),
+            ])
+                ->label('Actions')
+                ->icon('heroicon-m-chevron-down')
+                ->iconPosition('after')
+                ->button()
+                ->color('primary')
+                ->visible(fn () => $this->canBulkUploadMarks()),
         ];
+    }
+
+    protected function canBulkUploadMarks(): bool
+    {
+        return SkillGapAuthorization::isSuperAdmin(auth()->user());
     }
 }

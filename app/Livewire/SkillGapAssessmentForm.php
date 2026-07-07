@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Support\JobRoleCriteriaOrdering;
+use App\Support\SkillGapAssessmentChangeLogger;
 use App\Support\SkillGapAssessmentReportBuilder;
 use App\Support\SkillGapAuthorization;
 use App\Models\JobRole;
@@ -162,11 +163,17 @@ class SkillGapAssessmentForm extends Component
         if ($this->recordId) {
             $assessment = SkillGapAssessment::with(['criteria', 'assessor'])->findOrFail($this->recordId);
 
-            if ($assessment->isSubmitted() && !SkillGapAuthorization::isSuperAdmin(auth()->user())) {
-                $this->authorize('view', $assessment);
-            } else {
-                $this->authorize('update', $assessment);
+            if (!SkillGapAuthorization::canViewAssessment(auth()->user(), $assessment)) {
+                abort(403);
             }
+
+            if (SkillGapAuthorization::canModifyAssessment(auth()->user(), $assessment)) {
+                $this->authorize('update', $assessment);
+            } else {
+                $this->authorize('view', $assessment);
+            }
+
+            SkillGapAssessmentChangeLogger::logAccess($assessment, auth()->user());
 
             $linkedAssignment = VendorSkillGapAssignment::query()
                 ->where('skill_gap_assessment_id', $assessment->id)
@@ -247,7 +254,11 @@ class SkillGapAssessmentForm extends Component
             return true;
         }
 
-        session()->flash('error', 'This assessment has been submitted and cannot be edited.');
+        if ($this->isViewOnly) {
+            session()->flash('error', 'This assessment was done by another assessor. You can only view it.');
+        } else {
+            session()->flash('error', 'This assessment has been submitted and cannot be edited.');
+        }
 
         return false;
     }
@@ -1226,8 +1237,43 @@ class SkillGapAssessmentForm extends Component
             return false;
         }
 
-        return $assessment->isSubmitted()
-            && !SkillGapAuthorization::isSuperAdmin(auth()->user());
+        if ($assessment->isSubmitted() && !SkillGapAuthorization::isSuperAdmin(auth()->user())) {
+            return true;
+        }
+
+        return !SkillGapAuthorization::canModifyAssessment(auth()->user(), $assessment);
+    }
+
+    public function getIsViewOnlyProperty(): bool
+    {
+        if (!$this->recordId) {
+            return false;
+        }
+
+        $assessment = SkillGapAssessment::find($this->recordId);
+
+        if (!$assessment || !SkillGapAuthorization::canViewAssessment(auth()->user(), $assessment)) {
+            return false;
+        }
+
+        return !SkillGapAuthorization::canModifyAssessment(auth()->user(), $assessment);
+    }
+
+    public function getIsAdminEditingOthersProperty(): bool
+    {
+        if (!$this->recordId) {
+            return false;
+        }
+
+        $user = auth()->user();
+        $assessment = SkillGapAssessment::with('assessor')->find($this->recordId);
+
+        if (!$assessment || !SkillGapAuthorization::isSuperAdmin($user)) {
+            return false;
+        }
+
+        return $assessment->assessor_id !== null
+            && (int) $assessment->assessor_id !== (int) $user->id;
     }
 
     public function getCanEditAsSuperAdminProperty(): bool
@@ -1288,8 +1334,15 @@ class SkillGapAssessmentForm extends Component
         }
 
         $assessmentId = null;
+        $isSuperAdmin = SkillGapAuthorization::isSuperAdmin(auth()->user());
+        $before = [];
 
-        DB::transaction(function () use (&$assessmentId, $submit) {
+        if ($this->recordId) {
+            $existing = SkillGapAssessment::with('assessor')->findOrFail($this->recordId);
+            $before = $existing->only(SkillGapAssessmentChangeLogger::TRACKED_FIELDS);
+        }
+
+        DB::transaction(function () use (&$assessmentId, $submit, $isSuperAdmin, $before) {
             if ($this->employee && $this->canEditEmployeeDetails) {
                 $this->employee->update([
                     'employee_ref_no' => $this->empRefNo,
@@ -1314,7 +1367,6 @@ class SkillGapAssessmentForm extends Component
                 'job_role_id' => $this->selectedJobRoleId,
                 'company_bp_name' => $this->companyBpName,
                 'assessment_date' => $this->assessmentDate,
-                'assessor_id' => auth()->id(),
                 'strength_observed' => $this->strengthObserved,
                 'area_of_improvement' => $this->areaOfImprovement,
                 'overall_competency' => $this->overallCompetency,
@@ -1332,13 +1384,18 @@ class SkillGapAssessmentForm extends Component
                 'submitted_at' => $submit ? now() : null,
             ];
 
+            if (!$this->recordId || !$isSuperAdmin) {
+                $data['assessor_id'] = auth()->id();
+            }
+
             if ($this->recordId) {
-                $assessment = SkillGapAssessment::findOrFail($this->recordId);
+                $assessment = SkillGapAssessment::with('assessor')->findOrFail($this->recordId);
                 $assessment->update($data);
                 SkillGapAssessmentCriteria::where('skill_gap_assessment_id', $this->recordId)->delete();
             } else {
                 $assessment = SkillGapAssessment::create($data);
                 $this->recordId = $assessment->id;
+                SkillGapAssessmentChangeLogger::logCreated($assessment, auth()->user());
             }
 
             foreach ($this->criteriaRows as $rowIndex => $row) {
@@ -1349,6 +1406,15 @@ class SkillGapAssessmentForm extends Component
                     'assessment_criteria_id' => $row['criteria_id'],
                     'marks_secured' => $marks !== '' ? (int) $marks : 0,
                 ]);
+            }
+
+            $assessment->refresh();
+            $after = $assessment->only(SkillGapAssessmentChangeLogger::TRACKED_FIELDS);
+
+            if ($this->recordId && $before !== []) {
+                SkillGapAssessmentChangeLogger::logSave($assessment, auth()->user(), $before, $after, $submit);
+            } elseif ($submit) {
+                SkillGapAssessmentChangeLogger::logSave($assessment, auth()->user(), [], $after, true);
             }
 
             $assessmentId = $assessment->id;
@@ -1410,6 +1476,10 @@ class SkillGapAssessmentForm extends Component
 
         $companyBpVendorId = $this->employee?->vendor_id ?? $this->vendorId;
 
+        $assessment = $this->recordId
+            ? SkillGapAssessment::with('assessor')->find($this->recordId)
+            : null;
+
         return view('livewire.skill-gap-assessment-form', [
             'selectedJobRoleName'      => $selectedJobRoleName,
             'companyBpVendorId'        => $companyBpVendorId,
@@ -1419,8 +1489,14 @@ class SkillGapAssessmentForm extends Component
             'canSaveDraft'             => $this->canSaveDraft,
             'canFinalSubmit'           => $this->canFinalSubmit,
             'isFormLocked'             => $this->isFormLocked,
+            'isViewOnly'               => $this->isViewOnly,
+            'isAdminEditingOthers'     => $this->isAdminEditingOthers,
             'assessmentStatus'         => $this->assessmentStatus,
             'canEditAsSuperAdmin'      => $this->canEditAsSuperAdmin,
+            'assessorName'             => $assessment?->assessor?->name,
+            'changesLog'               => $assessment
+                ? SkillGapAssessmentChangeLogger::entries($assessment)
+                : [],
         ]);
     }
 }

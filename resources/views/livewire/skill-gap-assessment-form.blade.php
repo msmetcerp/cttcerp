@@ -1123,6 +1123,58 @@
     font-size: 12px;
     font-weight: bold;
 }
+.sga-wrapper .sga-viewonly-banner {
+    background: #e2e3e5;
+    border: 2px solid #6c757d;
+    color: #383d41;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+.sga-wrapper .sga-changes-log {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    padding: 12px 14px;
+    margin: 16px 0;
+    max-width: 900px;
+    margin-left: auto;
+    margin-right: auto;
+}
+.sga-wrapper .sga-changes-log h4 {
+    margin: 0 0 10px 0;
+    font-size: 13px;
+    color: #1a3c8f;
+    font-weight: bold;
+}
+.sga-wrapper .sga-changes-log-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+}
+.sga-wrapper .sga-changes-log-table th,
+.sga-wrapper .sga-changes-log-table td {
+    border: 1px solid #dee2e6;
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+}
+.sga-wrapper .sga-changes-log-table th {
+    background: #e9ecef;
+    font-weight: bold;
+}
+.sga-wrapper .sga-changes-log-table .sga-log-admin {
+    color: #856404;
+    font-weight: bold;
+}
+.sga-wrapper .sga-changes-log-changes {
+    margin: 4px 0 0 0;
+    padding-left: 16px;
+    font-size: 10px;
+    color: #555;
+}
 .sga-wrapper.sga-form-locked .sga-form-container input:not([type="hidden"]),
 .sga-wrapper.sga-form-locked .sga-form-container select,
 .sga-wrapper.sga-form-locked .sga-form-container textarea,
@@ -1558,9 +1610,22 @@
 
     <div class="sga-print-body {{ !empty($isFormLocked) ? 'sga-form-locked' : '' }}">
 
-    @if(!empty($isFormLocked))
+    @if(!empty($isViewOnly))
+        <div class="sga-viewonly-banner sga-no-print">
+            <strong>View only.</strong>
+            This assessment was completed by
+            <strong>{{ $assessorName ?? 'another assessor' }}</strong>.
+            You can review it but cannot edit or submit.
+        </div>
+    @elseif(!empty($isFormLocked))
         <div class="sga-submitted-banner sga-no-print">
             This assessment has been submitted and cannot be edited.
+        </div>
+    @elseif(!empty($isAdminEditingOthers))
+        <div class="sga-role-warning sga-no-print">
+            <strong>Super admin:</strong> You are editing an assessment assessed by
+            <strong>{{ $assessorName ?? 'another user' }}</strong>.
+            Changes are recorded in the activity log. The original assessor will not be changed.
         </div>
     @elseif($assessmentStatus === 'submitted' && !empty($canEditAsSuperAdmin))
         <div class="sga-role-warning sga-no-print">
@@ -2187,6 +2252,53 @@
     </div>
 
     {{-- Submit Button --}}
+    @if($recordId && !empty($changesLog))
+    <div class="sga-changes-log sga-no-print">
+        <h4>Activity Log</h4>
+        <table class="sga-changes-log-table">
+            <thead>
+                <tr>
+                    <th>Date &amp; time</th>
+                    <th>User</th>
+                    <th>Action</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach(array_reverse($changesLog) as $entry)
+                <tr>
+                    <td>{{ isset($entry['at']) ? \Carbon\Carbon::parse($entry['at'])->format('d-m-Y H:i') : '—' }}</td>
+                    <td>{{ $entry['user_name'] ?? '—' }}</td>
+                    <td>
+                        <span @class(['sga-log-admin' => !empty($entry['admin_override'])])>
+                            {{ \App\Support\SkillGapAssessmentChangeLogger::actionLabel($entry['action'] ?? '') }}
+                        </span>
+                    </td>
+                    <td>
+                        {{ $entry['note'] ?? '' }}
+                        @if(!empty($entry['original_assessor_name']))
+                            <br><small>Assessor: {{ $entry['original_assessor_name'] }}</small>
+                        @endif
+                        @if(!empty($entry['changes']))
+                            <ul class="sga-changes-log-changes">
+                                @foreach($entry['changes'] as $field => $change)
+                                <li>
+                                    <strong>{{ \App\Support\SkillGapAssessmentChangeLogger::fieldLabel($field) }}:</strong>
+                                    {{ \Illuminate\Support\Str::limit((string) ($change['from'] ?? '—'), 80) }}
+                                    →
+                                    {{ \Illuminate\Support\Str::limit((string) ($change['to'] ?? '—'), 80) }}
+                                </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    @endif
+
     @if(!empty($groupedCriteria))
     <div class="sga-submit-bar">
         @if(empty($isFormLocked))

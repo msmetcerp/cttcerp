@@ -230,12 +230,12 @@ class SkillGapAuthorization
             return true;
         }
 
-        if (self::hasShieldPermission($user, 'SaveDraft:SkillGapAssessment')) {
-            return true;
-        }
-
         if ($assessment) {
             return self::canModifyAssessment($user, $assessment);
+        }
+
+        if (self::hasShieldPermission($user, 'SaveDraft:SkillGapAssessment')) {
+            return true;
         }
 
         return self::canAssess($user);
@@ -251,12 +251,12 @@ class SkillGapAuthorization
             return true;
         }
 
-        if (self::hasShieldPermission($user, 'FinalSubmit:SkillGapAssessment')) {
-            return true;
-        }
-
         if ($assessment) {
             return self::canModifyAssessment($user, $assessment);
+        }
+
+        if (self::hasShieldPermission($user, 'FinalSubmit:SkillGapAssessment')) {
+            return true;
         }
 
         return self::canAssess($user);
@@ -354,17 +354,27 @@ class SkillGapAuthorization
             return true;
         }
 
-        $canUpdate = $user->can('Update:SkillGapAssessment')
-            || self::isNominatedAssessor($user)
-            || self::isNominatedFaculty($user)
-            || self::hasAssignedAssessments($user);
+        if ($assessment->assessor_id === null) {
+            return VendorSkillGapAssignment::query()
+                ->where('assessor_id', $user->id)
+                ->where(function ($query) use ($assessment) {
+                    $query->where('skill_gap_assessment_id', $assessment->id)
+                        ->orWhere('vendor_employee_id', $assessment->vendor_employee_id);
+                })
+                ->exists();
+        }
 
-        if (!$canUpdate) {
+        return (int) $assessment->assessor_id === (int) $user->id;
+    }
+
+    public static function isAssessmentOwner(?User $user, SkillGapAssessment $assessment): bool
+    {
+        if (!$user) {
             return false;
         }
 
         if ($assessment->assessor_id === null) {
-            return true;
+            return false;
         }
 
         return (int) $assessment->assessor_id === (int) $user->id;

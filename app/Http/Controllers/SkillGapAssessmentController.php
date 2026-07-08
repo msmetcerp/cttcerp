@@ -21,8 +21,9 @@ class SkillGapAssessmentController extends Controller
 
         $pdf = null;
         $scale = 1.0;
+        $minScale = 0.55;
 
-        for ($attempt = 0; $attempt < 12; $attempt++) {
+        for ($attempt = 0; $attempt < 20; $attempt++) {
             $data['type'] = SkillGapAssessmentReportBuilder::typographyForRowCount($rowCount, $scale);
 
             $pdf = Pdf::loadView('pdf.skill-gap-assessment', $data)
@@ -37,7 +38,11 @@ class SkillGapAssessmentController extends Controller
                 break;
             }
 
-            $scale -= 0.08;
+            if ($scale <= $minScale) {
+                break;
+            }
+
+            $scale -= 0.03;
         }
 
         $filename = 'skill-gap-assessment-' . $skillGapAssessment->id . '.pdf';

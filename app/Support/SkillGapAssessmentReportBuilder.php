@@ -78,51 +78,72 @@ class SkillGapAssessmentReportBuilder
     }
 
     /**
-     * Font sizes in pt — converted from the form's px values (×0.75).
+     * Font sizes in pt — criteria table scales with row count; summary/remarks stay readable.
      */
     public static function typographyForRowCount(int $rowCount, float $scaleMultiplier = 1.0): array
     {
         $baseScale = match (true) {
-            $rowCount <= 12 => 0.96,
-            $rowCount <= 16 => 0.90,
-            $rowCount <= 20 => 0.84,
-            $rowCount <= 26 => 0.78,
-            default => 0.72,
+            $rowCount <= 12 => 1.0,
+            $rowCount <= 16 => 0.94,
+            $rowCount <= 20 => 0.88,
+            $rowCount <= 26 => 0.82,
+            default => 0.76,
         };
 
-        $scale = max(0.38, min(1.0, $baseScale * $scaleMultiplier));
+        $scale = max(0.55, min(1.05, $baseScale * $scaleMultiplier));
 
         $cellPad = match (true) {
-            $scale >= 0.92 => '3px 5px',
-            $scale >= 0.82 => '2px 4px',
+            $scale >= 0.92 => '2px 4px',
+            $scale >= 0.82 => '2px 3px',
             default => '1px 3px',
         };
 
-        $lineHeight = $scale >= 0.85 ? '1.3' : '1.2';
+        $tablePad = match (true) {
+            $scale >= 0.88 => '2px 3px',
+            default => '1px 2px',
+        };
 
-        $empRowH = (int) max(20, round(24 * $scale));
-        $photoW = (int) max(68, round(78 * $scale));
-        $photoH = (int) round($empRowH * 6);
-        $photoColW = $photoW + 2;
+        $lineHeight = $scale >= 0.85 ? '1.28' : '1.2';
+
+        // Passport-style photo — tall enough to use the 6-row employee block height.
+        $photoW = 58;
+        $photoH = 80;
+        $photoColPct = 8;
+
+        $table = max(4.8, round(7.2 * $scale, 2));
+        $skillCategory = 8;
+        $specificSkill = 6;
+        $numColBody = 9;
+        $body = max(5.5, round(8.2 * $scale, 2));
+        // Unified employee-details text size for labels and values.
+        $empField = max(7.5, round(8.5 * $scale, 2));
+        $summary = max(5.0, round(6.5 * $scale, 2));
 
         return [
             'scale' => round($scale, 3),
-            'body' => round(8.25 * $scale, 2),
-            'table' => round(7.5 * $scale, 2),
-            'label' => round(7.5 * $scale, 2),
-            'h1' => round(18 * $scale, 2),
-            'h2' => round(12 * $scale, 2),
-            'h3' => round(15 * $scale, 2),
-            'section' => round(9 * $scale, 2),
-            'empTitle' => round(9.75 * $scale, 2),
-            'docNum' => round(10.5 * $scale, 2),
-            'small' => round(6.75 * $scale, 2),
+            'body' => $body,
+            'table' => $table,
+            'skillCategory' => $skillCategory,
+            'specificSkill' => $specificSkill,
+            'numColBody' => $numColBody,
+            'label' => max(7.0, round(8.5 * $scale, 2)),
+            'empField' => $empField,
+            'summary' => $summary,
+            'h1' => round(17 * $scale, 2),
+            'h2' => round(11.5 * $scale, 2),
+            'h3' => round(14 * $scale, 2),
+            'section' => max(8.5, round(9.5 * $scale, 2)),
+            'empTitle' => max(8.5, round(10.0 * $scale, 2)),
+            'docNum' => max(9.0, round(10.5 * $scale, 2)),
+            'small' => max(6.5, round(7.5 * $scale, 2)),
+            'footer' => max(6.0, round(7.0 * $scale, 2)),
             'cellPad' => $cellPad,
+            'tablePad' => $tablePad,
             'lineHeight' => $lineHeight,
-            'logoMaxH' => (int) round(55 * $scale),
+            'logoMaxH' => (int) round(48 * $scale),
             'photoW' => $photoW,
             'photoH' => $photoH,
-            'photoColW' => $photoColW,
+            'photoColPct' => $photoColPct,
         ];
     }
 

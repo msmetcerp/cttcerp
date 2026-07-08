@@ -514,6 +514,7 @@
     border-color: #0f2a6b;
 }
 .sga-wrapper .sga-bottom-row .sga-label-cell.sga-label-with-info {
+    display: flex;
     gap: 6px;
     align-items: center;
 }
@@ -973,6 +974,9 @@
     flex-shrink: 0;
     display: flex;
     align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.2;
 }
 .sga-wrapper .sga-training-fields {
     flex: 1;
@@ -984,8 +988,9 @@
     padding: 4px 8px;
     border-right: 1px solid #1a3c8f;
     display: flex;
-    align-items: flex-start;
-    gap: 6px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
     font-size: 10px;
     min-width: 0;
 }
@@ -997,7 +1002,7 @@
     white-space: nowrap;
     margin: 0;
     flex-shrink: 0;
-    padding-top: 4px;
+    padding-top: 0;
 }
 .sga-wrapper .sga-training-input-wrap {
     flex: 1;

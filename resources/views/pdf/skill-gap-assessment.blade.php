@@ -4,11 +4,16 @@
     <meta charset="utf-8">
     <title>Skill Gap Analysis Report</title>
     <style>
-        @page { margin: 3mm 4mm; size: A4 portrait; }
+        @page { margin: 0; size: A4 portrait; }
+
+        html, body {
+            width: 100%;
+            margin: 0;
+            padding: 0;
+        }
 
         * {
             box-sizing: border-box;
-            font-family: 'DejaVu Sans', sans-serif;
         }
 
         body {
@@ -16,18 +21,39 @@
             font-size: {{ $type['body'] }}pt;
             line-height: {{ $type['lineHeight'] }};
             color: #111;
-            margin: 0;
+        }
+
+        table { border-collapse: collapse; width: 100%; }
+
+        .sga-page-margin {
+            width: 100%;
+            border: none;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+        .sga-page-margin > tbody > tr > td {
+            padding: 18px 18px 18px 18px;
+            vertical-align: top;
+            border: none;
+        }
+
+        .sga-doc-frame {
+            width: 100%;
+            border: 2px solid #1a3c8f;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+        .sga-doc-frame > tbody > tr > td {
             padding: 0;
+            vertical-align: top;
+            border: none;
         }
 
         table, td, th, tr, div, span, p, label, strong, b, h1, h2, h3 {
             font-family: 'DejaVu Sans', sans-serif;
         }
 
-        table { border-collapse: collapse; width: 100%; }
-
         .sga-doc {
-            border: 2px solid #1a3c8f;
             width: 100%;
             background: #fff;
         }
@@ -44,7 +70,7 @@
             border-top: none;
             border-left: none;
             border-right: none;
-            padding: 4px 6px;
+            padding: 2px 5px;
         }
         .sga-header td:first-child { border-left: none; }
         .sga-header td:last-child { border-right: none; }
@@ -59,15 +85,15 @@
         .sga-header .center { text-align: center; border-left: none; border-right: none; }
         .sga-header h1 {
             margin: 0; padding: 0; font-size: {{ $type['h1'] }}pt;
-            font-weight: bold; color: #1a3c8f; line-height: 1.25;
+            font-weight: bold; color: #1a3c8f; line-height: 1.15;
         }
         .sga-header h2 {
             margin: 0; padding: 0; font-size: {{ $type['h2'] }}pt;
-            font-weight: bold; color: #1a3c8f; line-height: 1.25;
+            font-weight: bold; color: #1a3c8f; line-height: 1.1;
         }
         .sga-header h3 {
             margin: 0; padding: 0; font-size: {{ $type['h3'] }}pt;
-            font-weight: bold; color: #1a3c8f; line-height: 1.25;
+            font-weight: bold; color: #1a3c8f; line-height: 1.15;
         }
 
         /* Section title row */
@@ -86,7 +112,7 @@
             background: #fff3cd;
             padding: 3px 8px;
             font-weight: bold;
-            font-size: {{ $type['body'] }}pt;
+            font-size: {{ $type['empField'] }}pt;
             border: 1px solid #1a3c8f;
             border-bottom: none;
         }
@@ -100,40 +126,51 @@
         .sga-emp-grid { table-layout: fixed; }
         .sga-emp-grid td {
             padding: {{ $type['cellPad'] }};
-            vertical-align: middle;
-            font-size: {{ $type['body'] }}pt;
+            vertical-align: top;
+            font-size: {{ $type['empField'] }}pt;
         }
         .sga-emp-grid .emp-field {
-            display: table;
             width: 100%;
-            table-layout: fixed;
         }
         .sga-emp-grid .emp-field .lbl {
             color: #555;
-            font-size: {{ $type['label'] }}pt;
+            font-size: {{ $type['empField'] }}pt;
             font-weight: bold;
-            display: table-cell;
-            width: 42%;
-            vertical-align: top;
+            display: block;
             line-height: 1.2;
-            padding-right: 4px;
+            margin: 0 0 1px 0;
         }
         .sga-emp-grid .emp-field .val {
             font-weight: bold;
             color: #111;
-            font-size: {{ $type['body'] }}pt;
-            display: table-cell;
-            vertical-align: top;
-            line-height: 1.2;
+            font-size: {{ $type['empField'] }}pt;
+            display: block;
+            line-height: 1.25;
             word-wrap: break-word;
+            margin: 0;
         }
         .sga-photo-cell {
-            width: {{ $type['photoColW'] }}px;
-            max-width: {{ $type['photoColW'] }}px;
+            width: {{ $type['photoColPct'] }}%;
+            text-align: right;
+            vertical-align: top;
+            background: #fff;
+            padding: 1px 2px 1px 0 !important;
+        }
+        .sga-photo-frame {
+            width: {{ $type['photoW'] }}px;
+            margin-left: auto;
+            margin-right: 0;
+            border-collapse: collapse;
+            border: 1px solid #1a3c8f;
+            background: #f8f8f8;
+        }
+        .sga-photo-frame td {
+            width: {{ $type['photoW'] }}px;
+            height: {{ $type['photoH'] }}px;
+            padding: 0;
             text-align: center;
             vertical-align: middle;
-            background: #f8f8f8;
-            padding: 0 !important;
+            border: none;
         }
         .sga-photo-cell img {
             width: {{ $type['photoW'] }}px;
@@ -141,19 +178,27 @@
             height: {{ $type['photoH'] }}px;
             max-height: {{ $type['photoH'] }}px;
             display: block;
-            margin: 0;
+            margin: 0 auto;
+            object-fit: cover;
         }
         .sga-photo-ph {
             width: {{ $type['photoW'] }}px;
             height: {{ $type['photoH'] }}px;
             max-width: {{ $type['photoW'] }}px;
-            background: #e0e0e0;
-            color: #999;
-            font-size: {{ $type['small'] }}pt;
+            background: #e8e8e8;
+            color: #888;
+            font-size: {{ max($type['small'], 6) }}pt;
+            font-weight: bold;
             text-align: center;
-            line-height: {{ $type['photoH'] }}px;
-            margin: 0;
-            border: 1px solid #1a3c8f !important;
+            margin: 0 auto;
+            border: none;
+            display: table;
+        }
+        .sga-photo-ph span {
+            display: table-cell;
+            vertical-align: middle;
+            text-align: center;
+            line-height: 1.2;
         }
 
         /* Criteria table — column widths match the on-screen form ratios */
@@ -164,19 +209,21 @@
         }
         .sga-table th {
             background: #fff3cd;
-            padding: {{ $type['cellPad'] }};
+            padding: {{ $type['tablePad'] }};
             text-align: center;
             font-weight: bold;
             font-size: {{ $type['table'] }}pt;
             color: #222;
             vertical-align: middle;
+            line-height: 1.15;
         }
         .sga-table td {
-            padding: {{ $type['cellPad'] }};
-            vertical-align: middle;
+            padding: {{ $type['tablePad'] }};
+            vertical-align: top;
             color: #111;
             font-size: {{ $type['table'] }}pt;
             word-wrap: break-word;
+            line-height: 1.12;
         }
         .sga-slno-cell {
             background: #fff3cd;
@@ -184,24 +231,28 @@
             font-weight: bold;
             vertical-align: middle;
         }
-        .sga-cat-cell {
+        .sga-table td.sga-cat-cell {
             background: #fff;
             text-align: center;
             font-weight: bold;
             color: #1a3c8f;
             vertical-align: middle;
+            font-size: {{ $type['skillCategory'] }}pt !important;
+            line-height: 1.2;
         }
         .sga-merged-cell {
             text-align: center;
             vertical-align: middle;
         }
-        .sga-skill-cell {
-            vertical-align: middle;
+        .sga-table td.sga-skill-cell {
+            vertical-align: top;
             text-align: left;
             word-wrap: break-word;
+            font-size: {{ $type['specificSkill'] }}pt !important;
+            line-height: 1.2;
         }
         .sga-desc-cell {
-            vertical-align: middle;
+            vertical-align: top;
             text-align: left;
             word-wrap: break-word;
             word-break: break-word;
@@ -209,6 +260,14 @@
         .sga-table td.sga-num-cell {
             vertical-align: middle;
             text-align: center;
+            font-weight: bold;
+            font-size: {{ $type['table'] }}pt;
+        }
+        .sga-table td.sga-num-cell.col-marks,
+        .sga-table td.sga-num-cell.col-pass,
+        .sga-table td.sga-num-cell.col-secure,
+        .sga-table td.sga-num-cell.col-gap {
+            font-size: {{ $type['numColBody'] }}pt !important;
         }
         .sga-table th.sl-col,
         .sga-table td.sga-slno-cell {
@@ -225,13 +284,11 @@
         }
         .sga-table th.num-col,
         .sga-table th.num-col-secure,
-        .sga-table th.num-col-gap,
-        .sga-table td.sga-num-cell {
+        .sga-table th.num-col-gap {
             text-align: center;
             vertical-align: middle;
             white-space: nowrap;
             padding: 2px 3px;
-            font-size: {{ $type['table'] }}pt;
         }
         .sga-table th.num-col,
         .sga-table th.num-col-gap,
@@ -262,7 +319,12 @@
         }
         .sga-sum-table, .sga-obs-table {
             table-layout: fixed;
+        }
+        .sga-sum-table {
             font-size: {{ $type['table'] }}pt;
+        }
+        .sga-obs-table {
+            font-size: {{ $type['summary'] }}pt;
         }
         .sga-sum-table th, .sga-obs-table th {
             background: #fff3cd;
@@ -270,47 +332,118 @@
             font-weight: bold;
             text-align: center;
         }
-        .sga-sum-table td, .sga-obs-table td {
+        .sga-sum-table th {
+            font-size: {{ $type['table'] }}pt;
+        }
+        .sga-obs-table th {
+            font-size: {{ $type['summary'] }}pt;
+        }
+        .sga-sum-table td {
             padding: {{ $type['cellPad'] }};
             vertical-align: middle;
+            line-height: 1.15;
+            font-size: {{ $type['table'] }}pt;
         }
-        .sga-sum-table .total td { font-weight: bold; background: #f5f5f5; }
-        .sga-obs-table label { font-weight: bold; color: #222; }
+        .sga-obs-table td {
+            padding: {{ $type['cellPad'] }};
+            vertical-align: top;
+            line-height: 1.3;
+            font-size: {{ $type['summary'] }}pt;
+        }
+        .sga-sum-table .total td { font-weight: bold; background: #f5f5f5; font-size: 7pt; text-align: center; }
+        .sga-obs-table label { font-weight: bold; color: #222; font-size: {{ $type['summary'] }}pt; }
+        .sga-obs-table .obs-val {
+            font-size: {{ $type['summary'] }}pt;
+            line-height: 1.3;
+            font-weight: normal;
+        }
 
         /* Training */
+        .sga-training {
+            table-layout: fixed;
+            width: 100%;
+        }
         .sga-training td {
             padding: {{ $type['cellPad'] }} 6px;
             vertical-align: top;
-            font-size: {{ $type['table'] }}pt;
+            line-height: 1.3;
         }
         .sga-training .tni-label {
             background: #fff3cd;
             font-weight: bold;
-            width: 130px;
+            width: 14%;
             vertical-align: middle;
+            text-align: center;
+            font-size: {{ $type['summary'] }}pt;
+            line-height: 1.2;
+            padding: 4px 3px;
+            word-wrap: break-word;
         }
-        .sga-training .tni-field label { font-weight: bold; }
+        .sga-training .tni-field {
+            width: 43%;
+            vertical-align: top;
+        }
+        .sga-training .tni-field label {
+            font-weight: bold;
+            font-size: {{ $type['summary'] }}pt;
+            display: block;
+            margin-bottom: 2px;
+        }
+        .sga-training .tni-content {
+            font-size: {{ $type['summary'] }}pt;
+            line-height: 1.3;
+            font-weight: normal;
+            word-wrap: break-word;
+        }
 
         /* Remarks */
+        .sga-remarks {
+            table-layout: fixed;
+            width: 100%;
+        }
+        .sga-remarks td {
+            padding: {{ $type['cellPad'] }} 6px;
+            vertical-align: top;
+            line-height: 1.3;
+        }
         .sga-remarks .lbl {
             background: #fff3cd;
             font-weight: bold;
-            width: 130px;
+            width: 14%;
+            font-size: {{ $type['summary'] }}pt;
+            vertical-align: middle;
+            line-height: 1.2;
+            padding: 4px 6px;
+            word-wrap: break-word;
+        }
+        .sga-remarks .remarks-val {
+            width: 86%;
+            font-size: {{ $type['summary'] }}pt;
+            font-weight: normal;
+            line-height: 1.3;
+            word-wrap: break-word;
         }
 
         /* Performance scale */
         .sga-perf-scale td {
-            padding: 3px 8px;
+            padding: 4px 8px;
             font-size: {{ $type['small'] }}pt;
             color: #444;
+            line-height: 1.25;
+        }
+        .sga-perf-scale .assessor-id {
+            text-align: right;
+            font-weight: bold;
+            font-size: {{ $type['summary'] }}pt;
+            width: 28%;
         }
 
         /* Footer */
         .sga-footer {
-            margin-top: 6px;
-            font-size: {{ $type['small'] }}pt;
+            margin-top: 4px;
+            font-size: {{ $type['footer'] }}pt;
             color: #444;
-            line-height: 1.4;
+            line-height: 1.3;
         }
         .sga-footer td {
             border: none !important;
@@ -333,6 +466,10 @@
     $jobRoleName = $a->jobRole?->name ?? $e?->jobRole?->name ?? 'N/A';
 @endphp
 
+<table class="sga-page-margin" width="100%" cellpadding="0" cellspacing="0">
+<tr><td>
+<table class="sga-doc-frame" width="100%" cellpadding="0" cellspacing="0" style="border: 2px solid #1a3c8f;">
+<tr><td>
 <div class="sga-doc">
     <table class="sga-header">
         <tr>
@@ -359,7 +496,7 @@
 
     <table class="sga-emp-header">
         <tr>
-            <td style="width:33%;">Document number : &nbsp;<span style="font-size:{{ $t['docNum'] }}pt;">{{ $documentNumber }}</span></td>
+            <td style="width:33%;">Document number : &nbsp;{{ $documentNumber }}</td>
             <td class="title" style="width:34%;">Employee Details</td>
             <td style="width:33%; text-align:right;">Date : &nbsp;{{ $dateStr }}</td>
         </tr>
@@ -367,45 +504,51 @@
 
     <table class="sga-emp-grid">
         <colgroup>
-            <col style="width:35%;">
-            <col style="width:35%;">
-            <col style="width:30%;">
-            <col style="width:{{ $type['photoColW'] }}px;">
+            <col style="width:34%;">
+            <col style="width:33%;">
+            <col style="width:25%;">
+            <col style="width:{{ $type['photoColPct'] }}%;">
         </colgroup>
         <tr>
-            <td><div class="emp-field"><span class="lbl">Employee Ref. No :</span><span class="val">{{ $e?->employee_ref_no ?? 'N/A' }}</span></div></td>
-            <td><div class="emp-field"><span class="lbl">Company / BP Name :</span><span class="val">{{ $companyBp }}</span></div></td>
-            <td><div class="emp-field"><span class="lbl">ID Type :</span><span class="val">{{ $e?->id_type ?? 'N/A' }}</span></div></td>
-            <td rowspan="6" class="sga-photo-cell" width="{{ $type['photoColW'] }}">
-                @if($employeePhotoDataUri)
-                    <img src="{{ $employeePhotoDataUri }}" alt="Photo" width="{{ $type['photoW'] }}" height="{{ $type['photoH'] }}">
-                @else
-                    <div class="sga-photo-ph">No Photo</div>
-                @endif
+            <td><div class="emp-field"><div class="lbl">Employee Ref. No :</div><div class="val">{{ $e?->employee_ref_no ?? 'N/A' }}</div></div></td>
+            <td><div class="emp-field"><div class="lbl">Company / BP Name :</div><div class="val">{{ $companyBp }}</div></div></td>
+            <td><div class="emp-field"><div class="lbl">ID Type :</div><div class="val">{{ $e?->id_type ?? 'N/A' }}</div></div></td>
+            <td rowspan="6" class="sga-photo-cell">
+                <table class="sga-photo-frame" align="right">
+                    <tr>
+                        <td>
+                            @if($employeePhotoDataUri)
+                                <img src="{{ $employeePhotoDataUri }}" alt="Photo" width="{{ $type['photoW'] }}" height="{{ $type['photoH'] }}">
+                            @else
+                                <div class="sga-photo-ph"><span>No<br>Photo</span></div>
+                            @endif
+                        </td>
+                    </tr>
+                </table>
             </td>
         </tr>
         <tr>
-            <td><div class="emp-field"><span class="lbl">Employee Name :</span><span class="val">{{ $e?->name ?? 'N/A' }}</span></div></td>
-            <td><div class="emp-field"><span class="lbl">Plant Area / Location :</span><span class="val">{{ $e?->plant_area_location ?? 'N/A' }}</span></div></td>
-            <td><div class="emp-field"><span class="lbl">ID Proof No :</span><span class="val">{{ $e?->id_proof_no ?? 'N/A' }}</span></div></td>
+            <td><div class="emp-field"><div class="lbl">Employee Name :</div><div class="val">{{ $e?->name ?? 'N/A' }}</div></div></td>
+            <td><div class="emp-field"><div class="lbl">Plant Area / Location :</div><div class="val">{{ $e?->plant_area_location ?? 'N/A' }}</div></div></td>
+            <td><div class="emp-field"><div class="lbl">ID Proof No :</div><div class="val">{{ $e?->id_proof_no ?? 'N/A' }}</div></div></td>
         </tr>
         <tr>
-            <td><div class="emp-field"><span class="lbl">Gate Pass No :</span><span class="val">{{ $e?->gate_pass_no ?? 'N/A' }}</span></div></td>
-            <td><div class="emp-field"><span class="lbl">Department :</span><span class="val">{{ $e?->department ?? 'N/A' }}</span></div></td>
-            <td><div class="emp-field"><span class="lbl">Phone Number :</span><span class="val">{{ $e?->phone_number ?? 'N/A' }}</span></div></td>
+            <td><div class="emp-field"><div class="lbl">Gate Pass No :</div><div class="val">{{ $e?->gate_pass_no ?? 'N/A' }}</div></div></td>
+            <td><div class="emp-field"><div class="lbl">Department :</div><div class="val">{{ $e?->department ?? 'N/A' }}</div></div></td>
+            <td><div class="emp-field"><div class="lbl">Phone Number :</div><div class="val">{{ $e?->phone_number ?? 'N/A' }}</div></div></td>
         </tr>
         <tr>
-            <td><div class="emp-field"><span class="lbl">Gender :</span><span class="val">{{ $e?->gender ?? 'N/A' }}</span></div></td>
-            <td><div class="emp-field"><span class="lbl">Designation :</span><span class="val">{{ $e?->designation ?? 'N/A' }}</span></div></td>
-            <td rowspan="3" style="vertical-align:top;"><div class="emp-field"><span class="lbl">Address :</span><span class="val">{{ $e?->address ?? 'N/A' }}</span></div></td>
+            <td><div class="emp-field"><div class="lbl">Gender :</div><div class="val">{{ $e?->gender ?? 'N/A' }}</div></div></td>
+            <td><div class="emp-field"><div class="lbl">Designation :</div><div class="val">{{ $e?->designation ?? 'N/A' }}</div></div></td>
+            <td rowspan="3" style="vertical-align:top;"><div class="emp-field"><div class="lbl">Address :</div><div class="val">{{ $e?->address ?? 'N/A' }}</div></div></td>
         </tr>
         <tr>
-            <td><div class="emp-field"><span class="lbl">Basic Qualification :</span><span class="val">{{ $e?->basic_qualification ?? 'N/A' }}</span></div></td>
-            <td><div class="emp-field"><span class="lbl">Trade :</span><span class="val">{{ $e?->trade ?? 'N/A' }}</span></div></td>
+            <td><div class="emp-field"><div class="lbl">Basic Qualification :</div><div class="val">{{ $e?->basic_qualification ?? 'N/A' }}</div></div></td>
+            <td><div class="emp-field"><div class="lbl">Trade :</div><div class="val">{{ $e?->trade ?? 'N/A' }}</div></div></td>
         </tr>
         <tr>
-            <td><div class="emp-field"><span class="lbl">Grade :</span><span class="val">{{ $e?->grade ?? 'N/A' }}</span></div></td>
-            <td><div class="emp-field"><span class="lbl">Job Title / Role :</span><span class="val">{{ $jobRoleName }}</span></div></td>
+            <td><div class="emp-field"><div class="lbl">Grade :</div><div class="val">{{ $e?->grade ?? 'N/A' }}</div></div></td>
+            <td><div class="emp-field"><div class="lbl">Job Title / Role :</div><div class="val">{{ $jobRoleName }}</div></div></td>
         </tr>
     </table>
 
@@ -445,14 +588,14 @@
                 <tr>
                     @if($rIdx === 0)
                         <td class="sga-slno-cell sga-merged-cell" rowspan="{{ $rowSpan }}" style="vertical-align:middle;text-align:center;">{{ $slIdx }}</td>
-                        <td class="sga-cat-cell sga-merged-cell" rowspan="{{ $rowSpan }}" style="vertical-align:middle;text-align:center;">{{ $categoryName }}</td>
+                        <td class="sga-cat-cell sga-merged-cell" rowspan="{{ $rowSpan }}" style="vertical-align:middle;text-align:center;font-size:{{ $type['skillCategory'] }}pt;">{{ $categoryName }}</td>
                     @endif
-                    <td class="sga-skill-cell" style="vertical-align:middle;">{{ $row['specific_skill'] }}</td>
-                    <td class="sga-desc-cell" style="vertical-align:middle;">{{ $row['description'] }}</td>
-                    <td class="sga-num-cell col-marks" style="vertical-align:middle;text-align:center;">{{ $row['max_marks'] }}</td>
-                    <td class="sga-num-cell col-pass" style="vertical-align:middle;text-align:center;">{{ $row['pass_marks'] }}</td>
-                    <td class="sga-num-cell col-secure" style="vertical-align:middle;text-align:center;">{{ $marksSecured[$row['row_index']] ?? '' }}</td>
-                    <td class="sga-num-cell col-gap" style="vertical-align:middle;text-align:center;">{{ \App\Support\SkillGapAssessmentReportBuilder::skillGap($marksSecured[$row['row_index']] ?? '', $row['pass_marks']) }}</td>
+                    <td class="sga-skill-cell" style="font-size:{{ $type['specificSkill'] }}pt;">{{ $row['specific_skill'] }}</td>
+                    <td class="sga-desc-cell">{{ $row['description'] }}</td>
+                    <td class="sga-num-cell col-marks" style="font-size:{{ $type['numColBody'] }}pt;">{{ $row['max_marks'] }}</td>
+                    <td class="sga-num-cell col-pass" style="font-size:{{ $type['numColBody'] }}pt;">{{ $row['pass_marks'] }}</td>
+                    <td class="sga-num-cell col-secure" style="font-size:{{ $type['numColBody'] }}pt;">{{ $marksSecured[$row['row_index']] ?? '' }}</td>
+                    <td class="sga-num-cell col-gap" style="font-size:{{ $type['numColBody'] }}pt;">{{ \App\Support\SkillGapAssessmentReportBuilder::skillGap($marksSecured[$row['row_index']] ?? '', $row['pass_marks']) }}</td>
                 </tr>
                 @endforeach
             @php $slIdx++; @endphp
@@ -496,7 +639,7 @@
                         </tr>
                         <tr>
                             <td colspan="2" style="font-weight:bold;">Performance Level</td>
-                            <td colspan="2" class="sga-num-cell" style="font-weight:bold; color:#1a3c8f;">{{ $performanceLevel }}</td>
+                            <td colspan="2" class="sga-num-cell" style="font-weight:bold; color:#1a3c8f; font-size:{{ $type['table'] }}pt;">{{ $performanceLevel }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -509,19 +652,19 @@
                     <tbody>
                         <tr>
                             <td style="width:42%;"><label>1. Strength observed :</label></td>
-                            <td>{{ $a->strength_observed ?? '' }}</td>
+                            <td class="obs-val">{{ $a->strength_observed ?? '' }}</td>
                         </tr>
                         <tr>
                             <td><label>2. Area of improvement :</label></td>
-                            <td>{{ $a->area_of_improvement ?? '' }}</td>
+                            <td class="obs-val">{{ $a->area_of_improvement ?? '' }}</td>
                         </tr>
                         <tr>
                             <td><label>3. Overall competency :</label></td>
-                            <td>{{ $a->overall_competency ?? '' }}</td>
+                            <td class="obs-val">{{ $a->overall_competency ?? '' }}</td>
                         </tr>
                         <tr>
                             <td><label>4. Recommended for training :</label></td>
-                            <td>{{ $a->trainingRecommendedLabel() }}</td>
+                            <td class="obs-val">{{ $a->trainingRecommendedLabel() }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -529,31 +672,40 @@
         </tr>
     </table>
 
-    <table class="sga-training">
+    <table class="sga-training" width="100%" cellspacing="0" cellpadding="0">
+        <colgroup>
+            <col width="14%">
+            <col width="43%">
+            <col width="43%">
+        </colgroup>
         <tr>
-            <td class="tni-label">Training Recommended</td>
-            <td class="tni-field" style="width:50%;">
-                <label>1. Training Needs :</label><br>
-                {!! nl2br(e($trainingNeeds)) !!}
+            <td class="tni-label" width="14%">Training<br>Recommended</td>
+            <td class="tni-field" width="43%">
+                <label>1. Training Needs :</label>
+                <div class="tni-content">{!! nl2br(e($trainingNeeds)) !!}</div>
             </td>
-            <td class="tni-field" style="width:50%;">
-                <label>2. Training Needs :</label><br>
-                {!! nl2br(e($secondTrainingNeed)) !!}
+            <td class="tni-field" width="43%">
+                <label>2. Training Needs :</label>
+                <div class="tni-content">{!! nl2br(e($secondTrainingNeed)) !!}</div>
             </td>
         </tr>
     </table>
 
-    <table class="sga-remarks">
+    <table class="sga-remarks" width="100%" cellspacing="0" cellpadding="0">
+        <colgroup>
+            <col width="14%">
+            <col width="86%">
+        </colgroup>
         <tr>
-            <td class="lbl">Participant Assessment Remarks :</td>
-            <td>{{ $a->participant_remarks ?? '' }}</td>
+            <td class="lbl" width="14%">Participant Assessment Remarks :</td>
+            <td class="remarks-val" width="86%">{{ $a->participant_remarks ?? '' }}</td>
         </tr>
     </table>
 
     <table class="sga-perf-scale">
         <tr>
             <td># EXCELLENT (86-100), VERY GOOD (71-85), GOOD (56-70), AVERAGE (41-55), BELOW AVERAGE (&le;40)</td>
-            <td style="text-align:right; font-weight:bold; font-size:{{ $t['table'] }}pt; width:28%;">Assessor's ID: {{ $assessorPunchCode ?: '—' }}</td>
+            <td class="assessor-id">Assessor's ID: {{ $assessorPunchCode ?: '—' }}</td>
         </tr>
     </table>
     @endif
@@ -562,15 +714,15 @@
         <tr>
             <td>
                 <strong>Central Tool Room and Training Centre (CTTC), Bhubaneswar</strong><br>
-                MSME Technology Centre, Bhubaneswar<br>
-                (A Govt. of India Society Ministry of Micro, Small and Medium Enterprises)<br>
-                B-36 Chandaka Industrial Area, Bhubaneswar-751024, Odisha<br>
-                Phone: 91-674-2654700 to 2654712, Fax: 91-674-2654768<br>
-                Website: www.cttc.gov.in, E-mail: cttc@cttc.gov.in
+                B-36 Chandaka Industrial Area, Bhubaneswar-751024, Odisha &nbsp;|&nbsp; Phone: 91-674-2654700 &nbsp;|&nbsp; www.cttc.gov.in
             </td>
             <td class="right">This is a system-generated report and does not require a signature</td>
         </tr>
     </table>
 </div>
+</td></tr>
+</table>
+</td></tr>
+</table>
 </body>
 </html>

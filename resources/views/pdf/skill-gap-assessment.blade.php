@@ -136,16 +136,16 @@
             color: #555;
             font-size: {{ $type['empField'] }}pt;
             font-weight: bold;
-            display: block;
-            line-height: 1.2;
-            margin: 0 0 1px 0;
+            display: inline;
+            line-height: 1.3;
+            margin: 0 3px 0 0;
         }
         .sga-emp-grid .emp-field .val {
             font-weight: bold;
             color: #111;
             font-size: {{ $type['empField'] }}pt;
-            display: block;
-            line-height: 1.25;
+            display: inline;
+            line-height: 1.3;
             word-wrap: break-word;
             margin: 0;
         }
@@ -386,14 +386,15 @@
         .sga-training .tni-field label {
             font-weight: bold;
             font-size: {{ $type['summary'] }}pt;
-            display: block;
-            margin-bottom: 2px;
+            display: inline;
+            margin: 0 3px 0 0;
         }
         .sga-training .tni-content {
             font-size: {{ $type['summary'] }}pt;
             line-height: 1.3;
             font-weight: normal;
             word-wrap: break-word;
+            display: inline;
         }
 
         /* Remarks */

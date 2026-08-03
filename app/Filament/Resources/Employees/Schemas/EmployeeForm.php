@@ -20,7 +20,6 @@ class EmployeeForm
             ->components([
                 \Filament\Schemas\Components\Section::make('User Account')
                     ->description('Create a new login, link an existing account that has no employee profile, or update the linked profile.')
-                    ->columns(2)
                     ->schema([
                         Toggle::make('use_existing_user')
                             ->label('Link existing user account')
@@ -28,8 +27,7 @@ class EmployeeForm
                             ->default(false)
                             ->live()
                             ->dehydrated(false)
-                            ->visibleOn('create')
-                            ->columnSpanFull(),
+                            ->visibleOn('create'),
 
                         Select::make('existing_user_id')
                             ->label('Existing user')
@@ -44,12 +42,26 @@ class EmployeeForm
                             ->searchable()
                             ->required(fn (Get $get): bool => (bool) $get('use_existing_user'))
                             ->visible(fn (Get $get, $livewire): bool => $livewire instanceof CreateEmployee && (bool) $get('use_existing_user'))
-                            ->dehydrated(false)
-                            ->columnSpanFull(),
+                            ->dehydrated(false),
+
+                        Select::make('existing_user_roles')
+                            ->label('Roles')
+                            ->multiple()
+                            ->options(fn () => \Spatie\Permission\Models\Role::query()
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all())
+                            ->preload()
+                            ->visible(fn (Get $get, $livewire): bool => $livewire instanceof CreateEmployee && (bool) $get('use_existing_user'))
+                            ->dehydrated(false),
 
                         \Filament\Schemas\Components\Group::make()
                             ->relationship('user')
                             ->columns(2)
+                            ->extraAttributes([
+                                'class' => 'fi-employee-user-fields',
+                                'style' => 'align-items: start;',
+                            ])
                             ->visible(fn (Get $get, $livewire): bool => ! ($livewire instanceof CreateEmployee && (bool) $get('use_existing_user')))
                             ->schema([
                                 TextInput::make('name')
@@ -64,10 +76,6 @@ class EmployeeForm
                                     ->required()
                                     ->unique('users', 'username', ignoreRecord: true)
                                     ->maxLength(255),
-                                Select::make('roles')
-                                    ->multiple()
-                                    ->relationship('roles', 'name')
-                                    ->preload(),
                                 TextInput::make('password')
                                     ->password()
                                     ->revealable()
@@ -77,19 +85,12 @@ class EmployeeForm
                                     ->dehydrated(fn (?string $state): bool => filled($state))
                                     ->required(fn ($livewire): bool => $livewire instanceof CreateEmployee)
                                     ->default(fn ($livewire) => $livewire instanceof CreateEmployee ? 'password' : null),
+                                Select::make('roles')
+                                    ->multiple()
+                                    ->relationship('roles', 'name')
+                                    ->preload()
+                                    ->columnSpanFull(),
                             ]),
-
-                        Select::make('existing_user_roles')
-                            ->label('Roles')
-                            ->multiple()
-                            ->options(fn () => \Spatie\Permission\Models\Role::query()
-                                ->orderBy('name')
-                                ->pluck('name', 'id')
-                                ->all())
-                            ->preload()
-                            ->visible(fn (Get $get, $livewire): bool => $livewire instanceof CreateEmployee && (bool) $get('use_existing_user'))
-                            ->dehydrated(false)
-                            ->columnSpanFull(),
                     ]),
 
                 \Filament\Schemas\Components\Section::make('Employee Details')

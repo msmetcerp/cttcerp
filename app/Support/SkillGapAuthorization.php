@@ -156,6 +156,22 @@ class SkillGapAuthorization
             || $user->can('Create:SkillGapAssessment');
     }
 
+    public static function canCreateAssessment(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        return $user->can('Create:SkillGapAssessment')
+            || self::hasAssignedAssessments($user)
+            || self::isNominatedAssessor($user)
+            || self::isNominatedFaculty($user);
+    }
+
     public static function canAccessSkillGapPanel(?User $user): bool
     {
         return self::canAssess($user)
@@ -193,9 +209,22 @@ class SkillGapAuthorization
             return true;
         }
 
+        // Own assignment already linked to this assessment.
+        if (
+            VendorSkillGapAssignment::query()
+                ->where('assessor_id', $user->id)
+                ->where('skill_gap_assessment_id', $assessment->id)
+                ->exists()
+        ) {
+            return true;
+        }
+
+        // Released assignee for the same employee may view another assessor's assessment (read-only).
         return VendorSkillGapAssignment::query()
             ->where('assessor_id', $user->id)
-            ->where('skill_gap_assessment_id', $assessment->id)
+            ->where('vendor_employee_id', $assessment->vendor_employee_id)
+            ->whereIn('status', ['released', 'completed'])
+            ->whereNotNull('signed_at')
             ->exists();
     }
 

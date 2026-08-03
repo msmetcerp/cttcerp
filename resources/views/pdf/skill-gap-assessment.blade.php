@@ -614,32 +614,23 @@
                 <table class="sga-sum-table">
                     <thead>
                         <tr>
-                            <th style="width:8%;">SL.NO</th>
-                            <th>Component</th>
+                            <th></th>
                             <th style="width:18%;">Full Marks</th>
                             <th style="width:15%;">Obtained</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($categorySummary as $i => $cat)
-                        <tr>
-                            <td class="sga-num-cell">{{ $i + 1 }}</td>
-                            <td>{{ $cat['name'] }}</td>
-                            <td class="sga-num-cell">{{ $cat['full'] }}</td>
-                            <td class="sga-num-cell">{{ $cat['obtained'] }}</td>
-                        </tr>
-                        @endforeach
                         <tr class="total">
-                            <td colspan="2" class="sga-num-cell">Total Marks</td>
+                            <td class="sga-num-cell">Operational Competency</td>
                             <td class="sga-num-cell">{{ $totalFull }}</td>
                             <td class="sga-num-cell">{{ $totalObtained }}</td>
                         </tr>
                         <tr>
-                            <td colspan="2">Competency Evaluation (Written Test)</td>
+                            <td>Domain Knowledge Proficiency</td>
                             <td colspan="2" class="sga-num-cell">{{ $a->competency_evaluation ?? 'Competent' }}</td>
                         </tr>
                         <tr>
-                            <td colspan="2" style="font-weight:bold;">Performance Level</td>
+                            <td style="font-weight:bold;">Performance Level</td>
                             <td colspan="2" class="sga-num-cell" style="font-weight:bold; color:#1a3c8f; font-size:{{ $type['table'] }}pt;">{{ $performanceLevel }}</td>
                         </tr>
                     </tbody>
@@ -660,11 +651,7 @@
                             <td class="obs-val">{{ $a->area_of_improvement ?? '' }}</td>
                         </tr>
                         <tr>
-                            <td><label>3. Overall competency :</label></td>
-                            <td class="obs-val">{{ $a->overall_competency ?? '' }}</td>
-                        </tr>
-                        <tr>
-                            <td><label>4. Recommended for training :</label></td>
+                            <td><label>3. Recommended for training :</label></td>
                             <td class="obs-val">{{ $a->trainingRecommendedLabel() }}</td>
                         </tr>
                     </tbody>

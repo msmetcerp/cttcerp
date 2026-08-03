@@ -137,6 +137,101 @@ class FormForm
         }
     }
 
+    /**
+     * Options from the source table plus user-added values from form_custom_options.
+     *
+     * @return array<string, string>
+     */
+    public static function getFieldOptions(
+        string $tableName,
+        string $displayColumn,
+        ?string $valueColumn = null,
+        string $sortOrder = 'default',
+        ?int $formId = null,
+        ?string $fieldKey = null
+    ): array {
+        $options = self::getTableData($tableName, $displayColumn, $valueColumn, $sortOrder);
+
+        if ($formId && $fieldKey) {
+            $custom = \App\Models\FormCustomOption::query()
+                ->where('form_id', $formId)
+                ->where('field_key', $fieldKey)
+                ->orderBy('label')
+                ->get(['value', 'label']);
+
+            foreach ($custom as $row) {
+                $options[$row->value] = $row->label;
+            }
+        }
+
+        if ($sortOrder === 'asc') {
+            asort($options, SORT_NATURAL | SORT_FLAG_CASE);
+        } elseif ($sortOrder === 'desc') {
+            arsort($options, SORT_NATURAL | SORT_FLAG_CASE);
+        }
+
+        return $options;
+    }
+
+    /**
+     * Save a typed option into form_custom_options (not the source table).
+     * Returns the value stored on the form submission.
+     */
+    public static function ensureCustomOption(
+        \App\Models\Form $form,
+        string $fieldKey,
+        array $fieldData,
+        string $newValue,
+        ?int $centreId = null,
+        ?int $userId = null
+    ): string {
+        $newValue = trim($newValue);
+        $tableName = (string) ($fieldData['table_name'] ?? '');
+        $displayColumn = (string) ($fieldData['column_name'] ?? '');
+        $valueColumn = $fieldData['value_column'] ?? null;
+
+        if ($newValue === '' || $tableName === '' || $displayColumn === '') {
+            return $newValue;
+        }
+
+        // Already present in the source table — keep that value.
+        $existingOptions = self::getTableData($tableName, $displayColumn, $valueColumn);
+        foreach ($existingOptions as $key => $label) {
+            if ((string) $key === $newValue || (string) $label === $newValue) {
+                return (string) $key;
+            }
+        }
+
+        $existingCustom = \App\Models\FormCustomOption::query()
+            ->where('form_id', $form->id)
+            ->where('field_key', $fieldKey)
+            ->where(function ($query) use ($newValue) {
+                $query->where('value', $newValue)->orWhere('label', $newValue);
+            })
+            ->first();
+
+        if ($existingCustom) {
+            if ($centreId && ! $existingCustom->centre_id) {
+                $existingCustom->update(['centre_id' => $centreId]);
+            }
+
+            return $existingCustom->value;
+        }
+
+        $option = \App\Models\FormCustomOption::create([
+            'form_id' => $form->id,
+            'field_key' => $fieldKey,
+            'source_table' => $tableName,
+            'source_column' => $displayColumn,
+            'value' => $newValue,
+            'label' => $newValue,
+            'centre_id' => $centreId,
+            'user_id' => $userId,
+        ]);
+
+        return $option->value;
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -368,7 +463,7 @@ class FormForm
                                                     ->visible(fn ($get) => $get('options_source') === 'database' && $get('table_name')),
                                             ])
                                             ->visible(fn ($get) => $get('options_source') === 'database'),
-                                        Grid::make(3)
+                                        Grid::make(2)
                                             ->schema([
                                                 Toggle::make('enable_search')
                                                     ->label('Enable Search')
@@ -383,6 +478,11 @@ class FormForm
                                                         'desc' => 'Descending (Z-A)',
                                                     ])
                                                     ->default('default')
+                                                    ->visible(fn ($get) => $get('options_source') === 'database'),
+                                                Toggle::make('allow_create_new')
+                                                    ->label('Allow add new')
+                                                    ->default(false)
+                                                    ->helperText('Users can type a new option; it is saved in form_custom_options (not the source table)')
                                                     ->visible(fn ($get) => $get('options_source') === 'database'),
                                                 Toggle::make('required'),
                                             ]),
@@ -419,7 +519,7 @@ class FormForm
                                             ->searchable()
                                             ->helperText('Leave empty to use display column as value')
                                             ->visible(fn ($get) => $get('table_name')),
-                                        Grid::make(3)
+                                        Grid::make(2)
                                             ->schema([
                                                 Toggle::make('enable_search')
                                                     ->label('Enable Search')
@@ -433,6 +533,10 @@ class FormForm
                                                         'desc' => 'Descending (Z-A)',
                                                     ])
                                                     ->default('default'),
+                                                Toggle::make('allow_create_new')
+                                                    ->label('Allow add new')
+                                                    ->default(false)
+                                                    ->helperText('Users can type a new option; it is saved in form_custom_options (not the source table)'),
                                                 Toggle::make('required'),
                                             ]),
                                     ]),
@@ -462,7 +566,7 @@ class FormForm
                                                     ->required()
                                                     ->visible(fn ($get) => $get('table_name')),
                                             ]),
-                                        Grid::make(2)
+                                        Grid::make(3)
                                             ->schema([
                                                 Select::make('sort_order')
                                                     ->label('Sort Order')
@@ -472,6 +576,10 @@ class FormForm
                                                         'desc' => 'Descending (Z-A)',
                                                     ])
                                                     ->default('default'),
+                                                Toggle::make('allow_create_new')
+                                                    ->label('Allow add new')
+                                                    ->default(false)
+                                                    ->helperText('Users can type a new option; it is saved in form_custom_options (not the source table)'),
                                                 Toggle::make('required'),
                                             ]),
                                     ]),

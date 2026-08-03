@@ -15,10 +15,12 @@ class Centre extends Model
         'phone',
         'email',
         'is_active',
+        'show_on_announcement',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'show_on_announcement' => 'boolean',
     ];
 
     public function rooms(): HasMany

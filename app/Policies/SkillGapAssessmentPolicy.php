@@ -31,7 +31,7 @@ class SkillGapAssessmentPolicy
 
     public function create(AuthUser $authUser): bool
     {
-        return SkillGapAuthorization::canAssess($authUser);
+        return SkillGapAuthorization::canCreateAssessment($authUser);
     }
 
     public function update(AuthUser $authUser, SkillGapAssessment $skillGapAssessment): bool

@@ -134,6 +134,54 @@
     min-width: 200px;
     max-width: 100%;
 }
+.sga-wrapper .sga-create-employee-btn {
+    margin-top: 6px;
+    border: none;
+    background: transparent;
+    color: #1a3c8f;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0;
+    text-align: left;
+}
+.sga-wrapper .sga-create-employee-btn:hover {
+    text-decoration: underline;
+}
+.sga-create-emp-form {
+    padding: 16px;
+    display: grid;
+    gap: 12px;
+}
+.sga-create-emp-field label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #333;
+    margin-bottom: 4px;
+}
+.sga-create-emp-field .sga-required {
+    color: #c00;
+}
+.sga-create-emp-field input,
+.sga-create-emp-field select {
+    width: 100%;
+    border: 1px solid #1a3c8f;
+    border-radius: 4px;
+    padding: 8px 10px;
+    font-size: 13px;
+}
+.sga-create-emp-field .sga-field-error {
+    color: #c00;
+    font-size: 11px;
+    margin-top: 4px;
+}
+.sga-create-emp-hint {
+    margin: 0;
+    font-size: 12px;
+    color: #555;
+    line-height: 1.4;
+}
 .sga-wrapper .sga-tom-select-wrap .ts-wrapper {
     width: 100%;
 }
@@ -1027,6 +1075,16 @@
     border-color: #1a3c8f;
     background: #fff8e1;
 }
+.sga-wrapper .sga-training-section.is-disabled .sga-training-textarea:disabled {
+    background: #f0f0f0;
+    color: #888;
+    cursor: not-allowed;
+    border-color: #ddd;
+    resize: none;
+}
+.sga-wrapper .sga-training-section.is-disabled .sga-training-label {
+    opacity: 0.65;
+}
 
 /* ---- PERFORMANCE SCALE BAR ---- */
 .sga-wrapper .sga-perf-scale {
@@ -1682,6 +1740,7 @@
                         data-vendor-id="{{ $vendorId }}"
                         data-selected="{{ $vendorEmployeeId ?? '' }}"
                         data-selected-label="{{ $employee ? trim($employee->name . ($employee->employee_ref_no ? ' (' . $employee->employee_ref_no . ')' : '')) : '' }}"
+                        data-can-create="{{ !empty($canCreateVendorEmployee) ? '1' : '0' }}"
                         @if(!empty($isFormLocked)) disabled @endif
                     >
                         <option value="">-- Select Employee --</option>
@@ -1692,6 +1751,15 @@
                         @endif
                     </select>
                 </div>
+                @if(!empty($canCreateVendorEmployee))
+                    <button
+                        type="button"
+                        class="sga-create-employee-btn sga-no-print"
+                        wire:click="openCreateVendorEmployeeModal"
+                    >
+                        + Create new employee
+                    </button>
+                @endif
             </div>
             @endif
         @endif
@@ -2018,48 +2086,39 @@
             <table class="sga-sum-table">
                 <thead>
                     <tr>
-                        <th style="width:28px">SL.NO</th>
-                        <th>Component</th>
+                        <th></th>
                         <th style="width:70px">Full Marks</th>
                         <th style="width:60px">Obtained</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @php $sIdx = 1; $totalFull = 0; $totalObt = 0; @endphp
+                    @php $totalFull = 0; $totalObt = 0; @endphp
                     @foreach($groupedCriteria as $categoryName => $rows)
                         @php
-                            $full = $this->getCategoryFullMarks($categoryName);
-                            $obt = $this->getCategoryObtained($categoryName);
-                            $totalFull += $full;
-                            $totalObt += $obt;
+                            $totalFull += $this->getCategoryFullMarks($categoryName);
+                            $totalObt += $this->getCategoryObtained($categoryName);
                         @endphp
-                        <tr>
-                            <td class="sga-num-cell">{{ $sIdx++ }}</td>
-                            <td>{{ $categoryName }}</td>
-                            <td class="sga-num-cell">{{ $full }}</td>
-                            <td class="sga-num-cell">{{ $obt }}</td>
-                        </tr>
                     @endforeach
                     <tr class="sga-total-row">
-                        <td colspan="2" class="sga-num-cell">Total Marks</td>
+                        <td class="sga-num-cell">Operational Competency</td>
                         <td class="sga-num-cell">{{ $totalFull }}</td>
                         <td class="sga-num-cell">{{ $totalObt }}</td>
                     </tr>
                     <tr>
-                        <td colspan="2">Competency Evaluation (Written Test)</td>
+                        <td>Domain Knowledge Proficiency</td>
                         <td colspan="2" class="sga-num-cell">
                             <div class="sga-comp-marks sga-no-print">
                                 <label class="sga-comp-marks-label">Written Test Marks (0-100):</label>
                                 <input type="number" min="0" max="100" step="any"
                                     wire:model.live.debounce.500ms="competencyMarks"
                                     class="sga-comp-marks-input" placeholder="Enter marks">
-                                <span class="sga-comp-marks-hint">Auto-fills the evaluation below (≥80 Excellent, ≥65 Competent, ≥45 Satisfactory, ≥0 Needs Improvement).</span>
+                                <span class="sga-comp-marks-hint">Auto-fills below from Operational Competency obtained + Written Test marks (≥80 Excellent, ≥65 Competent, ≥45 Satisfactory, ≥0 Needs Improvement).</span>
                             </div>
-                            <textarea wire:model="competencyEvaluation" class="sga-obs-textarea" rows="3" placeholder="Enter competency evaluation..."></textarea>
+                            <textarea wire:model="competencyEvaluation" class="sga-obs-textarea" rows="3" placeholder="Auto-generated from both marks..." readonly></textarea>
                         </td>
                     </tr>
                     <tr>
-                        <td colspan="2" style="font-weight:bold;">Performance Level</td>
+                        <td style="font-weight:bold;">Performance Level</td>
                         <td colspan="2" class="sga-num-cell" style="font-weight:bold; color:#1a3c8f;">{{ $this->getPerformanceLevel() }}</td>
                     </tr>
                 </tbody>
@@ -2081,18 +2140,7 @@
                             </div>
                         </td>
                         <td>
-                            <div class="sga-overall-competency-wrap">
-                                <textarea wire:model="strengthObserved" class="sga-obs-textarea" rows="3" placeholder="Enter strength..."></textarea>
-                                <div class="sga-competency-suggestions sga-no-print">
-                                    @foreach(\App\Livewire\SkillGapAssessmentForm::strengthObservedSuggestions() as $suggestion)
-                                        <button
-                                            type="button"
-                                            class="sga-competency-chip{{ trim($strengthObserved) === $suggestion ? ' is-selected' : '' }}"
-                                            wire:click="applyStrengthObservedSuggestion(@js($suggestion))"
-                                        >{{ $suggestion }}</button>
-                                    @endforeach
-                                </div>
-                            </div>
+                            <textarea wire:model="strengthObserved" class="sga-obs-textarea" rows="3" placeholder="Enter strength..."></textarea>
                         </td>
                     </tr>
                     <tr>
@@ -2103,57 +2151,11 @@
                             </div>
                         </td>
                         <td>
-                            <div class="sga-overall-competency-wrap">
-                                <textarea wire:model.live="areaOfImprovement" class="sga-obs-textarea" rows="3" placeholder="Enter area..."></textarea>
-                                <div class="sga-competency-suggestions sga-no-print">
-                                    @foreach(\App\Livewire\SkillGapAssessmentForm::areaOfImprovementSuggestions() as $suggestion)
-                                        <button
-                                            type="button"
-                                            class="sga-competency-chip{{ $this->isAreaOfImprovementSelected($suggestion) ? ' is-selected' : '' }}"
-                                            wire:click="applyAreaOfImprovementSuggestion(@js($suggestion))"
-                                        >{{ $suggestion }}</button>
-                                    @endforeach
-                                </div>
-                            </div>
+                            <textarea wire:model.live="areaOfImprovement" class="sga-obs-textarea" rows="3" placeholder="Enter area..."></textarea>
                         </td>
                     </tr>
                     <tr>
-                        <td>
-                            <div class="sga-label-with-info">
-                                <label>3. Overall competency :</label>
-                                <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
-                            </div>
-                        </td>
-                        <td>
-                            <div class="sga-overall-competency-wrap">
-                                <textarea
-                                    wire:model="overallCompetency"
-                                    class="sga-obs-textarea"
-                                    rows="3"
-                                    placeholder="{{ $this->getPerformanceLevel() }}"
-                                ></textarea>
-                                <div class="sga-competency-suggestions sga-no-print">
-                                    @foreach($this->performanceLevelSuggestions as $level)
-                                        @php
-                                            $isCalculated = $this->getPerformanceLevel() === $level;
-                                            $isSelected = trim($overallCompetency) === $level;
-                                        @endphp
-                                        <button
-                                            type="button"
-                                            class="sga-competency-chip{{ $isCalculated ? ' is-calculated' : '' }}{{ $isSelected ? ' is-selected' : '' }}"
-                                            wire:click="applyOverallCompetencySuggestion(@js($level))"
-                                            title="{{ \App\Livewire\SkillGapAssessmentForm::performanceLevelLabel($level) }}"
-                                        >{{ $level }}</button>
-                                    @endforeach
-                                </div>
-                                <div class="sga-competency-hint sga-no-print">
-                                    Default matches Performance Level ({{ $this->getPerformanceLevel() }}). Click a level or type your own.
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><label>4. Recommended for training :</label></td>
+                        <td><label>3. Recommended for training :</label></td>
                         <td>
                             <div class="sga-overall-competency-wrap">
                                 <div class="sga-competency-suggestions sga-no-print">
@@ -2175,26 +2177,43 @@
     </div>
 
     {{-- Training needs --}}
-    <div class="sga-training-section">
+    @php $trainingNeedsEnabled = $trainingRecommended === 'yes'; @endphp
+    <div class="sga-training-section{{ $trainingNeedsEnabled ? '' : ' is-disabled' }}">
         <div class="sga-training-bar">
             <div class="sga-training-label">Training Recommended</div>
             <div class="sga-training-fields">
                 <div class="sga-training-row">
                     <label class="sga-label-with-info">
                         <span>1. Training Needs :</span>
-                        <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
+                        @if ($trainingNeedsEnabled)
+                            <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
+                        @endif
                     </label>
                     <div class="sga-training-input-wrap">
-                        <textarea wire:model="trainingNeeds" class="sga-training-textarea" rows="3" placeholder="Enter training need..."></textarea>
+                        <textarea
+                            wire:model="trainingNeeds"
+                            class="sga-training-textarea"
+                            rows="3"
+                            placeholder="{{ $trainingNeedsEnabled ? 'Enter training need...' : 'Select Yes under Recommended for training to enable' }}"
+                            @disabled(! $trainingNeedsEnabled)
+                        ></textarea>
                     </div>
                 </div>
                 <div class="sga-training-row">
                     <label class="sga-label-with-info">
                         <span>2. Training Needs :</span>
-                        <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
+                        @if ($trainingNeedsEnabled)
+                            <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
+                        @endif
                     </label>
                     <div class="sga-training-input-wrap">
-                        <textarea wire:model="secondTrainingNeed" class="sga-training-textarea" rows="3" placeholder="Enter training need..."></textarea>
+                        <textarea
+                            wire:model="secondTrainingNeed"
+                            class="sga-training-textarea"
+                            rows="3"
+                            placeholder="{{ $trainingNeedsEnabled ? 'Enter training need...' : 'Select Yes under Recommended for training to enable' }}"
+                            @disabled(! $trainingNeedsEnabled)
+                        ></textarea>
                     </div>
                 </div>
             </div>
@@ -2380,6 +2399,55 @@
             <button type="button" class="sga-btn-save" wire:click="confirmReview" wire:loading.attr="disabled" wire:target="confirmReview">
                 <span wire:loading.remove wire:target="confirmReview">{{ $reviewMode === 'submit' ? 'Confirm & Submit' : 'Confirm & Save Draft' }}</span>
                 <span wire:loading wire:target="confirmReview">{{ $reviewMode === 'submit' ? 'Submitting...' : 'Saving...' }}</span>
+            </button>
+        </div>
+    </div>
+</div>
+@endif
+@if($showCreateEmployeeModal)
+<div class="sga-kb-modal-backdrop sga-no-print" wire:click.self="closeCreateVendorEmployeeModal">
+    <div class="sga-kb-modal" role="dialog" aria-modal="true" aria-labelledby="sga-create-emp-title" style="max-width:520px;">
+        <div class="sga-kb-modal-header">
+            <h3 id="sga-create-emp-title">Create new employee</h3>
+            <button type="button" class="sga-kb-modal-close" wire:click="closeCreateVendorEmployeeModal" aria-label="Close">&times;</button>
+        </div>
+
+        <div class="sga-create-emp-form">
+            <p class="sga-create-emp-hint">
+                No matching employee found for vendor
+                <strong>{{ $vendor?->name ?? 'selected vendor' }}</strong>.
+                Fill the required fields to create one and continue the assessment.
+            </p>
+
+            <div class="sga-create-emp-field">
+                <label>Employee Name <span class="sga-required">*</span></label>
+                <input type="text" wire:model="newEmployeeName" placeholder="Enter employee name" />
+                @error('newEmployeeName') <div class="sga-field-error">{{ $message }}</div> @enderror
+            </div>
+
+            <div class="sga-create-emp-field">
+                <label>Employee ID / Ref. No <span class="sga-required">*</span></label>
+                <input type="text" wire:model="newEmployeeRefNo" placeholder="Enter unique employee ID" />
+                @error('newEmployeeRefNo') <div class="sga-field-error">{{ $message }}</div> @enderror
+            </div>
+
+            <div class="sga-create-emp-field">
+                <label>Job Role (optional)</label>
+                <select wire:model="newEmployeeJobRoleId">
+                    <option value="">-- Select Job Role --</option>
+                    @foreach($createEmployeeJobRoles as $roleId => $roleName)
+                        <option value="{{ $roleId }}">{{ $roleName }}</option>
+                    @endforeach
+                </select>
+                @error('newEmployeeJobRoleId') <div class="sga-field-error">{{ $message }}</div> @enderror
+            </div>
+        </div>
+
+        <div class="sga-review-actions">
+            <button type="button" class="sga-btn-draft" wire:click="closeCreateVendorEmployeeModal">Cancel</button>
+            <button type="button" class="sga-btn-save" wire:click="createVendorEmployee" wire:loading.attr="disabled" wire:target="createVendorEmployee">
+                <span wire:loading.remove wire:target="createVendorEmployee">Create &amp; select</span>
+                <span wire:loading wire:target="createVendorEmployee">Creating...</span>
             </button>
         </div>
     </div>
@@ -2602,6 +2670,24 @@ window.sgaInitTomSelect = function (selectEl) {
                 .then((data) => callback(data.results || []))
                 .catch(() => callback());
         };
+
+        if (selectEl.dataset.canCreate === '1') {
+            config.create = function (input, callback) {
+                const name = (input || '').trim();
+                if (!name) {
+                    callback();
+                    return;
+                }
+
+                @this.call('openCreateVendorEmployeeModal', name);
+                callback();
+            };
+            config.render = Object.assign({}, config.render || {}, {
+                option_create: function (data, escape) {
+                    return '<div class="create">Create employee: <strong>' + escape(data.input) + '</strong></div>';
+                },
+            });
+        }
     } else if (lookup === 'job-roles') {
         config.load = function (query, callback) {
             window.sgaFetchLookup(window.sgaLookupRoutes.jobRoles, {
@@ -2662,6 +2748,26 @@ document.addEventListener('livewire:init', () => {
         if (component.name === 'skill-gap-assessment-form') {
             window.sgaRefreshTomSelects();
         }
+    });
+
+    Livewire.on('sga-employee-created', (payload) => {
+        const data = Array.isArray(payload) ? payload[0] : payload;
+        if (!data?.value) {
+            return;
+        }
+
+        document.querySelectorAll('.sga-wrapper .sga-tom-select[data-sga-lookup="employees"]').forEach((selectEl) => {
+            if (!selectEl.tomselect) {
+                return;
+            }
+
+            if (data.vendorId && selectEl.dataset.vendorId && String(selectEl.dataset.vendorId) !== String(data.vendorId)) {
+                return;
+            }
+
+            selectEl.tomselect.addOption({ value: String(data.value), text: data.text || String(data.value) });
+            selectEl.tomselect.setValue(String(data.value), true);
+        });
     });
 });
 

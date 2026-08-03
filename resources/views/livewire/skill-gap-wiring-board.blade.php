@@ -279,17 +279,23 @@
                     <div class="sgw-modal-create">
                     <div class="sgw-modal-create-title">Create new</div>
 
+                    @if (session('wiring_error'))
+                        <div class="sgw-flash sgw-flash-error" style="margin-bottom:10px;">{{ session('wiring_error') }}</div>
+                    @endif
+
                     @if($pickerContext === 'category')
                         <label class="sgw-modal-field">
                             <span>Category name</span>
                             <input type="text" class="sgw-search" placeholder="e.g. Safety & Compliance" wire:model="newItemName">
                         </label>
+                        <p class="sgw-pool-empty" style="margin:0 0 8px;">If it already exists, select it from the list above. Duplicate create is blocked.</p>
                         <button type="button" class="sgw-create-btn" wire:click="createCategory">Create &amp; add to role</button>
                     @elseif($pickerContext === 'skill')
                         <label class="sgw-modal-field">
                             <span>Specific skill name</span>
                             <input type="text" class="sgw-search" placeholder="e.g. Emergency Handling" wire:model="newItemName">
                         </label>
+                        <p class="sgw-pool-empty" style="margin:0 0 8px;">If it already exists in this category, select it from the list above. Duplicate create is blocked.</p>
                         <button type="button" class="sgw-create-btn" wire:click="createSkill">Create &amp; link to category</button>
                     @else
                         <label class="sgw-modal-field">
@@ -310,6 +316,7 @@
                                 <input type="number" min="0" step="1" class="sgw-mark-input" wire:model="newCriteriaPassMarks">
                             </label>
                         </div>
+                        <p class="sgw-pool-empty" style="margin:0 0 8px;">If the same criteria already exists under this skill, select it from the list above. Duplicate create is blocked.</p>
                         <button type="button" class="sgw-create-btn" wire:click="createCriteria">Create &amp; attach to role</button>
                     @endif
                     </div>

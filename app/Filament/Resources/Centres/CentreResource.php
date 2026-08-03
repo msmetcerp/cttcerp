@@ -14,9 +14,11 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\IconColumn;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
@@ -59,6 +61,11 @@ class CentreResource extends Resource
                     Toggle::make('is_active')
                         ->label('Active')
                         ->default(true),
+                    Checkbox::make('show_on_announcement')
+                        ->label('Show on current announcement')
+                        ->helperText('When enabled, this centre appears on the live announcement board.')
+                        ->default(true)
+                        ->columnSpanFull(),
                 ]),
         ]);
     }
@@ -87,6 +94,9 @@ class CentreResource extends Resource
                 IconColumn::make('is_active')
                     ->boolean()
                     ->label('Active'),
+                IconColumn::make('show_on_announcement')
+                    ->boolean()
+                    ->label('Announcement'),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -95,6 +105,13 @@ class CentreResource extends Resource
             ->filters([])
             ->recordActions([
                 EditAction::make(),
+                Action::make('live_announcements')
+                    ->label('Announcements')
+                    ->icon('heroicon-o-tv')
+                    ->color('gray')
+                    ->url(fn (Centre $record): string => route('public.announcements', ['centre_id' => $record->id]))
+                    ->openUrlInNewTab()
+                    ->visible(fn (Centre $record): bool => (bool) $record->show_on_announcement),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

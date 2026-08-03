@@ -68,4 +68,23 @@ class SkillGapAssessment extends Model
     {
         return $this->hasMany(SkillGapAssessmentCriteria::class);
     }
+
+    /**
+     * Assessments already started for this employee by another assessor.
+     */
+    public static function startedByOtherAssessors(int $vendorEmployeeId, ?int $excludeAssessorId = null)
+    {
+        return static::query()
+            ->with('assessor')
+            ->where('vendor_employee_id', $vendorEmployeeId)
+            ->when(
+                $excludeAssessorId !== null,
+                fn ($query) => $query->where(function ($inner) use ($excludeAssessorId) {
+                    $inner->whereNull('assessor_id')
+                        ->orWhere('assessor_id', '!=', $excludeAssessorId);
+                })
+            )
+            ->latest('updated_at')
+            ->get();
+    }
 }

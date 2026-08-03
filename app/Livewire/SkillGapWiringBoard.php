@@ -129,6 +129,19 @@ class SkillGapWiringBoard extends Component
             return;
         }
 
+        $existing = SkillCategory::query()
+            ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)])
+            ->first();
+
+        if ($existing) {
+            session()->flash(
+                'wiring_error',
+                "Category \"{$existing->name}\" already exists. Please select it from the list above instead of creating again."
+            );
+
+            return;
+        }
+
         $category = SkillCategory::query()->create(['name' => $name]);
         $this->addCategoryToRole($category->id);
         $this->closePicker();
@@ -150,6 +163,20 @@ class SkillGapWiringBoard extends Component
 
         if ($name === '') {
             session()->flash('wiring_error', 'Enter a skill name to create.');
+
+            return;
+        }
+
+        $existing = SpecificSkill::query()
+            ->where('skill_category_id', $this->pickerCategoryId)
+            ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)])
+            ->first();
+
+        if ($existing) {
+            session()->flash(
+                'wiring_error',
+                "Skill \"{$existing->name}\" already exists in this category. Please select it from the list above instead of creating again."
+            );
 
             return;
         }
@@ -191,6 +218,20 @@ class SkillGapWiringBoard extends Component
 
         if ($this->newCriteriaPassMarks > $this->newCriteriaMaxMarks && $this->newCriteriaMaxMarks > 0) {
             session()->flash('wiring_error', 'Pass marks cannot be greater than max marks.');
+
+            return;
+        }
+
+        $existing = AssessmentCriteria::query()
+            ->where('specific_skill_id', $this->pickerSkillId)
+            ->whereRaw('LOWER(TRIM(description)) = ?', [mb_strtolower($description)])
+            ->first();
+
+        if ($existing) {
+            session()->flash(
+                'wiring_error',
+                'This assessment criteria already exists under this skill. Please select it from the list above instead of creating again.'
+            );
 
             return;
         }

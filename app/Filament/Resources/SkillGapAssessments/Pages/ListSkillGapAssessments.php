@@ -85,9 +85,11 @@ class ListSkillGapAssessments extends ListRecords
                 ->url(MyAssessmentQueue::getUrl())
                 ->visible(fn () => !SkillGapAuthorization::isSuperAdmin(auth()->user())
                     && SkillGapAuthorization::hasAssignedAssessments(auth()->user())),
+            CreateAction::make()
+                ->label('New skill gap assessment')
+                ->icon('heroicon-o-plus')
+                ->visible(fn (): bool => SkillGapAuthorization::canCreateAssessment(auth()->user())),
             ActionGroup::make([
-                CreateAction::make()
-                    ->label('New skill gap assessment'),
                 Action::make('downloadCompetencyMarksTemplate')
                     ->label('Download Marks Template')
                     ->icon('heroicon-o-document-arrow-down')

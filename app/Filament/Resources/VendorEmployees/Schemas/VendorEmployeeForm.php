@@ -21,9 +21,12 @@ class VendorEmployeeForm
                 TextInput::make('employee_ref_no')
                     ->label('Employee ID')
                     ->required()
-                    ->unique(ignoreRecord: true)
+                    ->unique(
+                        ignoreRecord: true,
+                        modifyRuleUsing: fn ($rule, $get) => $rule->where('vendor_id', $get('vendor_id')),
+                    )
                     ->validationMessages([
-                        'unique' => 'This Employee ID already exists.',
+                        'unique' => 'This Employee ID already exists for this vendor.',
                     ]),
                 TextInput::make('name')
                     ->required(),

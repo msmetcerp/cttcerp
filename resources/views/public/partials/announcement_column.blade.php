@@ -1,7 +1,20 @@
-@php $data = $dataByCentre[$centre->id]; @endphp
-<h2 class="section-title">
+@php
+    $data = $dataByCentre[$centre->id];
+    $chooseUrl = route('public.announcements', [
+        'choose' => '',
+        'centres' => $centre->id,
+    ]);
+@endphp
+<h2 class="section-title" style="position:relative;">
     <img src="{{ asset('images/cttc_logo.png') }}" alt="Logo" />
-    {{ strtoupper($centre->name) }}
+    <span>{{ strtoupper($centre->name) }}</span>
+    <a
+        href="{{ $chooseUrl }}"
+        class="choose-centre-btn"
+        title="Choose centres"
+    >
+        Choose centre
+    </a>
 </h2>
 
 <div class="divide-y divide-zinc-800">

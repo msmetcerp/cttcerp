@@ -111,6 +111,15 @@ class SkillGapAssessmentForm extends Component
 
     public string $knowledgeBankContentFilter = 'all';
 
+    // Inline create employee modal (blank assessment flow)
+    public bool $showCreateEmployeeModal = false;
+
+    public string $newEmployeeName = '';
+
+    public string $newEmployeeRefNo = '';
+
+    public ?int $newEmployeeJobRoleId = null;
+
     /** @var list<string> */
     protected array $allowedWhenLocked = [
         'showKnowledgeBankModal',
@@ -120,6 +129,7 @@ class SkillGapAssessmentForm extends Component
         'knowledgeBankSearchIn',
         'knowledgeBankContentFilter',
         'knowledgeBankJobRoleLabel',
+        'showCreateEmployeeModal',
     ];
 
     public function mount()
@@ -822,6 +832,7 @@ class SkillGapAssessmentForm extends Component
 
         $this->syncTrainingRecommendedFromGaps();
         $this->syncOverallCompetencyFromPerformance();
+        $this->syncCompetencyEvaluationFromCombinedMarks();
     }
 
     public function updatedOverallCompetency(): void
@@ -837,7 +848,21 @@ class SkillGapAssessmentForm extends Component
             return;
         }
 
-        $evaluation = self::competencyEvaluationForMarks($value);
+        $this->syncCompetencyEvaluationFromCombinedMarks();
+    }
+
+    /**
+     * Domain Knowledge Proficiency evaluation from Operational Competency obtained + Written Test marks.
+     */
+    protected function syncCompetencyEvaluationFromCombinedMarks(): void
+    {
+        $written = $this->competencyMarks;
+        $writtenValue = ($written === null || $written === '' || ! is_numeric($written))
+            ? 0.0
+            : (float) $written;
+
+        $combined = $this->getTotalObtained() + $writtenValue;
+        $evaluation = self::competencyEvaluationForMarks($combined);
 
         if ($evaluation !== null) {
             $this->competencyEvaluation = $evaluation;
@@ -845,7 +870,7 @@ class SkillGapAssessmentForm extends Component
     }
 
     /**
-     * Map a written-test mark to its competency evaluation label.
+     * Map a mark total to its competency evaluation label.
      */
     public static function competencyEvaluationForMarks($marks): ?string
     {
@@ -927,6 +952,11 @@ class SkillGapAssessmentForm extends Component
 
         $this->trainingRecommendedCustomized = true;
         $this->trainingRecommended = $value;
+
+        if ($value !== 'yes') {
+            $this->trainingNeeds = '';
+            $this->secondTrainingNeed = '';
+        }
     }
 
     /** @return list<string> */
@@ -1225,6 +1255,111 @@ class SkillGapAssessmentForm extends Component
         $this->reviewSummary = $summary;
     }
 
+    public function getCanCreateVendorEmployeeProperty(): bool
+    {
+        if ($this->assignmentLocked || $this->isFormLocked) {
+            return false;
+        }
+
+        return auth()->user()?->can('create', VendorEmployee::class) ?? false;
+    }
+
+    public function openCreateVendorEmployeeModal(?string $search = null): void
+    {
+        if (!$this->canCreateVendorEmployee) {
+            return;
+        }
+
+        if (!$this->vendorId) {
+            session()->flash('error', 'Please select a vendor first.');
+
+            return;
+        }
+
+        $this->resetErrorBag(['newEmployeeName', 'newEmployeeRefNo', 'newEmployeeJobRoleId']);
+        $this->newEmployeeName = trim((string) $search);
+        $this->newEmployeeRefNo = '';
+        $this->newEmployeeJobRoleId = null;
+        $this->showCreateEmployeeModal = true;
+    }
+
+    public function closeCreateVendorEmployeeModal(): void
+    {
+        $this->showCreateEmployeeModal = false;
+        $this->newEmployeeName = '';
+        $this->newEmployeeRefNo = '';
+        $this->newEmployeeJobRoleId = null;
+        $this->resetErrorBag(['newEmployeeName', 'newEmployeeRefNo', 'newEmployeeJobRoleId']);
+    }
+
+    public function createVendorEmployee(): void
+    {
+        if (!$this->ensureFormIsEditable()) {
+            return;
+        }
+
+        $this->authorize('create', VendorEmployee::class);
+
+        if (!$this->vendorId) {
+            session()->flash('error', 'Please select a vendor first.');
+
+            return;
+        }
+
+        $this->validate([
+            'newEmployeeName' => ['required', 'string', 'max:255'],
+            'newEmployeeRefNo' => [
+                'required',
+                'string',
+                'max:100',
+                \Illuminate\Validation\Rule::unique('vendor_employees', 'employee_ref_no')
+                    ->where(fn ($query) => $query->where('vendor_id', $this->vendorId)),
+            ],
+            'newEmployeeJobRoleId' => ['nullable', 'integer', 'exists:job_roles,id'],
+        ], [
+            'newEmployeeName.required' => 'Employee name is required.',
+            'newEmployeeRefNo.required' => 'Employee ID / Ref. No is required.',
+            'newEmployeeRefNo.unique' => 'This Employee ID already exists for this vendor. Please use a different ID.',
+        ]);
+
+        // Extra safety: case-insensitive duplicate check for the same vendor.
+        $refNo = trim($this->newEmployeeRefNo);
+        $alreadyExists = VendorEmployee::query()
+            ->where('vendor_id', $this->vendorId)
+            ->whereRaw('LOWER(employee_ref_no) = ?', [strtolower($refNo)])
+            ->exists();
+
+        if ($alreadyExists) {
+            $this->addError(
+                'newEmployeeRefNo',
+                'This Employee ID already exists for this vendor. Please use a different ID.'
+            );
+
+            return;
+        }
+
+        $employee = VendorEmployee::query()->create([
+            'vendor_id' => $this->vendorId,
+            'name' => trim($this->newEmployeeName),
+            'employee_ref_no' => $refNo,
+            'job_role_id' => $this->newEmployeeJobRoleId,
+        ]);
+
+        $label = trim($employee->name . ($employee->employee_ref_no ? ' (' . $employee->employee_ref_no . ')' : ''));
+
+        $this->closeCreateVendorEmployeeModal();
+        $this->vendorEmployeeId = (int) $employee->id;
+        $this->updatedVendorEmployeeId($this->vendorEmployeeId);
+
+        $this->dispatch('sga-employee-created', [
+            'value' => (string) $employee->id,
+            'text' => $label,
+            'vendorId' => (string) $this->vendorId,
+        ]);
+
+        session()->flash('message', 'Employee created and selected. Continue with the assessment.');
+    }
+
     public function getIsFormLockedProperty(): bool
     {
         if (!$this->recordId) {
@@ -1493,6 +1628,8 @@ class SkillGapAssessmentForm extends Component
             'isAdminEditingOthers'     => $this->isAdminEditingOthers,
             'assessmentStatus'         => $this->assessmentStatus,
             'canEditAsSuperAdmin'      => $this->canEditAsSuperAdmin,
+            'canCreateVendorEmployee'  => $this->canCreateVendorEmployee,
+            'createEmployeeJobRoles'   => JobRole::query()->orderBy('name')->pluck('name', 'id')->all(),
             'assessorName'             => $assessment?->assessor?->name,
             'changesLog'               => $assessment
                 ? SkillGapAssessmentChangeLogger::entries($assessment)

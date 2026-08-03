@@ -61,6 +61,18 @@ class MyAssessmentQueue extends Page implements HasTable
             || SkillGapAuthorization::canAssess($user);
     }
 
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('createBlankAssessment')
+                ->label('New blank assessment')
+                ->icon('heroicon-o-plus')
+                ->color('primary')
+                ->url(SkillGapAssessmentResource::getUrl('create'))
+                ->visible(fn (): bool => SkillGapAuthorization::canCreateAssessment(auth()->user())),
+        ];
+    }
+
     public function setActiveTab(string $tab): void
     {
         $this->activeTab = $tab;

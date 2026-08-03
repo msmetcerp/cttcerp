@@ -19,7 +19,7 @@
             font-size: 1.8rem;
             font-weight: 700;
             text-align: center;
-            padding: 1.25rem 0.5rem;
+            padding: 1.25rem 8.5rem 1.25rem 0.5rem;
             background: #111;
             border-bottom: 2px solid #ffd700;
             position: sticky;
@@ -100,15 +100,42 @@
             border-top: 1px dashed #333;
             margin: 10px 0;
         }
+        .choose-centre-btn {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: inline-block;
+            padding: 6px 12px;
+            background: #000;
+            border: 1px solid #ffd700;
+            color: #ffd700;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-decoration: none;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            white-space: nowrap;
+            z-index: 20;
+        }
+        .choose-centre-btn:hover {
+            background: #ffd700;
+            color: #000;
+        }
     </style>
 </head>
 <body>
-    <div class="grid grid-cols-{{ $centers->count() }} h-screen overflow-x-auto min-w-[1200px] lg:min-w-0">
-        @foreach($centers as $centre)
+    <div class="grid grid-cols-{{ max($centers->count(), 1) }} h-screen overflow-x-auto min-w-[1200px] lg:min-w-0">
+        @forelse($centers as $centre)
             <div class="centre-column {{ !$loop->last ? 'column-border' : '' }}" id="col-{{ $centre->id }}" data-centre-id="{{ $centre->id }}">
                 @include('public.partials.announcement_column', ['centre' => $centre, 'dataByCentre' => $dataByCentre])
             </div>
-        @endforeach
+        @empty
+            <div class="flex flex-col items-center justify-center h-screen text-zinc-500 gap-4 px-6 text-center">
+                <p>No centres to display. Choose buildings first.</p>
+                <a href="{{ route('public.announcements', ['choose' => '']) }}" class="text-yellow-500 underline">Choose centre</a>
+            </div>
+        @endforelse
     </div>
 
     <script>

@@ -35,10 +35,10 @@ class SkillGapAssessmentResource extends Resource
             return true;
         }
 
-        // Assessors use the My Students queue; only show this list after they have submissions.
-        return SkillGapAssessment::query()
-            ->where('assessor_id', $user?->id)
-            ->exists();
+        return SkillGapAuthorization::canCreateAssessment($user)
+            || SkillGapAssessment::query()
+                ->where('assessor_id', $user?->id)
+                ->exists();
     }
 
     public static function getNavigationLabel(): string

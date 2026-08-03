@@ -112,11 +112,13 @@
                                 $sortOrder = $field['data']['sort_order'] ?? 'default';
                                 
                                 if ($optionsSource === 'database' && !empty($field['data']['table_name']) && !empty($field['data']['column_name'])) {
-                                    $options = \App\Filament\Resources\Forms\Schemas\FormForm::getTableData(
+                                    $options = \App\Filament\Resources\Forms\Schemas\FormForm::getFieldOptions(
                                         $field['data']['table_name'], 
                                         $field['data']['column_name'],
                                         null,
-                                        $sortOrder
+                                        $sortOrder,
+                                        $form->id,
+                                        $fieldName
                                     );
                                 } else {
                                     $options = [];
@@ -130,6 +132,7 @@
                             
                             <select name="{{ $fieldName }}" 
                                 class="{{ $isLockedField ? '' : 'tom-select' }} w-full"
+                                data-allow-create="{{ (! $isLockedField && ($field['data']['allow_create_new'] ?? false) && ($optionsSource === 'database')) ? '1' : '0' }}"
                                 {{ ($field['data']['required'] ?? false) ? 'required' : '' }}
                                 {{ $isLockedField ? 'disabled' : '' }}>
                                 <option value="">Choose</option>
@@ -147,11 +150,13 @@
                                 $mcSortOrder = $field['data']['sort_order'] ?? 'default';
                                 
                                 if ($mcOptionsSource === 'database' && !empty($field['data']['table_name']) && !empty($field['data']['column_name'])) {
-                                    $mcOptions = \App\Filament\Resources\Forms\Schemas\FormForm::getTableData(
+                                    $mcOptions = \App\Filament\Resources\Forms\Schemas\FormForm::getFieldOptions(
                                         $field['data']['table_name'], 
                                         $field['data']['column_name'],
                                         null,
-                                        $mcSortOrder
+                                        $mcSortOrder,
+                                        $form->id,
+                                        $fieldName
                                     );
                                 } else {
                                     $mcOptions = [];
@@ -181,11 +186,13 @@
                                 $cbSortOrder = $field['data']['sort_order'] ?? 'default';
                                 
                                 if ($cbOptionsSource === 'database' && !empty($field['data']['table_name']) && !empty($field['data']['column_name'])) {
-                                    $cbOptions = \App\Filament\Resources\Forms\Schemas\FormForm::getTableData(
+                                    $cbOptions = \App\Filament\Resources\Forms\Schemas\FormForm::getFieldOptions(
                                         $field['data']['table_name'], 
                                         $field['data']['column_name'],
                                         null,
-                                        $cbSortOrder
+                                        $cbSortOrder,
+                                        $form->id,
+                                        $fieldName
                                     );
                                 } else {
                                     $cbOptions = [];
@@ -214,17 +221,20 @@
                                 $dbOptions = [];
                                 
                                 if (!empty($field['data']['table_name']) && !empty($field['data']['column_name'])) {
-                                    $dbOptions = \App\Filament\Resources\Forms\Schemas\FormForm::getTableData(
+                                    $dbOptions = \App\Filament\Resources\Forms\Schemas\FormForm::getFieldOptions(
                                         $field['data']['table_name'], 
                                         $field['data']['column_name'],
                                         $field['data']['value_column'] ?? null,
-                                        $dbSortOrder
+                                        $dbSortOrder,
+                                        $form->id,
+                                        $fieldName
                                     );
                                 }
                             @endphp
                             
                             <select name="{{ $fieldName }}" 
                                 class="{{ $isLockedField ? '' : 'tom-select' }} w-full"
+                                data-allow-create="{{ (! $isLockedField && ($field['data']['allow_create_new'] ?? false)) ? '1' : '0' }}"
                                 {{ ($field['data']['required'] ?? false) ? 'required' : '' }}
                                 {{ $isLockedField ? 'disabled' : '' }}>
                                 <option value="">Choose</option>
@@ -242,17 +252,20 @@
                                 $ssOptions = [];
                                 
                                 if (!empty($field['data']['table_name']) && !empty($field['data']['column_name'])) {
-                                    $ssOptions = \App\Filament\Resources\Forms\Schemas\FormForm::getTableData(
+                                    $ssOptions = \App\Filament\Resources\Forms\Schemas\FormForm::getFieldOptions(
                                         $field['data']['table_name'], 
                                         $field['data']['column_name'],
                                         null,
-                                        $ssSortOrder
+                                        $ssSortOrder,
+                                        $form->id,
+                                        $fieldName
                                     );
                                 }
                             @endphp
                             
                             <select name="{{ $fieldName }}" 
                                 class="{{ $isLockedField ? '' : 'tom-select' }} w-full"
+                                data-allow-create="{{ (! $isLockedField && ($field['data']['allow_create_new'] ?? false)) ? '1' : '0' }}"
                                 {{ ($field['data']['required'] ?? false) ? 'required' : '' }}
                                 {{ $isLockedField ? 'disabled' : '' }}>
                                 <option value="">Type to search...</option>
@@ -308,8 +321,11 @@
         document.addEventListener('DOMContentLoaded', function() {
             // Initialize Tom Select on all dropdowns
             document.querySelectorAll('.tom-select').forEach(function(el) {
+                const allowCreate = el.dataset.allowCreate === '1';
                 new TomSelect(el, {
-                    create: false,
+                    create: allowCreate,
+                    createOnBlur: allowCreate,
+                    persist: false,
                     sortField: {
                         field: "text",
                         direction: "asc"

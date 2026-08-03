@@ -620,14 +620,29 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @php
+                            $domainFull = 100;
+                            $domainObt = $a->competency_marks;
+                            $overallFull = (int) $totalFull + $domainFull;
+                            $overallObt = (float) $totalObtained + (float) ($domainObt ?? 0);
+                        @endphp
                         <tr class="total">
                             <td class="sga-num-cell">Operational Competency</td>
                             <td class="sga-num-cell">{{ $totalFull }}</td>
                             <td class="sga-num-cell">{{ $totalObtained }}</td>
                         </tr>
-                        <tr>
-                            <td>Domain Knowledge Proficiency</td>
-                            <td colspan="2" class="sga-num-cell">{{ $a->competency_evaluation ?? 'Competent' }}</td>
+                        <tr class="total">
+                            <td class="sga-num-cell">Domain Knowledge Proficiency</td>
+                            <td class="sga-num-cell">{{ $domainFull }}</td>
+                            <td class="sga-num-cell">{{ $domainObt !== null ? rtrim(rtrim((string) $domainObt, '0'), '.') : '—' }}</td>
+                        </tr>
+                        <tr class="total">
+                            <td class="sga-num-cell">Overall</td>
+                            <td class="sga-num-cell">{{ $overallFull }}</td>
+                            <td class="sga-num-cell">
+                                {{ rtrim(rtrim(number_format($overallObt, 2, '.', ''), '0'), '.') }}
+                                <div style="margin-top:2px;">{{ $a->competency_evaluation ?? 'Competent' }}</div>
+                            </td>
                         </tr>
                         <tr>
                             <td style="font-weight:bold;">Performance Level</td>

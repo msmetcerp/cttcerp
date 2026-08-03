@@ -2098,29 +2098,59 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @php $totalFull = 0; $totalObt = 0; @endphp
+                    @php
+                        $totalFull = 0;
+                        $totalObt = 0;
+                        $domainFull = 100;
+                        $domainObt = ($competencyMarks === null || $competencyMarks === '' || ! is_numeric($competencyMarks))
+                            ? null
+                            : (float) $competencyMarks;
+                    @endphp
                     @foreach($groupedCriteria as $categoryName => $rows)
                         @php
                             $totalFull += $this->getCategoryFullMarks($categoryName);
                             $totalObt += $this->getCategoryObtained($categoryName);
                         @endphp
                     @endforeach
+                    @php
+                        $overallFull = $totalFull + $domainFull;
+                        $overallObt = $totalObt + (float) ($domainObt ?? 0);
+                    @endphp
                     <tr class="sga-total-row">
                         <td class="sga-num-cell">Operational Competency</td>
                         <td class="sga-num-cell">{{ $totalFull }}</td>
                         <td class="sga-num-cell">{{ $totalObt }}</td>
                     </tr>
-                    <tr>
-                        <td>Domain Knowledge Proficiency</td>
-                        <td colspan="2" class="sga-num-cell">
-                            <div class="sga-comp-marks sga-no-print">
-                                <label class="sga-comp-marks-label">Written Test Marks (0-100):</label>
-                                <input type="number" min="0" max="100" step="any"
-                                    wire:model.live.debounce.500ms="competencyMarks"
-                                    class="sga-comp-marks-input" placeholder="Enter marks">
-                                <span class="sga-comp-marks-hint">Auto-fills below from Operational Competency obtained + Written Test marks (≥80 Excellent, ≥65 Competent, ≥45 Satisfactory, ≥0 Needs Improvement).</span>
-                            </div>
-                            <textarea wire:model="competencyEvaluation" class="sga-obs-textarea" rows="3" placeholder="Auto-generated from both marks..." readonly></textarea>
+                    <tr class="sga-total-row">
+                        <td class="sga-num-cell">Domain Knowledge Proficiency</td>
+                        <td class="sga-num-cell">{{ $domainFull }}</td>
+                        <td class="sga-num-cell">
+                            <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="any"
+                                wire:model.live.debounce.500ms="competencyMarks"
+                                class="sga-comp-marks-input"
+                                placeholder="0-100"
+                                @disabled(!empty($isFormLocked))
+                                style="width:100%;max-width:70px;text-align:center;border:1px solid #ccc;padding:2px 4px;"
+                            >
+                        </td>
+                    </tr>
+                    <tr class="sga-total-row">
+                        <td class="sga-num-cell">Overall</td>
+                        <td class="sga-num-cell">{{ $overallFull }}</td>
+                        <td class="sga-num-cell">
+                            <div>{{ $domainObt === null && $totalObt === 0 ? '—' : rtrim(rtrim(number_format($overallObt, 2, '.', ''), '0'), '.') }}</div>
+                            <textarea
+                                wire:model="competencyEvaluation"
+                                class="sga-obs-textarea"
+                                rows="2"
+                                placeholder="Auto-generated from both marks..."
+                                readonly
+                                style="margin-top:4px;width:100%;min-width:0;"
+                            ></textarea>
                         </td>
                     </tr>
                     <tr>

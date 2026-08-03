@@ -47,6 +47,8 @@ class PublicAnnouncementController extends Controller
                 'centre' => $centre,
                 'dataByCentre' => $dataByCentre,
                 'now' => $now,
+                'showChooseButton' => $request->boolean('is_last'),
+                'selectedIds' => $selectedIds === [] ? $centers->pluck('id')->all() : $selectedIds,
             ]);
         }
 

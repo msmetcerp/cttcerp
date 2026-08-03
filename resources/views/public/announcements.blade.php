@@ -22,8 +22,8 @@
             padding: 1.25rem 8.5rem 1.25rem 0.5rem;
             background: #111;
             border-bottom: 2px solid #ffd700;
-            position: sticky;
-            top: 0;
+            position: relative;
+            flex-shrink: 0;
             z-index: 10;
             display: flex;
             align-items: center;
@@ -37,11 +37,18 @@
         }
         .centre-column {
             height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .centre-column-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
             overflow-y: auto;
             scrollbar-width: none;
             -ms-overflow-style: none;
         }
-        .centre-column::-webkit-scrollbar { display: none; }
+        .centre-column-scroll::-webkit-scrollbar { display: none; }
         .lab-card {
             border-bottom: 1px solid #222;
             padding: 1.25rem;
@@ -125,15 +132,28 @@
     </style>
 </head>
 <body>
-    <div class="grid grid-cols-{{ max($centers->count(), 1) }} h-screen overflow-x-auto min-w-[1200px] lg:min-w-0">
+    <div
+        class="grid grid-cols-{{ max($centers->count(), 1) }} h-screen overflow-x-auto min-w-[1200px] lg:min-w-0"
+        data-selected-centres="{{ implode(',', ($selectedIds ?? []) !== [] ? $selectedIds : $centers->pluck('id')->all()) }}"
+    >
         @forelse($centers as $centre)
-            <div class="centre-column {{ !$loop->last ? 'column-border' : '' }}" id="col-{{ $centre->id }}" data-centre-id="{{ $centre->id }}">
-                @include('public.partials.announcement_column', ['centre' => $centre, 'dataByCentre' => $dataByCentre])
+            <div
+                class="centre-column {{ !$loop->last ? 'column-border' : '' }}"
+                id="col-{{ $centre->id }}"
+                data-centre-id="{{ $centre->id }}"
+                data-is-last="{{ $loop->last ? '1' : '0' }}"
+            >
+                @include('public.partials.announcement_column', [
+                    'centre' => $centre,
+                    'dataByCentre' => $dataByCentre,
+                    'showChooseButton' => $loop->last,
+                    'selectedIds' => $selectedIds ?? $centers->pluck('id')->all(),
+                ])
             </div>
         @empty
             <div class="flex flex-col items-center justify-center h-screen text-zinc-500 gap-4 px-6 text-center">
                 <p>No centres to display. Choose buildings first.</p>
-                <a href="{{ route('public.announcements', ['choose' => '']) }}" class="text-yellow-500 underline">Choose centre</a>
+                <a href="{{ route('public.announcements', ['choose' => 1]) }}" class="text-yellow-500 underline">Choose centre</a>
             </div>
         @endforelse
     </div>
@@ -141,15 +161,22 @@
     <script>
         async function refreshCentreData(column) {
             const centreId = column.getAttribute('data-centre-id');
+            const selected = column.closest('[data-selected-centres]')?.dataset.selectedCentres || '';
+            const params = new URLSearchParams({
+                centre_id: centreId,
+                is_last: column.dataset.isLast === '1' ? '1' : '0',
+            });
+            if (selected) {
+                params.set('centres', selected);
+            }
             try {
-                const response = await fetch(`?centre_id=${centreId}`, {
+                const response = await fetch(`?${params.toString()}`, {
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest'
                     }
                 });
                 if (response.ok) {
                     const html = await response.text();
-                    // Update content while preserving scroll position if needed (but we are at bottom/top anyway)
                     column.innerHTML = html;
                     return true;
                 }
@@ -167,36 +194,42 @@
                 let currentScroll = 0;
                 let isPaused = false;
                 let isManuallyPaused = false;
+
+                const getScrollEl = () => column.querySelector('.centre-column-scroll') || column;
                 
                 column.style.cursor = 'pointer';
                 
-                column.addEventListener('click', () => {
+                column.addEventListener('click', (event) => {
+                    if (event.target.closest('a')) {
+                        return;
+                    }
                     isManuallyPaused = !isManuallyPaused;
                     if (isManuallyPaused) {
-                        column.style.border = '2px solid rgba(255, 215, 0, 0.5)';
+                        column.style.outline = '2px solid rgba(255, 215, 0, 0.5)';
                     } else {
-                        column.style.border = 'none';
-                        currentScroll = column.scrollTop; // Sync after resume
+                        column.style.outline = 'none';
+                        currentScroll = getScrollEl().scrollTop;
                     }
                 });
 
                 const getScrollStep = () => {
-                    const maxScroll = column.scrollHeight - column.clientHeight;
-                    // Dynamic speed: Faster for long lists, slower for short ones.
-                    // Minimum 0.7, adds speed proportional to the amount of content.
+                    const scrollEl = getScrollEl();
+                    const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
                     return 0.7 + (maxScroll / 2500);
                 };
 
                 let scrollStep = getScrollStep();
                 
                 const scrollFunc = async () => {
+                    const scrollEl = getScrollEl();
+
                     if (isManuallyPaused) {
-                        currentScroll = column.scrollTop;
+                        currentScroll = scrollEl.scrollTop;
                         return;
                     }
                     if (isPaused) return;
                     
-                    const maxScroll = column.scrollHeight - column.clientHeight;
+                    const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
                     
                     if (maxScroll <= 0) {
                         isPaused = true;
@@ -211,15 +244,15 @@
                         isPaused = true;
                         setTimeout(async () => {
                             await refreshCentreData(column);
-                            scrollStep = getScrollStep(); // Recalculate speed for new content
+                            scrollStep = getScrollStep();
                             currentScroll = 0;
-                            column.scrollTo({ top: 0, behavior: 'smooth' });
+                            getScrollEl().scrollTo({ top: 0, behavior: 'smooth' });
                             setTimeout(() => { isPaused = false; }, 2000);
                         }, pauseAtBottom);
                         return;
                     }
                     currentScroll += scrollStep;
-                    column.scrollTo({ top: currentScroll, behavior: 'auto' });
+                    scrollEl.scrollTo({ top: currentScroll, behavior: 'auto' });
                 };
                 setTimeout(() => { setInterval(scrollFunc, 30); }, delayStart);
             });

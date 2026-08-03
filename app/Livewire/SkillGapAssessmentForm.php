@@ -225,6 +225,8 @@ class SkillGapAssessmentForm extends Component
 
             $this->loadEmployeeDetails($this->vendorEmployeeId);
             $this->loadAssessmentCriteria($assessment);
+            $this->syncCompetencyEvaluationFromCombinedMarks();
+            $this->syncOverallCompetencyFromPerformance();
         } else {
             $this->authorize('create', SkillGapAssessment::class);
             $this->assessmentDate = now()->format('Y-m-d');
@@ -852,21 +854,11 @@ class SkillGapAssessmentForm extends Component
     }
 
     /**
-     * Domain Knowledge Proficiency evaluation from Operational Competency obtained + Written Test marks.
+     * Overall evaluation = performance level from combined Operational + Domain marks (/200 scale).
      */
     protected function syncCompetencyEvaluationFromCombinedMarks(): void
     {
-        $written = $this->competencyMarks;
-        $writtenValue = ($written === null || $written === '' || ! is_numeric($written))
-            ? 0.0
-            : (float) $written;
-
-        $combined = $this->getTotalObtained() + $writtenValue;
-        $evaluation = self::competencyEvaluationForMarks($combined);
-
-        if ($evaluation !== null) {
-            $this->competencyEvaluation = $evaluation;
-        }
+        $this->competencyEvaluation = $this->getPerformanceLevel();
     }
 
     /**
@@ -1013,17 +1005,24 @@ class SkillGapAssessmentForm extends Component
 
     public static function performanceLevelHierarchy(): array
     {
-        return ['EXCELLENT', 'VERY GOOD', 'GOOD', 'AVERAGE', 'BELOW AVERAGE', 'NA'];
+        return [
+            'Highly Competent',
+            'Competent',
+            'Satisfactorily Competent',
+            'Developing Competency',
+            'Needs Significant Improvement',
+            'NA',
+        ];
     }
 
     public static function performanceLevelLabel(string $level): string
     {
         return match ($level) {
-            'EXCELLENT' => 'EXCELLENT (86-100)',
-            'VERY GOOD' => 'VERY GOOD (71-85)',
-            'GOOD' => 'GOOD (56-70)',
-            'AVERAGE' => 'AVERAGE (41-55)',
-            'BELOW AVERAGE' => 'BELOW AVERAGE (≤40)',
+            'Highly Competent' => 'Highly Competent (172–200)',
+            'Competent' => 'Competent (142–171)',
+            'Satisfactorily Competent' => 'Satisfactorily Competent (112–141)',
+            'Developing Competency' => 'Developing Competency (82–111)',
+            'Needs Significant Improvement' => 'Needs Significant Improvement (0–81)',
             'NA' => 'NA',
             default => $level,
         };
@@ -1114,22 +1113,52 @@ class SkillGapAssessmentForm extends Component
         return $total;
     }
 
+    /**
+     * Overall performance level from Operational + Domain Knowledge marks,
+     * scored on a 200-point scale:
+     * 172–200 Highly Competent, 142–171 Competent, 112–141 Satisfactorily Competent,
+     * 82–111 Developing Competency, 0–81 Needs Significant Improvement.
+     */
     public function getPerformanceLevel(): string
     {
-        $totalFull = $this->getTotalFullMarks();
-        $totalObtained = $this->getTotalObtained();
+        $totalFull = $this->getOverallFullMarks();
+        $totalObtained = $this->getOverallObtainedMarks();
 
-        if ($totalFull === 0 || $totalObtained === 0) {
+        if ($totalFull <= 0 || $totalObtained <= 0) {
             return 'NA';
         }
 
-        $pct = ($totalObtained / $totalFull) * 100;
+        // Normalize to marks out of 200 when operational full marks differ from 100.
+        $scoreOutOf200 = ($totalObtained / $totalFull) * 200;
 
-        if ($pct >= 86) return 'EXCELLENT';
-        if ($pct >= 71) return 'VERY GOOD';
-        if ($pct >= 56) return 'GOOD';
-        if ($pct >= 41) return 'AVERAGE';
-        return 'BELOW AVERAGE';
+        return self::competencyRatingForScoreOutOf200($scoreOutOf200);
+    }
+
+    public static function competencyRatingForScoreOutOf200(float $scoreOutOf200): string
+    {
+        return match (true) {
+            $scoreOutOf200 >= 172 => 'Highly Competent',
+            $scoreOutOf200 >= 142 => 'Competent',
+            $scoreOutOf200 >= 112 => 'Satisfactorily Competent',
+            $scoreOutOf200 >= 82 => 'Developing Competency',
+            $scoreOutOf200 >= 0 => 'Needs Significant Improvement',
+            default => 'NA',
+        };
+    }
+
+    public function getOverallFullMarks(): int
+    {
+        return $this->getTotalFullMarks() + 100;
+    }
+
+    public function getOverallObtainedMarks(): float
+    {
+        $written = $this->competencyMarks;
+        $writtenValue = ($written === null || $written === '' || ! is_numeric($written))
+            ? 0.0
+            : (float) $written;
+
+        return $this->getTotalObtained() + $writtenValue;
     }
 
     public function saveDraft()
@@ -1519,7 +1548,7 @@ class SkillGapAssessmentForm extends Component
                 'strength_observed' => $this->strengthObserved,
                 'area_of_improvement' => $this->areaOfImprovement,
                 'overall_competency' => $this->overallCompetency,
-                'competency_evaluation' => $this->competencyEvaluation,
+                'competency_evaluation' => $this->getPerformanceLevel(),
                 'competency_marks' => ($this->competencyMarks === null || $this->competencyMarks === '' || !is_numeric($this->competencyMarks))
                     ? null
                     : (float) $this->competencyMarks,

@@ -625,6 +625,7 @@
                             $domainObt = $a->competency_marks;
                             $overallFull = (int) $totalFull + $domainFull;
                             $overallObt = (float) $totalObtained + (float) ($domainObt ?? 0);
+                            $overallPct = $overallFull > 0 ? ($overallObt / $overallFull) * 100 : 0;
                         @endphp
                         <tr class="total">
                             <td class="sga-num-cell">Operational Competency</td>
@@ -637,16 +638,11 @@
                             <td class="sga-num-cell">{{ $domainObt !== null ? rtrim(rtrim((string) $domainObt, '0'), '.') : '—' }}</td>
                         </tr>
                         <tr class="total">
-                            <td class="sga-num-cell">Overall</td>
-                            <td class="sga-num-cell">{{ $overallFull }}</td>
-                            <td class="sga-num-cell">
-                                {{ rtrim(rtrim(number_format($overallObt, 2, '.', ''), '0'), '.') }}
-                                <div style="margin-top:2px;">{{ $a->competency_evaluation ?? 'Competent' }}</div>
+                            <td class="sga-num-cell">Overall Performance Level</td>
+                            <td class="sga-num-cell" colspan="2" style="font-weight:bold; color:#1a3c8f; text-align:center;">
+                                {{ rtrim(rtrim(number_format($overallPct, 2, '.', ''), '0'), '.') }}%
+                                <div style="margin-top:2px;">{{ \App\Livewire\SkillGapAssessmentForm::performanceLevelLabel($performanceLevel) }}</div>
                             </td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight:bold;">Performance Level</td>
-                            <td colspan="2" class="sga-num-cell" style="font-weight:bold; color:#1a3c8f; font-size:{{ $type['table'] }}pt;">{{ $performanceLevel }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -718,7 +714,7 @@
 
     <table class="sga-perf-scale">
         <tr>
-            <td># EXCELLENT (86-100), VERY GOOD (71-85), GOOD (56-70), AVERAGE (41-55), BELOW AVERAGE (&le;40)</td>
+            <td># Marks (Out of 200) — Highly Competent (172–200), Competent (142–171), Satisfactorily Competent (112–141), Developing Competency (82–111), Needs Significant Improvement (0–81)</td>
             <td class="assessor-id">Assessor's ID: {{ $assessorPunchCode ?: '—' }}</td>
         </tr>
     </table>

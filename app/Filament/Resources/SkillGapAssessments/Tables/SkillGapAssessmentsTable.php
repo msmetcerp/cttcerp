@@ -106,12 +106,17 @@ class SkillGapAssessmentsTable
                 SelectFilter::make('overall_competency')
                     ->label('Overall competency')
                     ->options([
-                        'EXCELLENT' => 'EXCELLENT',
-                        'VERY GOOD' => 'VERY GOOD',
-                        'GOOD' => 'GOOD',
-                        'AVERAGE' => 'AVERAGE',
-                        'BELOW AVERAGE' => 'BELOW AVERAGE',
+                        'Highly Competent' => 'Highly Competent',
+                        'Competent' => 'Competent',
+                        'Satisfactorily Competent' => 'Satisfactorily Competent',
+                        'Developing Competency' => 'Developing Competency',
+                        'Needs Significant Improvement' => 'Needs Significant Improvement',
                         'NA' => 'NA',
+                        'EXCELLENT' => 'EXCELLENT (legacy)',
+                        'VERY GOOD' => 'VERY GOOD (legacy)',
+                        'GOOD' => 'GOOD (legacy)',
+                        'AVERAGE' => 'AVERAGE (legacy)',
+                        'BELOW AVERAGE' => 'BELOW AVERAGE (legacy)',
                     ]),
                 TernaryFilter::make('training_recommended')
                     ->label('Training recommended')

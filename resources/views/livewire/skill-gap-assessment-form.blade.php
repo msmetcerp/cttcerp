@@ -2115,6 +2115,9 @@
                     @php
                         $overallFull = $totalFull + $domainFull;
                         $overallObt = $totalObt + (float) ($domainObt ?? 0);
+                        $overallPct = $overallFull > 0 ? ($overallObt / $overallFull) * 100 : 0;
+                        $overallLevel = $this->getPerformanceLevel();
+                        $hasOverallScore = ! ($domainObt === null && $totalObt === 0);
                     @endphp
                     <tr class="sga-total-row">
                         <td class="sga-num-cell">Operational Competency</td>
@@ -2139,23 +2142,11 @@
                         </td>
                     </tr>
                     <tr class="sga-total-row">
-                        <td class="sga-num-cell">Overall</td>
-                        <td class="sga-num-cell">{{ $overallFull }}</td>
-                        <td class="sga-num-cell">
-                            <div>{{ $domainObt === null && $totalObt === 0 ? '—' : rtrim(rtrim(number_format($overallObt, 2, '.', ''), '0'), '.') }}</div>
-                            <textarea
-                                wire:model="competencyEvaluation"
-                                class="sga-obs-textarea"
-                                rows="2"
-                                placeholder="Auto-generated from both marks..."
-                                readonly
-                                style="margin-top:4px;width:100%;min-width:0;"
-                            ></textarea>
+                        <td class="sga-num-cell">Overall Performance Level</td>
+                        <td class="sga-num-cell" colspan="2" style="font-weight:bold; color:#1a3c8f; text-align:center;" wire:key="sga-overall-level-{{ md5((string) $overallPct.'-'.$overallLevel) }}">
+                            <div>{{ $hasOverallScore ? rtrim(rtrim(number_format($overallPct, 2, '.', ''), '0'), '.').'%' : '—' }}</div>
+                            <div style="margin-top:2px;">{{ \App\Livewire\SkillGapAssessmentForm::performanceLevelLabel($overallLevel) }}</div>
                         </td>
-                    </tr>
-                    <tr>
-                        <td style="font-weight:bold;">Performance Level</td>
-                        <td colspan="2" class="sga-num-cell" style="font-weight:bold; color:#1a3c8f;">{{ $this->getPerformanceLevel() }}</td>
                     </tr>
                 </tbody>
             </table>
@@ -2283,7 +2274,7 @@
 
     {{-- Performance scale --}}
     <div class="sga-perf-scale">
-        <span># EXCELLENT (86-100), VERY GOOD (71-85), GOOD (56-70), AVERAGE (41-55), BELOW AVERAGE (≤40)</span>
+        <span># Marks (Out of 200) — Highly Competent (172–200), Competent (142–171), Satisfactorily Competent (112–141), Developing Competency (82–111), Needs Significant Improvement (0–81)</span>
         <span style="font-weight:bold; font-size:10px;">Assessor's ID: {{ $assessorPunchCode ?: '—' }}</span>
     </div>
 

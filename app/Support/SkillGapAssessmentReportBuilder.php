@@ -50,6 +50,12 @@ class SkillGapAssessmentReportBuilder
         }
 
         $type = self::typographyForRowCount($rowCount);
+        $domainFull = 100;
+        $domainObtained = is_numeric($assessment->competency_marks)
+            ? (float) $assessment->competency_marks
+            : 0.0;
+        $overallFull = $totalFull + $domainFull;
+        $overallObtained = $totalObtained + $domainObtained;
 
         return [
             'assessment' => $assessment,
@@ -62,7 +68,7 @@ class SkillGapAssessmentReportBuilder
             'categorySummary' => $categorySummary,
             'totalFull' => $totalFull,
             'totalObtained' => $totalObtained,
-            'performanceLevel' => self::performanceLevel($totalFull, $totalObtained),
+            'performanceLevel' => self::performanceLevel($overallFull, (int) round($overallObtained)),
             'trainingNeeds' => $assessment->training_needs ?? '',
             'secondTrainingNeed' => $assessment->second_training_need ?? '',
             'vendorLogoDataUri' => self::imageToDataUri($vendor?->logo_path, maxWidth: 220, maxHeight: 80),
@@ -242,28 +248,15 @@ class SkillGapAssessmentReportBuilder
         return (string) ($pass - $secured);
     }
 
-    protected static function performanceLevel(int $totalFull, int $totalObtained): string
+    protected static function performanceLevel(int|float $totalFull, int|float $totalObtained): string
     {
-        if ($totalFull === 0 || $totalObtained === 0) {
+        if ($totalFull <= 0 || $totalObtained <= 0) {
             return 'NA';
         }
 
-        $pct = ($totalObtained / $totalFull) * 100;
+        $scoreOutOf200 = ($totalObtained / $totalFull) * 200;
 
-        if ($pct >= 86) {
-            return 'EXCELLENT';
-        }
-        if ($pct >= 71) {
-            return 'VERY GOOD';
-        }
-        if ($pct >= 56) {
-            return 'GOOD';
-        }
-        if ($pct >= 41) {
-            return 'AVERAGE';
-        }
-
-        return 'BELOW AVERAGE';
+        return \App\Livewire\SkillGapAssessmentForm::competencyRatingForScoreOutOf200((float) $scoreOutOf200);
     }
 
     public static function imageToDataUri(?string $path, string $disk = 'public', int $maxWidth = 0, int $maxHeight = 0): ?string

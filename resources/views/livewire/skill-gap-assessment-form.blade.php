@@ -1032,6 +1032,12 @@
     grid-template-columns: 1fr 1fr;
     min-width: 0;
 }
+.sga-wrapper .sga-training-section.sga-training-single .sga-training-fields {
+    grid-template-columns: 1fr;
+}
+.sga-wrapper .sga-training-section.sga-training-single .sga-training-row {
+    border-right: none;
+}
 .sga-wrapper .sga-training-row {
     padding: 4px 8px;
     border-right: 1px solid #1a3c8f;
@@ -2177,14 +2183,17 @@
     </div>
 
     {{-- Training needs --}}
-    @php $trainingNeedsEnabled = $trainingRecommended === 'yes'; @endphp
-    <div class="sga-training-section{{ $trainingNeedsEnabled ? '' : ' is-disabled' }}">
+    @php
+        $trainingNeedsEnabled = $trainingRecommended === 'yes';
+        $showSecondTrainingNeed = $this->hasSecondTrainingNeed();
+    @endphp
+    <div class="sga-training-section{{ $trainingNeedsEnabled ? '' : ' is-disabled' }}{{ $showSecondTrainingNeed ? '' : ' sga-training-single' }}">
         <div class="sga-training-bar">
             <div class="sga-training-label">Training Recommended</div>
             <div class="sga-training-fields">
                 <div class="sga-training-row">
                     <label class="sga-label-with-info">
-                        <span>1. Training Needs :</span>
+                        <span>{{ $showSecondTrainingNeed ? '1. Training Needs :' : 'Training Needs :' }}</span>
                         @if ($trainingNeedsEnabled)
                             <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
                         @endif
@@ -2199,23 +2208,25 @@
                         ></textarea>
                     </div>
                 </div>
-                <div class="sga-training-row">
-                    <label class="sga-label-with-info">
-                        <span>2. Training Needs :</span>
-                        @if ($trainingNeedsEnabled)
-                            <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
-                        @endif
-                    </label>
-                    <div class="sga-training-input-wrap">
-                        <textarea
-                            wire:model="secondTrainingNeed"
-                            class="sga-training-textarea"
-                            rows="3"
-                            placeholder="{{ $trainingNeedsEnabled ? 'Enter training need...' : 'Select Yes under Recommended for training to enable' }}"
-                            @disabled(! $trainingNeedsEnabled)
-                        ></textarea>
+                @if ($showSecondTrainingNeed)
+                    <div class="sga-training-row">
+                        <label class="sga-label-with-info">
+                            <span>2. Training Needs :</span>
+                            @if ($trainingNeedsEnabled)
+                                <button type="button" class="sga-kb-info-btn sga-no-print" wire:click="openKnowledgeBankModal" title="Skill Knowledge Bank">i</button>
+                            @endif
+                        </label>
+                        <div class="sga-training-input-wrap">
+                            <textarea
+                                wire:model="secondTrainingNeed"
+                                class="sga-training-textarea"
+                                rows="3"
+                                placeholder="{{ $trainingNeedsEnabled ? 'Enter training need...' : 'Select Yes under Recommended for training to enable' }}"
+                                @disabled(! $trainingNeedsEnabled)
+                            ></textarea>
+                        </div>
                     </div>
-                </div>
+                @endif
             </div>
         </div>
     </div>

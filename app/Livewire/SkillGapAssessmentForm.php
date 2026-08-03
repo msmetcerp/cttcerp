@@ -214,8 +214,8 @@ class SkillGapAssessmentForm extends Component
                 ?? ($assessment->training_recommended ? 'yes' : 'no');
             $this->trainingRecommendedCustomized = true;
 
-            $this->trainingNeeds = $assessment->training_needs ?? '';
-            $this->secondTrainingNeed = $assessment->second_training_need ?? '';
+            $this->trainingNeeds = trim((string) ($assessment->training_needs ?? ''));
+            $this->secondTrainingNeed = trim((string) ($assessment->second_training_need ?? ''));
 
             $this->participantRemarks = $assessment->participant_remarks ?? '';
             $this->assessorRemarks = $assessment->assessor_remarks ?? '';
@@ -995,6 +995,20 @@ class SkillGapAssessmentForm extends Component
     public static function trainingRecommendedLabel(string $value): string
     {
         return self::trainingRecommendedSuggestions()[$value] ?? 'No';
+    }
+
+    /**
+     * Second training-need box only when it already has real content (legacy assessments).
+     */
+    public function hasSecondTrainingNeed(): bool
+    {
+        $value = trim(strip_tags((string) $this->secondTrainingNeed));
+
+        if ($value === '') {
+            return false;
+        }
+
+        return ! in_array(mb_strtolower($value), ['n/a', 'na', '-', 'nil', 'none', '.'], true);
     }
 
     public static function performanceLevelHierarchy(): array

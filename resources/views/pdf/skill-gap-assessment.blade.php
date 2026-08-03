@@ -660,22 +660,33 @@
         </tr>
     </table>
 
+    @php
+        $secondTrainingNeedValue = trim(strip_tags((string) ($secondTrainingNeed ?? '')));
+        $showSecondTrainingNeed = $secondTrainingNeedValue !== ''
+            && ! in_array(mb_strtolower($secondTrainingNeedValue), ['n/a', 'na', '-', 'nil', 'none', '.'], true);
+    @endphp
     <table class="sga-training" width="100%" cellspacing="0" cellpadding="0">
         <colgroup>
             <col width="14%">
-            <col width="43%">
-            <col width="43%">
+            @if ($showSecondTrainingNeed)
+                <col width="43%">
+                <col width="43%">
+            @else
+                <col width="86%">
+            @endif
         </colgroup>
         <tr>
             <td class="tni-label" width="14%">Training<br>Recommended</td>
-            <td class="tni-field" width="43%">
-                <label>1. Training Needs :</label>
+            <td class="tni-field" width="{{ $showSecondTrainingNeed ? '43%' : '86%' }}">
+                <label>{{ $showSecondTrainingNeed ? '1. Training Needs :' : 'Training Needs :' }}</label>
                 <div class="tni-content">{!! nl2br(e($trainingNeeds)) !!}</div>
             </td>
-            <td class="tni-field" width="43%">
-                <label>2. Training Needs :</label>
-                <div class="tni-content">{!! nl2br(e($secondTrainingNeed)) !!}</div>
-            </td>
+            @if ($showSecondTrainingNeed)
+                <td class="tni-field" width="43%">
+                    <label>2. Training Needs :</label>
+                    <div class="tni-content">{!! nl2br(e($secondTrainingNeed)) !!}</div>
+                </td>
+            @endif
         </tr>
     </table>
 

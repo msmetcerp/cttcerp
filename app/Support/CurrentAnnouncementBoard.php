@@ -177,6 +177,7 @@ class CurrentAnnouncementBoard
                             'faculty' => $sub->content['q_1'] ?? 'N/A',
                             'time_range' => trim(($sub->content['q_3'] ?? '').' - '.($sub->content['q_4'] ?? '')),
                             'trainees' => (string) ($sub->content['q_6'] ?? '0'),
+                            'job_number' => filled($sub->content['q_7'] ?? null) ? (string) $sub->content['q_7'] : null,
                             'batch' => $sub->content['q_2'] ?? null,
                         ];
                     }

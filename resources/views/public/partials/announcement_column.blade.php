@@ -46,7 +46,12 @@
                                     <span class="text-zinc-500">SHIFT:</span> {{ $sub->content['q_2'] ?? 'N/A' }}
                                     <span class="ml-2 text-yellow-500 font-bold">({{ $sub->content['q_3'] ?? '' }} - {{ $sub->content['q_4'] ?? '' }})</span>
                                 </div>
-                                <div class="text-emerald-500 font-bold">TRAINEES: {{ $sub->content['q_6'] ?? '0' }}</div>
+                                <div class="text-emerald-500 font-bold">
+                                    TRAINEES/JOB NUMBER: {{ $sub->content['q_6'] ?? '0' }}
+                                    @if(filled($sub->content['q_7'] ?? null))
+                                        / {{ $sub->content['q_7'] }}
+                                    @endif
+                                </div>
                                 <div class="text-[10px] text-zinc-600 italic">Reported at {{ $sub->created_at->format('H:i') }}</div>
                             </div>
                         </div>

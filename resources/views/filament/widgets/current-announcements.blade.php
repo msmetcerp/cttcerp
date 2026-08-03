@@ -39,7 +39,7 @@
                             <th class="py-2 pr-3 font-medium">Subject / Course</th>
                             <th class="py-2 pr-3 font-medium">Faculty</th>
                             <th class="py-2 pr-3 font-medium">Time</th>
-                            <th class="py-2 font-medium">Batch / Trainees</th>
+                            <th class="py-2 font-medium">Batch / Trainees/Job Number</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 dark:divide-white/5">
@@ -75,7 +75,10 @@
                                 </td>
                                 <td class="py-2.5 text-gray-700 dark:text-gray-200">
                                     @if ($entry['trainees'] !== null)
-                                        Trainees: {{ $entry['trainees'] }}
+                                        Trainees/Job Number: {{ $entry['trainees'] }}
+                                        @if (! empty($entry['job_number']))
+                                            / {{ $entry['job_number'] }}
+                                        @endif
                                         @if ($entry['batch'])
                                             <span class="text-gray-400">({{ $entry['batch'] }})</span>
                                         @endif

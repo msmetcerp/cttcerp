@@ -42,15 +42,33 @@ class User extends Authenticatable
 
     public function canAccessPanel(Panel $panel): bool
     {
-        if ($this->hasRole(Utils::getSuperAdminName())) {
+        if ($this->hasRole(Utils::getSuperAdminName()) || $this->hasRole(['Super Admin', 'Admin', 'super_admin'])) {
             return true;
         }
 
-        if ($this->hasRole(Utils::getPanelUserRoleName())) {
+        // Skill-gap assessors / setup users may access without an HR employee row.
+        if (SkillGapAuthorization::canAccessSkillGapPanel($this)) {
             return true;
         }
 
-        return SkillGapAuthorization::canAccessSkillGapPanel($this);
+        // Block orphan accounts created mid-fail (user row without employee profile).
+        // HasPanelShield auto-assigns panel_user on User::create, which alone must not grant access.
+        if (! $this->employee()->exists()) {
+            return false;
+        }
+
+        return $this->hasRole(Utils::getPanelUserRoleName()) || $this->roles()->exists();
+    }
+
+    /**
+     * Do not auto-assign panel_user before an employee profile exists.
+     * Access roles are synced from the Employee create/edit form (and observers).
+     */
+    public static function bootHasPanelShield(): void
+    {
+        if (! app()->runningInConsole() && Utils::isPanelUserRoleEnabled()) {
+            Utils::createPanelUserRole();
+        }
     }
 
     /**

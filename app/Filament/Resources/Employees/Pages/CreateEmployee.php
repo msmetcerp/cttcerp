@@ -7,6 +7,8 @@ use App\Models\User;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CreateEmployee extends CreateRecord
 {
@@ -14,23 +16,60 @@ class CreateEmployee extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $userData = $this->form->getRawState()['user'] ?? [];
+        return DB::transaction(function () use ($data): Model {
+            $raw = $this->form->getRawState();
+            $useExisting = (bool) ($raw['use_existing_user'] ?? false);
 
-        $roles = $userData['roles'] ?? [];
+            if ($useExisting) {
+                $userId = $raw['existing_user_id'] ?? null;
+                $user = User::query()
+                    ->doesntHave('employee')
+                    ->find($userId);
 
-        $user = User::create(Arr::only($userData, [
-            'name',
-            'email',
-            'username',
-            'password',
-        ]));
+                if (! $user) {
+                    throw ValidationException::withMessages([
+                        'existing_user_id' => 'Select a user account that does not already have an employee profile.',
+                    ]);
+                }
 
-        if ($roles !== []) {
-            $user->syncRoles($roles);
-        }
+                $roleIds = array_values(array_filter(
+                    Arr::wrap($raw['existing_user_roles'] ?? []),
+                    fn ($id) => filled($id) && is_numeric($id)
+                ));
 
-        $data['user_id'] = $user->id;
+                if ($roleIds !== []) {
+                    $user->roles()->sync($roleIds);
+                    $user->forgetCachedPermissions();
+                }
 
-        return static::getModel()::create($data);
+                $data['user_id'] = $user->id;
+
+                return static::getModel()::create($data);
+            }
+
+            $userData = $raw['user'] ?? [];
+
+            $roleIds = array_values(array_filter(
+                Arr::wrap($userData['roles'] ?? []),
+                fn ($id) => filled($id) && is_numeric($id)
+            ));
+
+            $user = User::create(Arr::only($userData, [
+                'name',
+                'email',
+                'username',
+                'password',
+            ]));
+
+            // Role select returns IDs. Use BelongsToMany sync (not syncRoles names).
+            if ($roleIds !== []) {
+                $user->roles()->sync($roleIds);
+                $user->forgetCachedPermissions();
+            }
+
+            $data['user_id'] = $user->id;
+
+            return static::getModel()::create($data);
+        });
     }
 }

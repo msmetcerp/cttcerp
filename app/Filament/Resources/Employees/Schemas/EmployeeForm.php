@@ -2,11 +2,14 @@
 
 namespace App\Filament\Resources\Employees\Schemas;
 
+use App\Filament\Resources\Employees\Pages\CreateEmployee;
+use App\Models\User;
 use App\Support\SkillGapAuthorization;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
 class EmployeeForm
@@ -16,31 +19,77 @@ class EmployeeForm
         return $schema
             ->components([
                 \Filament\Schemas\Components\Section::make('User Account')
-                    ->description('Manage the user credentials and basic information.')
-                    ->relationship('user')
+                    ->description('Create a new login, link an existing account that has no employee profile, or update the linked profile.')
                     ->columns(2)
                     ->schema([
-                        TextInput::make('name')
-                            ->required()
-                            ->maxLength(255),
-                        TextInput::make('email')
-                            ->email()
-                            ->required()
-                            ->unique('users', 'email', ignoreRecord: true)
-                            ->maxLength(255),
-                        TextInput::make('username')
-                            ->required()
-                            ->unique('users', 'username', ignoreRecord: true)
-                            ->maxLength(255),
-                        Select::make('roles')
-                            ->multiple()
-                            ->relationship('roles', 'name')
-                            ->preload(),
-                        TextInput::make('password')
-                            ->password()
-                            ->required()
+                        Toggle::make('use_existing_user')
+                            ->label('Link existing user account')
+                            ->helperText('Use this when the login was already created (e.g. a failed earlier save) and only the employee profile is missing.')
+                            ->default(false)
+                            ->live()
+                            ->dehydrated(false)
                             ->visibleOn('create')
-                            ->default('password'),
+                            ->columnSpanFull(),
+
+                        Select::make('existing_user_id')
+                            ->label('Existing user')
+                            ->options(fn () => User::query()
+                                ->doesntHave('employee')
+                                ->orderBy('name')
+                                ->get()
+                                ->mapWithKeys(fn (User $user) => [
+                                    $user->id => trim($user->name.' — '.$user->email.' ('.$user->username.')'),
+                                ])
+                                ->all())
+                            ->searchable()
+                            ->required(fn (Get $get): bool => (bool) $get('use_existing_user'))
+                            ->visible(fn (Get $get, $livewire): bool => $livewire instanceof CreateEmployee && (bool) $get('use_existing_user'))
+                            ->dehydrated(false)
+                            ->columnSpanFull(),
+
+                        \Filament\Schemas\Components\Group::make()
+                            ->relationship('user')
+                            ->columns(2)
+                            ->visible(fn (Get $get, $livewire): bool => ! ($livewire instanceof CreateEmployee && (bool) $get('use_existing_user')))
+                            ->schema([
+                                TextInput::make('name')
+                                    ->required()
+                                    ->maxLength(255),
+                                TextInput::make('email')
+                                    ->email()
+                                    ->required()
+                                    ->unique('users', 'email', ignoreRecord: true)
+                                    ->maxLength(255),
+                                TextInput::make('username')
+                                    ->required()
+                                    ->unique('users', 'username', ignoreRecord: true)
+                                    ->maxLength(255),
+                                Select::make('roles')
+                                    ->multiple()
+                                    ->relationship('roles', 'name')
+                                    ->preload(),
+                                TextInput::make('password')
+                                    ->password()
+                                    ->revealable()
+                                    ->helperText(fn ($livewire): ?string => $livewire instanceof CreateEmployee
+                                        ? null
+                                        : 'Leave blank to keep the current password.')
+                                    ->dehydrated(fn (?string $state): bool => filled($state))
+                                    ->required(fn ($livewire): bool => $livewire instanceof CreateEmployee)
+                                    ->default(fn ($livewire) => $livewire instanceof CreateEmployee ? 'password' : null),
+                            ]),
+
+                        Select::make('existing_user_roles')
+                            ->label('Roles')
+                            ->multiple()
+                            ->options(fn () => \Spatie\Permission\Models\Role::query()
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all())
+                            ->preload()
+                            ->visible(fn (Get $get, $livewire): bool => $livewire instanceof CreateEmployee && (bool) $get('use_existing_user'))
+                            ->dehydrated(false)
+                            ->columnSpanFull(),
                     ]),
 
                 \Filament\Schemas\Components\Section::make('Employee Details')

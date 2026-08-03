@@ -27,7 +27,7 @@ class EmployeeResource extends Resource
         $user = auth()->user();
         $query = parent::getEloquentQuery();
 
-        if ($user->hasRole('Admin')) {
+        if ($user && $user->hasRole(['Admin', 'Super Admin', 'super_admin', 'HR Manager'])) {
             return $query;
         }
 
@@ -38,25 +38,23 @@ class EmployeeResource extends Resource
 
     protected static function getSubordinateUserIds($userId): array
     {
-        $employee = Employee::where('user_id', $userId)->first();
-        
-        if (!$employee) {
-            return [];
-        }
+        // reports_to_id stores the manager's users.id (see Employee::reportsTo()).
+        $subordinates = Employee::query()
+            ->where('reports_to_id', $userId)
+            ->get();
 
-        $subordinates = Employee::where('reports_to_id', $employee->id)->get();
-        $subordinateUserIds = $subordinates->pluck('user_id')->filter()->toArray();
-        
+        $subordinateUserIds = $subordinates->pluck('user_id')->filter()->all();
+
         foreach ($subordinates as $subordinate) {
             if ($subordinate->user_id) {
                 $subordinateUserIds = array_merge(
-                    $subordinateUserIds, 
+                    $subordinateUserIds,
                     self::getSubordinateUserIds($subordinate->user_id)
                 );
             }
         }
-        
-        return array_unique($subordinateUserIds);
+
+        return array_values(array_unique($subordinateUserIds));
     }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUser;

@@ -18,22 +18,20 @@ class EmployeeObserver
         $assessorRole = 'Skill Gap Assessor';
         $panelUserRole = 'panel_user';
 
+        // Employee profile exists → allow Filament panel login.
+        $this->ensureRoleExists($panelUserRole);
+        if (! $user->hasRole($panelUserRole)) {
+            $user->assignRole($panelUserRole);
+        }
+
         if ($employee->is_skill_gap_assessor) {
             $this->ensureRoleExists($assessorRole);
 
-            if (!$user->hasRole($assessorRole)) {
+            if (! $user->hasRole($assessorRole)) {
                 $user->assignRole($assessorRole);
             }
         } elseif ($user->hasRole($assessorRole)) {
             $user->removeRole($assessorRole);
-        }
-
-        if ($employee->is_skill_gap_assessor || $employee->is_skill_gap_faculty) {
-            $this->ensureRoleExists($panelUserRole);
-
-            if (!$user->hasRole($panelUserRole)) {
-                $user->assignRole($panelUserRole);
-            }
         }
     }
 

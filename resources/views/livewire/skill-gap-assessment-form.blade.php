@@ -30,7 +30,7 @@
 /* ---- TOP HEADER ---- */
 .sga-wrapper .sga-header {
     display: grid;
-    grid-template-columns: 130px 1fr 130px;
+    grid-template-columns: 180px 1fr 180px;
     align-items: center;
     border-bottom: 2px solid #1a3c8f;
     padding-bottom: 6px;
@@ -1279,8 +1279,8 @@
 }
 /* ---- VENDOR & CTTC LOGO BOXES ---- */
 .sga-wrapper .sga-vendor-logo-box {
-    width: 130px;
-    height: 55px;
+    width: 180px;
+    height: 80px;
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -1288,13 +1288,13 @@
     grid-column: 1;
 }
 .sga-wrapper .sga-vendor-logo-img {
-    max-width: 130px;
-    max-height: 55px;
+    max-width: 180px;
+    max-height: 80px;
     object-fit: contain;
 }
 .sga-wrapper .sga-cttc-logo-box {
-    width: 130px;
-    height: 55px;
+    width: 180px;
+    height: 80px;
     display: flex;
     align-items: center;
     justify-content: flex-end;
@@ -1302,8 +1302,8 @@
     grid-column: 3;
 }
 .sga-wrapper .sga-cttc-logo-img {
-    max-width: 70px;
-    max-height: 55px;
+    max-width: 90px;
+    max-height: 80px;
     object-fit: contain;
 }
 
@@ -1569,12 +1569,12 @@
         line-height: 1.2 !important;
     }
     .sga-wrapper .sga-vendor-logo-img {
-        max-width: 120px !important;
-        max-height: 48px !important;
+        max-width: 160px !important;
+        max-height: 70px !important;
     }
     .sga-wrapper .sga-cttc-logo-img {
-        max-width: 64px !important;
-        max-height: 48px !important;
+        max-width: 80px !important;
+        max-height: 70px !important;
     }
     .sga-wrapper .sga-section-title {
         font-size: 10px !important;
@@ -2145,7 +2145,7 @@
                         <td class="sga-num-cell">Overall Performance Level</td>
                         <td class="sga-num-cell" colspan="2" style="font-weight:bold; color:#1a3c8f; text-align:center;" wire:key="sga-overall-level-{{ md5((string) $overallPct.'-'.$overallLevel) }}">
                             <div>{{ $hasOverallScore ? rtrim(rtrim(number_format($overallPct, 2, '.', ''), '0'), '.').'%' : '—' }}</div>
-                            <div style="margin-top:2px;">{{ \App\Livewire\SkillGapAssessmentForm::performanceLevelLabel($overallLevel) }}</div>
+                            <div style="margin-top:2px;">{{ $overallLevel }}</div>
                         </td>
                     </tr>
                 </tbody>

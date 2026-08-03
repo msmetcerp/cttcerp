@@ -76,8 +76,8 @@
         .sga-header td:last-child { border-right: none; }
         .sga-header .logo-l { width: 24%; border-left: none !important; }
         .sga-header .logo-r { width: 24%; text-align: right; border-right: none !important; }
-        .sga-header .logo-l img { max-width: 130px; max-height: {{ $type['logoMaxH'] }}px; }
-        .sga-header .logo-r img { max-width: 70px; max-height: {{ $type['logoMaxH'] }}px; }
+        .sga-header .logo-l img { max-width: 170px; max-height: {{ $type['logoMaxH'] }}px; }
+        .sga-header .logo-r img { max-width: 90px; max-height: {{ $type['logoMaxH'] }}px; }
         .sga-header .logo-ph {
             width: 100px; height: 40px; border: 1px dashed #ccc !important;
             font-size: {{ $type['small'] }}pt; color: #666; text-align: center; padding: 10px 4px;
@@ -641,7 +641,7 @@
                             <td class="sga-num-cell">Overall Performance Level</td>
                             <td class="sga-num-cell" colspan="2" style="font-weight:bold; color:#1a3c8f; text-align:center;">
                                 {{ rtrim(rtrim(number_format($overallPct, 2, '.', ''), '0'), '.') }}%
-                                <div style="margin-top:2px;">{{ \App\Livewire\SkillGapAssessmentForm::performanceLevelLabel($performanceLevel) }}</div>
+                                <div style="margin-top:2px;">{{ $performanceLevel }}</div>
                             </td>
                         </tr>
                     </tbody>

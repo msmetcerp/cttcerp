@@ -146,7 +146,7 @@ class SkillGapAssessmentReportBuilder
             'cellPad' => $cellPad,
             'tablePad' => $tablePad,
             'lineHeight' => $lineHeight,
-            'logoMaxH' => (int) round(48 * $scale),
+            'logoMaxH' => (int) round(72 * $scale),
             'photoW' => $photoW,
             'photoH' => $photoH,
             'photoColPct' => $photoColPct,

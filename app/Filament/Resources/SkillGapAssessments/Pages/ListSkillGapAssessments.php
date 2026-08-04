@@ -4,6 +4,7 @@ namespace App\Filament\Resources\SkillGapAssessments\Pages;
 
 use App\Exports\SkillGapCompetencyMarksResultExport;
 use App\Exports\SkillGapCompetencyMarksTemplateExport;
+use App\Exports\SkillGapSummaryReportExport;
 use App\Filament\Pages\MyAssessmentQueue;
 use App\Filament\Resources\SkillGapAssessments\SkillGapAssessmentResource;
 use App\Imports\SkillGapCompetencyMarksImport;
@@ -175,6 +176,24 @@ class ListSkillGapAssessments extends ListRecords
                         return Excel::download(
                             new SkillGapCompetencyMarksResultExport($import->results),
                             'skill-gap-marks-upload-result-' . now()->format('Y-m-d_His') . '.xlsx'
+                        );
+                    }),
+                Action::make('exportSkillGapSummaryReport')
+                    ->label('Export Skill Gap Report')
+                    ->icon('heroicon-o-table-cells')
+                    ->action(function () {
+                        $assessments = $this->getFilteredTableQuery()
+                            ->with([
+                                'vendorEmployee.vendor',
+                                'criteria',
+                            ])
+                            ->orderByDesc('assessment_date')
+                            ->orderByDesc('id')
+                            ->get();
+
+                        return Excel::download(
+                            new SkillGapSummaryReportExport($assessments),
+                            'skill-gap-summary-report-' . now()->format('Y-m-d_His') . '.xlsx'
                         );
                     }),
             ])

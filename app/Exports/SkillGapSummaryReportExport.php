@@ -50,14 +50,20 @@ class SkillGapSummaryReportExport implements FromArray, WithHeadings, ShouldAuto
         $vendor = $report['vendor'] ?? $employee?->vendor;
 
         $operationalObtained = (float) ($report['totalObtained'] ?? 0);
+        $operationalFull = (float) ($report['totalFull'] ?? 0);
         $domainObtained = is_numeric($assessment->competency_marks)
             ? (float) $assessment->competency_marks
             : 0.0;
+        $overallFull = $operationalFull + 100;
         $overallObtained = $operationalObtained + $domainObtained;
 
-        $marksDisplay = $overallObtained > 0
-            ? rtrim(rtrim(number_format($overallObtained, 2, '.', ''), '0'), '.')
-            : '';
+        // Show normalized score out of 200 (same scale as overall performance level).
+        if ($overallFull > 0 && $overallObtained > 0) {
+            $scoreOutOf200 = ($overallObtained / $overallFull) * 200;
+            $marksDisplay = rtrim(rtrim(number_format($scoreOutOf200, 2, '.', ''), '0'), '.') . '/200';
+        } else {
+            $marksDisplay = '0/200';
+        }
 
         $competencyLevel = $report['performanceLevel'] ?? 'NA';
 

@@ -14,6 +14,7 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -181,19 +182,50 @@ class ListSkillGapAssessments extends ListRecords
                 Action::make('exportSkillGapSummaryReport')
                     ->label('Export Skill Gap Report')
                     ->icon('heroicon-o-table-cells')
-                    ->action(function () {
-                        $assessments = $this->getFilteredTableQuery()
+                    ->modalHeading('Export Skill Gap Report')
+                    ->modalDescription('Choose which assessments to include in the Excel file.')
+                    ->modalSubmitActionLabel('Download Excel')
+                    ->schema([
+                        Select::make('status_scope')
+                            ->label('Include')
+                            ->options([
+                                'submitted' => 'Submitted only',
+                                'draft' => 'Draft only',
+                                'all' => 'All (Submitted + Draft)',
+                            ])
+                            ->default('submitted')
+                            ->required()
+                            ->native(false),
+                    ])
+                    ->action(function (array $data) {
+                        $scope = $data['status_scope'] ?? 'submitted';
+
+                        $query = SkillGapAssessmentResource::getEloquentQuery()
                             ->with([
                                 'vendorEmployee.vendor',
                                 'criteria',
-                            ])
+                            ]);
+
+                        if ($scope === 'submitted') {
+                            $query->where('status', SkillGapAssessment::STATUS_SUBMITTED);
+                        } elseif ($scope === 'draft') {
+                            $query->where('status', SkillGapAssessment::STATUS_DRAFT);
+                        }
+
+                        $assessments = $query
                             ->orderByDesc('assessment_date')
                             ->orderByDesc('id')
                             ->get();
 
+                        $suffix = match ($scope) {
+                            'submitted' => 'submitted',
+                            'draft' => 'draft',
+                            default => 'all',
+                        };
+
                         return Excel::download(
                             new SkillGapSummaryReportExport($assessments),
-                            'skill-gap-summary-report-' . now()->format('Y-m-d_His') . '.xlsx'
+                            "skill-gap-summary-report-{$suffix}-" . now()->format('Y-m-d_His') . '.xlsx'
                         );
                     }),
             ])

@@ -5,10 +5,12 @@ namespace App\Filament\Resources\SkillGapAssessments\Pages;
 use App\Exports\SkillGapCompetencyMarksResultExport;
 use App\Exports\SkillGapCompetencyMarksTemplateExport;
 use App\Exports\SkillGapSummaryReportExport;
+use App\Filament\Concerns\ChoosesSkillGapVendorScope;
 use App\Filament\Pages\MyAssessmentQueue;
 use App\Filament\Resources\SkillGapAssessments\SkillGapAssessmentResource;
 use App\Imports\SkillGapCompetencyMarksImport;
 use App\Models\SkillGapAssessment;
+use App\Models\Vendor;
 use App\Support\SkillGapAuthorization;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -24,20 +26,29 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class ListSkillGapAssessments extends ListRecords
 {
+    use ChoosesSkillGapVendorScope;
+
     protected static string $resource = SkillGapAssessmentResource::class;
 
     public function mount(): void
     {
         parent::mount();
 
+        $user = auth()->user();
+
+        // Assessors with a roster use the dedicated queue page.
         if (
-            !SkillGapAuthorization::isSuperAdmin(auth()->user())
-            && SkillGapAuthorization::hasAssignedAssessments(auth()->user())
+            ! SkillGapAuthorization::isSuperAdmin($user)
+            && SkillGapAuthorization::hasAssignedAssessments($user)
         ) {
             $this->redirect(MyAssessmentQueue::getUrl());
 
             return;
         }
+
+        // Always re-prompt vendor on full page load.
+        $this->resetVendorScopeSelection();
+        $this->openVendorScopeModalOnMount();
     }
 
     public function getTitle(): string
@@ -49,43 +60,61 @@ class ListSkillGapAssessments extends ListRecords
 
     public function getSubheading(): ?string
     {
+        $scope = $this->vendorScopeConfirmed
+            ? 'Showing: '.$this->getSelectedVendorLabel().'. '
+            : 'Select vendor(s) to load data. ';
+
         if (SkillGapAuthorization::isSuperAdmin(auth()->user())) {
-            return 'Use tabs to switch between submitted assessments and assessor drafts.';
+            return $scope.'Use tabs to switch between submitted assessments and drafts.';
         }
 
-        return 'Use tabs to switch between your submitted assessments and your drafts.';
+        return $scope.'Use tabs to switch between your submitted assessments and your drafts.';
     }
 
     public function getTabs(): array
     {
-        $baseQuery = SkillGapAssessmentResource::getEloquentQuery();
+        $baseQuery = $this->applyVendorScopeToAssessmentQuery(
+            SkillGapAssessmentResource::getEloquentQuery()
+        );
 
         return [
             'submitted' => Tab::make('Submitted')
                 ->icon('heroicon-o-check-badge')
                 ->modifyQueryUsing(
-                    fn (Builder $query): Builder => $query->where('status', SkillGapAssessment::STATUS_SUBMITTED)
+                    fn (Builder $query): Builder => $this->applyVendorScopeToAssessmentQuery(
+                        $query->where('status', SkillGapAssessment::STATUS_SUBMITTED)
+                    )
                 )
                 ->badge((clone $baseQuery)->where('status', SkillGapAssessment::STATUS_SUBMITTED)->count())
                 ->badgeColor('success'),
             'draft' => Tab::make('Draft')
                 ->icon('heroicon-o-document-text')
                 ->modifyQueryUsing(
-                    fn (Builder $query): Builder => $query->where('status', SkillGapAssessment::STATUS_DRAFT)
+                    fn (Builder $query): Builder => $this->applyVendorScopeToAssessmentQuery(
+                        $query->where('status', SkillGapAssessment::STATUS_DRAFT)
+                    )
                 )
                 ->badge((clone $baseQuery)->where('status', SkillGapAssessment::STATUS_DRAFT)->count())
                 ->badgeColor('warning'),
         ];
     }
 
+    protected function getTableQuery(): Builder
+    {
+        return $this->applyVendorScopeToAssessmentQuery(
+            parent::getTableQuery() ?? SkillGapAssessmentResource::getEloquentQuery()
+        );
+    }
+
     protected function getHeaderActions(): array
     {
         return [
+            $this->chooseVendorHeaderAction(),
             Action::make('openQueue')
                 ->label('Go to My Vendor Employees')
                 ->icon('heroicon-o-user-group')
                 ->url(MyAssessmentQueue::getUrl())
-                ->visible(fn () => !SkillGapAuthorization::isSuperAdmin(auth()->user())
+                ->visible(fn () => ! SkillGapAuthorization::isSuperAdmin(auth()->user())
                     && SkillGapAuthorization::hasAssignedAssessments(auth()->user())),
             CreateAction::make()
                 ->label('New skill gap assessment')
@@ -143,18 +172,18 @@ class ListSkillGapAssessments extends ListRecords
 
                         if ($import->notFound !== []) {
                             $count = count($import->notFound);
-                            $body .= "\n\nNot found ({$count}):\n" . implode("\n", array_slice($import->notFound, 0, 10));
+                            $body .= "\n\nNot found ({$count}):\n".implode("\n", array_slice($import->notFound, 0, 10));
 
                             if ($count > 10) {
-                                $body .= "\n...and " . ($count - 10) . ' more.';
+                                $body .= "\n...and ".($count - 10).' more.';
                             }
                         }
 
                         if ($import->errors !== []) {
-                            $body .= "\n\nIssues:\n" . implode("\n", array_slice($import->errors, 0, 10));
+                            $body .= "\n\nIssues:\n".implode("\n", array_slice($import->errors, 0, 10));
 
                             if (count($import->errors) > 10) {
-                                $body .= "\n...and " . (count($import->errors) - 10) . ' more.';
+                                $body .= "\n...and ".(count($import->errors) - 10).' more.';
                             }
                         }
 
@@ -176,14 +205,14 @@ class ListSkillGapAssessments extends ListRecords
 
                         return Excel::download(
                             new SkillGapCompetencyMarksResultExport($import->results),
-                            'skill-gap-marks-upload-result-' . now()->format('Y-m-d_His') . '.xlsx'
+                            'skill-gap-marks-upload-result-'.now()->format('Y-m-d_His').'.xlsx'
                         );
                     }),
                 Action::make('exportSkillGapSummaryReport')
                     ->label('Export Skill Gap Report')
                     ->icon('heroicon-o-table-cells')
                     ->modalHeading('Export Skill Gap Report')
-                    ->modalDescription('Choose which assessments to include in the Excel file.')
+                    ->modalDescription('Choose status and vendor(s). Each vendor is exported on its own Excel sheet so data does not mix.')
                     ->modalSubmitActionLabel('Download Excel')
                     ->schema([
                         Select::make('status_scope')
@@ -196,9 +225,35 @@ class ListSkillGapAssessments extends ListRecords
                             ->default('submitted')
                             ->required()
                             ->native(false),
+                        Select::make('vendor_ids')
+                            ->label('Vendor(s)')
+                            ->helperText('Leave empty for the vendors in your current page scope (or all if you selected All vendors). Select one or more to override.')
+                            ->options(fn (): array => Vendor::query()
+                                ->when(
+                                    ! SkillGapAuthorization::isSuperAdmin(auth()->user()),
+                                    fn (Builder $q) => $q->whereIn('id', $this->availableVendorIdsForCurrentUser())
+                                )
+                                ->orderBy('name')
+                                ->pluck('name', 'id')
+                                ->all())
+                            ->multiple()
+                            ->searchable()
+                            ->preload()
+                            ->default(fn (): array => $this->queueVendorIds)
+                            ->native(false),
                     ])
                     ->action(function (array $data) {
                         $scope = $data['status_scope'] ?? 'submitted';
+                        $vendorIds = collect($data['vendor_ids'] ?? [])
+                            ->filter(fn ($id) => filled($id) && is_numeric($id))
+                            ->map(fn ($id) => (int) $id)
+                            ->unique()
+                            ->values()
+                            ->all();
+
+                        if ($vendorIds === [] && $this->queueVendorIds !== []) {
+                            $vendorIds = $this->queueVendorIds;
+                        }
 
                         $query = SkillGapAssessmentResource::getEloquentQuery()
                             ->with([
@@ -213,10 +268,27 @@ class ListSkillGapAssessments extends ListRecords
                             $query->where('status', SkillGapAssessment::STATUS_DRAFT);
                         }
 
+                        if ($vendorIds !== []) {
+                            $query->whereHas(
+                                'vendorEmployee',
+                                fn (Builder $employeeQuery): Builder => $employeeQuery->whereIn('vendor_id', $vendorIds)
+                            );
+                        }
+
                         $assessments = $query
                             ->orderByDesc('assessment_date')
                             ->orderByDesc('id')
                             ->get();
+
+                        if ($assessments->isEmpty()) {
+                            Notification::make()
+                                ->title('No assessments found')
+                                ->body('No records match the selected status and vendor filters.')
+                                ->warning()
+                                ->send();
+
+                            return null;
+                        }
 
                         $suffix = match ($scope) {
                             'submitted' => 'submitted',
@@ -224,9 +296,13 @@ class ListSkillGapAssessments extends ListRecords
                             default => 'all',
                         };
 
+                        $vendorSuffix = $vendorIds === []
+                            ? 'all-vendors'
+                            : 'vendors-'.implode('-', $vendorIds);
+
                         return Excel::download(
                             new SkillGapSummaryReportExport($assessments),
-                            "skill-gap-summary-report-{$suffix}-" . now()->format('Y-m-d_His') . '.xlsx'
+                            "skill-gap-summary-report-{$suffix}-{$vendorSuffix}-".now()->format('Y-m-d_His').'.xlsx'
                         );
                     }),
             ])

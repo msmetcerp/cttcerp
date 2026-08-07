@@ -24,6 +24,8 @@ class SkillGapAssessmentsTable
     {
         return $table
             ->defaultSort('submitted_at', 'desc')
+            ->persistFiltersInSession()
+            ->persistSearchInSession()
             ->columns([
                 TextColumn::make('vendorEmployee.name')
                     ->label('Employee')
@@ -89,13 +91,23 @@ class SkillGapAssessmentsTable
                     ->label('Vendor')
                     ->options(fn (): array => Vendor::query()->orderBy('name')->pluck('name', 'id')->all())
                     ->searchable()
-                    ->query(fn (Builder $query, array $data): Builder => $query->when(
-                        filled($data['value'] ?? null),
-                        fn (Builder $query): Builder => $query->whereHas(
-                            'vendorEmployee',
-                            fn (Builder $employeeQuery): Builder => $employeeQuery->where('vendor_id', $data['value']),
-                        ),
-                    ))
+                    ->preload()
+                    ->default(fn () => session('sga.active_vendor_id'))
+                    ->query(function (Builder $query, array $data): Builder {
+                        $vendorId = $data['value'] ?? null;
+
+                        if (filled($vendorId)) {
+                            session(['sga.active_vendor_id' => (int) $vendorId]);
+
+                            return $query->whereHas(
+                                'vendorEmployee',
+                                fn (Builder $employeeQuery): Builder => $employeeQuery->where('vendor_id', $vendorId),
+                            );
+                        }
+
+                        // Don't clear page-level vendor scope when table filter is cleared.
+                        return $query;
+                    })
                     ->visible(fn (): bool => SkillGapAuthorization::isSuperAdmin(auth()->user())),
                 SelectFilter::make('status')
                     ->label('Assessment status')

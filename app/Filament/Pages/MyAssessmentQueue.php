@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\ChoosesSkillGapVendorScope;
 use App\Filament\Resources\SkillGapAssessments\SkillGapAssessmentResource;
 use App\Models\VendorSkillGapAssignment;
 use App\Support\SkillGapAuthorization;
@@ -23,6 +24,7 @@ use Livewire\Attributes\Url;
 
 class MyAssessmentQueue extends Page implements HasTable
 {
+    use ChoosesSkillGapVendorScope;
     use InteractsWithTable;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
@@ -49,8 +51,12 @@ class MyAssessmentQueue extends Page implements HasTable
     {
         $user = auth()->user();
 
+        // Roster queue is for assigned assessors (not pure admins browsing all assessments).
         return SkillGapAuthorization::hasAssignedAssessments($user)
-            || SkillGapAuthorization::canAssess($user);
+            || (
+                ! SkillGapAuthorization::isSuperAdmin($user)
+                && SkillGapAuthorization::canAssess($user)
+            );
     }
 
     public static function canAccess(): bool
@@ -58,18 +64,37 @@ class MyAssessmentQueue extends Page implements HasTable
         $user = auth()->user();
 
         return SkillGapAuthorization::hasAssignedAssessments($user)
-            || SkillGapAuthorization::canAssess($user);
+            || (
+                ! SkillGapAuthorization::isSuperAdmin($user)
+                && SkillGapAuthorization::canAssess($user)
+            )
+            || SkillGapAuthorization::isSuperAdmin($user);
+    }
+
+    public function mount(): void
+    {
+        // Always re-prompt vendor on full page load.
+        $this->resetVendorScopeSelection();
+        $this->openVendorScopeModalOnMount();
     }
 
     protected function getHeaderActions(): array
     {
         return [
+            $this->chooseVendorHeaderAction(),
             Action::make('createBlankAssessment')
                 ->label('New blank assessment')
                 ->icon('heroicon-o-plus')
                 ->color('primary')
                 ->url(SkillGapAssessmentResource::getUrl('create'))
                 ->visible(fn (): bool => SkillGapAuthorization::canCreateAssessment(auth()->user())),
+            Action::make('openAssessments')
+                ->label('My Assessments list')
+                ->icon('heroicon-o-rectangle-stack')
+                ->color('gray')
+                ->url(SkillGapAssessmentResource::getUrl('index'))
+                ->visible(fn (): bool => SkillGapAuthorization::isSuperAdmin(auth()->user())
+                    || SkillGapAuthorization::canAssess(auth()->user())),
         ];
     }
 
@@ -201,11 +226,6 @@ class MyAssessmentQueue extends Page implements HasTable
                     ->visible(fn (): bool => in_array($this->activeTab, ['draft', 'assessed', 'all'], true)),
             ])
             ->filters([
-                SelectFilter::make('vendor_id')
-                    ->label('Vendor')
-                    ->relationship('vendor', 'name')
-                    ->searchable()
-                    ->preload(),
                 SelectFilter::make('job_role_id')
                     ->label('Job role')
                     ->relationship('vendorEmployee.jobRole', 'name')
@@ -308,7 +328,7 @@ class MyAssessmentQueue extends Page implements HasTable
             ->recordActions([
                 Action::make('review')
                     ->label(fn (VendorSkillGapAssignment $record): string => match (true) {
-                        !$record->skill_gap_assessment_id => 'Start assessment',
+                        ! $record->skill_gap_assessment_id => 'Start assessment',
                         $record->skillGapAssessment?->isSubmitted() => 'View assessment',
                         default => 'Continue assessment',
                     })
@@ -318,19 +338,21 @@ class MyAssessmentQueue extends Page implements HasTable
                     ->color('primary')
                     ->url(fn (VendorSkillGapAssignment $record): string => $record->skill_gap_assessment_id
                         ? SkillGapAssessmentResource::getUrl('edit', ['record' => $record->skill_gap_assessment_id])
-                        : SkillGapAssessmentResource::getUrl('create') . '?assignment=' . $record->id)
+                        : SkillGapAssessmentResource::getUrl('create').'?assignment='.$record->id)
                     ->visible(fn (VendorSkillGapAssignment $record): bool => $record->status !== 'draft'),
             ])
-            ->emptyStateHeading(match ($this->activeTab) {
-                'pending' => 'No vendor employees pending for assessment',
-                'draft' => 'No draft assessments yet',
-                'assessed' => 'No assessed vendor employees yet',
+            ->emptyStateHeading(match (true) {
+                ! $this->vendorScopeConfirmed => 'Select vendor(s) to continue',
+                $this->activeTab === 'pending' => 'No vendor employees pending for assessment',
+                $this->activeTab === 'draft' => 'No draft assessments yet',
+                $this->activeTab === 'assessed' => 'No assessed vendor employees yet',
                 default => 'No vendor employees assigned yet',
             })
-            ->emptyStateDescription(match ($this->activeTab) {
-                'pending' => 'When an admin signs and releases employees for you, they will appear here.',
-                'draft' => 'Start an assessment and save it as draft to see it here.',
-                'assessed' => 'Submitted assessments appear here. Drafts stay in Pending until you submit.',
+            ->emptyStateDescription(match (true) {
+                ! $this->vendorScopeConfirmed => 'Use Select vendors to choose All vendors or one or more companies.',
+                $this->activeTab === 'pending' => 'When an admin signs and releases employees for you, they will appear here.',
+                $this->activeTab === 'draft' => 'Start an assessment and save it as draft to see it here.',
+                $this->activeTab === 'assessed' => 'Submitted assessments appear here. Drafts stay in Pending until you submit.',
                 default => 'When an admin assigns you as assessor on a vendor roster, vendor employees will appear here.',
             });
     }
@@ -379,8 +401,17 @@ class MyAssessmentQueue extends Page implements HasTable
 
     protected function baseAssignmentQuery(): Builder
     {
-        return VendorSkillGapAssignment::query()
-            ->with(['vendor', 'vendorEmployee.jobRole', 'signedBy', 'skillGapAssessment'])
-            ->where('assessor_id', auth()->id());
+        $query = VendorSkillGapAssignment::query()
+            ->with(['vendor', 'vendorEmployee.jobRole', 'signedBy', 'skillGapAssessment']);
+
+        $user = auth()->user();
+
+        if (SkillGapAuthorization::isSuperAdmin($user)) {
+            // Admin can inspect any roster; still vendor-scoped via modal.
+        } else {
+            $query->where('assessor_id', $user->id);
+        }
+
+        return $this->applyVendorScopeToAssignmentQuery($query);
     }
 }

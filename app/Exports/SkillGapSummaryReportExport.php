@@ -5,14 +5,20 @@ namespace App\Exports;
 use App\Models\SkillGapAssessment;
 use App\Support\SkillGapAssessmentReportBuilder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Concerns\WithStyles;
+use Maatwebsite\Excel\Concerns\WithTitle;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class SkillGapSummaryReportExport implements FromArray, WithHeadings, ShouldAutoSize, WithStyles
+class SkillGapSummaryReportExport implements WithMultipleSheets
 {
+    use Exportable;
+
     /**
      * @param  Collection<int, SkillGapAssessment>  $assessments
      */
@@ -21,9 +27,82 @@ class SkillGapSummaryReportExport implements FromArray, WithHeadings, ShouldAuto
     ) {
     }
 
+    public function sheets(): array
+    {
+        $grouped = $this->assessments
+            ->groupBy(function (SkillGapAssessment $assessment) {
+                $vendor = $assessment->vendorEmployee?->vendor;
+
+                return $vendor?->id ?? 0;
+            })
+            ->sortKeys();
+
+        if ($grouped->isEmpty()) {
+            return [
+                new SkillGapSummaryReportVendorSheet(
+                    collect(),
+                    'No data',
+                    'No data'
+                ),
+            ];
+        }
+
+        $sheets = [];
+
+        foreach ($grouped as $vendorId => $vendorAssessments) {
+            /** @var Collection<int, SkillGapAssessment> $vendorAssessments */
+            $first = $vendorAssessments->first();
+            $vendor = $first?->vendorEmployee?->vendor;
+            $vendorName = $vendor?->name
+                ?? (string) ($first?->company_bp_name ?: 'Unknown vendor');
+
+            $sorted = $vendorAssessments
+                ->sortBy([
+                    fn (SkillGapAssessment $a) => strtolower((string) ($a->vendorEmployee?->department ?? '')),
+                    fn (SkillGapAssessment $a) => strtolower((string) ($a->vendorEmployee?->employee_ref_no ?? '')),
+                    fn (SkillGapAssessment $a) => strtolower((string) ($a->vendorEmployee?->name ?? '')),
+                ])
+                ->values();
+
+            $sheets[] = new SkillGapSummaryReportVendorSheet(
+                $sorted,
+                $vendorName,
+                $vendorId ? (string) $vendorId : ''
+            );
+        }
+
+        return $sheets;
+    }
+}
+
+class SkillGapSummaryReportVendorSheet implements FromArray, WithHeadings, ShouldAutoSize, WithStyles, WithTitle
+{
+    /**
+     * @param  Collection<int, SkillGapAssessment>  $assessments
+     */
+    public function __construct(
+        protected Collection $assessments,
+        protected string $vendorName,
+        protected string $vendorId = '',
+    ) {
+    }
+
+    public function title(): string
+    {
+        // Excel sheet title max 31 chars; keep unique prefix with vendor id when present.
+        $base = $this->vendorId !== ''
+            ? $this->vendorId.'-'.$this->vendorName
+            : $this->vendorName;
+
+        $clean = preg_replace('/[\\\\\\/?*\\[\\]]+/', '-', $base) ?: 'Vendor';
+
+        return Str::limit(trim($clean), 31, '');
+    }
+
     public function headings(): array
     {
         return [
+            'Vendor ID',
             'Company',
             'Emp ID',
             'Name',
@@ -58,7 +137,6 @@ class SkillGapSummaryReportExport implements FromArray, WithHeadings, ShouldAuto
         $overallFull = $operationalFull + 100;
         $overallObtained = $operationalObtained + $domainObtained;
 
-        // Show normalized score out of 200 (same scale as overall performance level).
         if ($overallFull > 0 && $overallObtained > 0) {
             $scoreOutOf200 = ($overallObtained / $overallFull) * 200;
             $marksDisplay = rtrim(rtrim(number_format($scoreOutOf200, 2, '.', ''), '0'), '.') . '/200';
@@ -79,9 +157,12 @@ class SkillGapSummaryReportExport implements FromArray, WithHeadings, ShouldAuto
             trim((string) ($assessment->second_training_need ?? '')),
         ], fn (string $value): bool => $value !== ''));
 
+        $company = $assessment->company_bp_name
+            ?: ($vendor?->name ?? $this->vendorName);
+
         return [
-            $assessment->company_bp_name
-                ?: ($vendor?->name ?? ''),
+            $vendor?->id ?? $this->vendorId,
+            $company,
             $employee?->employee_ref_no ?? '',
             $employee?->name ?? '',
             $employee?->department ?? '',

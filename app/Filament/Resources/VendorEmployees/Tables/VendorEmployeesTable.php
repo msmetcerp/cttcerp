@@ -5,6 +5,8 @@ namespace App\Filament\Resources\VendorEmployees\Tables;
 use App\Models\SkillGapAssessment;
 use App\Models\VendorEmployee;
 use App\Models\VendorSkillGapAssignment;
+use App\Models\JobRole;
+use App\Models\Vendor;
 use App\Support\VendorEmployeeMerger;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -14,6 +16,7 @@ use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -23,6 +26,9 @@ class VendorEmployeesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('name')
+            ->persistFiltersInSession()
+            ->persistSearchInSession()
             ->columns([
                 TextColumn::make('vendor.name')
                     ->label('Vendor')
@@ -53,7 +59,8 @@ class VendorEmployeesTable
                 TextColumn::make('plant_area_location')
                     ->searchable(),
                 TextColumn::make('department')
-                    ->searchable(),
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('designation')
                     ->searchable(),
                 TextColumn::make('trade')
@@ -74,6 +81,40 @@ class VendorEmployeesTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                SelectFilter::make('vendor_id')
+                    ->label('Vendor')
+                    ->options(fn (): array => Vendor::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->preload()
+                    ->default(fn () => session('sga.active_vendor_id'))
+                    ->query(function (Builder $query, array $data): Builder {
+                        $vendorId = $data['value'] ?? null;
+
+                        if (filled($vendorId)) {
+                            session(['sga.active_vendor_id' => (int) $vendorId]);
+
+                            return $query->where('vendor_id', $vendorId);
+                        }
+
+                        session()->forget('sga.active_vendor_id');
+
+                        return $query;
+                    }),
+                SelectFilter::make('job_role_id')
+                    ->label('Job role')
+                    ->options(fn (): array => JobRole::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('department')
+                    ->label('Department')
+                    ->options(fn (): array => VendorEmployee::query()
+                        ->whereNotNull('department')
+                        ->where('department', '!=', '')
+                        ->orderBy('department')
+                        ->distinct()
+                        ->pluck('department', 'department')
+                        ->all())
+                    ->searchable(),
                 Filter::make('duplicate_names')
                     ->label('Duplicate names (same vendor)')
                     ->toggle()
@@ -84,7 +125,16 @@ class VendorEmployeesTable
                             ->whereColumn('dup.id', '!=', 'vendor_employees.id')
                             ->whereRaw('LOWER(TRIM(dup.name)) = LOWER(TRIM(vendor_employees.name))');
                     })),
+                Filter::make('has_assessment')
+                    ->label('Has skill gap report')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereHas('assessments')),
+                Filter::make('no_assessment')
+                    ->label('No skill gap report yet')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereDoesntHave('assessments')),
             ])
+            ->filtersFormColumns(2)
             ->recordActions([
                 EditAction::make(),
             ])

@@ -132,8 +132,8 @@
         gap: 0.35rem;
         padding: 0.25rem 0.6rem;
         border-radius: 999px;
-        background: color-mix(in srgb, rgb(var(--primary-500)) 12%, transparent);
-        color: rgb(var(--primary-700));
+        background: color-mix(in srgb, #16a34a 14%, transparent);
+        color: #15803d;
         font-weight: 600;
         max-width: min(100%, 28rem);
     }
@@ -187,10 +187,10 @@
     }
 
     .sga-vendor-scope-card.is-selected {
-        border-color: rgb(var(--primary-500));
-        background: color-mix(in srgb, rgb(var(--primary-500)) 7%, #fff);
-        box-shadow: 0 0 0 2px color-mix(in srgb, rgb(var(--primary-500)) 30%, transparent),
-            0 8px 18px rgba(15, 23, 42, 0.08);
+        border-color: #16a34a;
+        background: color-mix(in srgb, #16a34a 8%, #fff);
+        box-shadow: 0 0 0 2px color-mix(in srgb, #16a34a 28%, transparent),
+            0 8px 18px rgba(22, 163, 74, 0.12);
     }
 
     .sga-vendor-scope-card.is-disabled {
@@ -215,29 +215,35 @@
         justify-content: space-between;
         gap: 0.5rem;
         margin-bottom: 0.65rem;
-        min-height: 1.35rem;
+        min-height: 1.75rem;
     }
 
     .sga-vendor-scope-card__badge {
-        display: inline-flex;
+        display: none;
         align-items: center;
-        height: 1.25rem;
-        padding: 0 0.45rem;
-        border-radius: 999px;
-        background: rgb(var(--primary-500));
+        gap: 0.3rem;
+        height: 1.75rem;
+        padding: 0 0.7rem;
+        border-radius: 0.45rem;
+        background: #16a34a;
         color: #fff;
-        font-size: 0.68rem;
+        font-size: 0.72rem;
         font-weight: 700;
-        letter-spacing: 0.02em;
-        text-transform: uppercase;
-        opacity: 0;
-        transform: scale(0.92);
-        transition: opacity 0.12s ease, transform 0.12s ease;
+        letter-spacing: 0.01em;
+        box-shadow: 0 1px 2px rgba(22, 163, 74, 0.35);
+        border: 1px solid #15803d;
+        line-height: 1;
+        white-space: nowrap;
+    }
+
+    .sga-vendor-scope-card__badge svg {
+        width: 0.85rem;
+        height: 0.85rem;
+        flex-shrink: 0;
     }
 
     .sga-vendor-scope-card.is-selected .sga-vendor-scope-card__badge {
-        opacity: 1;
-        transform: scale(1);
+        display: inline-flex;
     }
 
     .sga-vendor-scope-card__checkbox {
@@ -261,10 +267,10 @@
     }
 
     .sga-vendor-scope-card.is-selected .sga-vendor-scope-card__checkbox {
-        border-color: rgb(var(--primary-500));
-        background: rgb(var(--primary-500));
+        border-color: #16a34a;
+        background: #16a34a;
         color: #fff;
-        box-shadow: 0 0 0 3px color-mix(in srgb, rgb(var(--primary-500)) 20%, transparent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, #16a34a 22%, transparent);
     }
 
     .sga-vendor-scope-card__logo-wrap {
@@ -280,7 +286,7 @@
     }
 
     .sga-vendor-scope-card.is-selected .sga-vendor-scope-card__logo-wrap {
-        background: color-mix(in srgb, rgb(var(--primary-500)) 8%, rgb(249, 250, 251));
+        background: color-mix(in srgb, #16a34a 10%, rgb(249, 250, 251));
     }
 
     .sga-vendor-scope-card__logo {
@@ -380,7 +386,8 @@
 
     .dark .sga-vendor-scope-card.is-selected,
     .fi-dark .sga-vendor-scope-card.is-selected {
-        background: color-mix(in srgb, rgb(var(--primary-500)) 16%, rgb(17, 24, 39));
+        background: color-mix(in srgb, #16a34a 18%, rgb(17, 24, 39));
+        border-color: #22c55e;
     }
 
     .dark .sga-vendor-scope-card__logo-wrap,
@@ -402,8 +409,15 @@
 
     .dark .sga-vendor-scope-card.is-selected .sga-vendor-scope-card__checkbox,
     .fi-dark .sga-vendor-scope-card.is-selected .sga-vendor-scope-card__checkbox {
-        border-color: rgb(var(--primary-500));
-        background: rgb(var(--primary-500));
+        border-color: #22c55e;
+        background: #16a34a;
+        color: #fff;
+    }
+
+    .dark .sga-vendor-scope-card.is-selected .sga-vendor-scope-card__badge,
+    .fi-dark .sga-vendor-scope-card.is-selected .sga-vendor-scope-card__badge {
+        background: #16a34a;
+        border-color: #15803d;
         color: #fff;
     }
 
@@ -414,7 +428,7 @@
     }
 
     .dark .sga-vendor-scope-picker__selected-label,
-    .fi-dark .sga-vendor-scope-picker__selected-label { color: rgb(var(--primary-300)); }
+    .fi-dark .sga-vendor-scope-picker__selected-label { color: #4ade80; }
 </style>
 
 @php
@@ -576,7 +590,12 @@
                     x-on:keydown.space.prevent="toggle(@js($value), @js($isAll))"
                 >
                     <div class="sga-vendor-scope-card__top">
-                        <span class="sga-vendor-scope-card__badge" x-show="isChecked(@js($value))" x-cloak>Selected</span>
+                        <span class="sga-vendor-scope-card__badge" x-show="isChecked(@js($value))" x-cloak>
+                            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clip-rule="evenodd" />
+                            </svg>
+                            Selected
+                        </span>
                         <span class="sga-vendor-scope-card__checkbox" aria-hidden="true">
                             <svg viewBox="0 0 20 20" fill="currentColor">
                                 <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clip-rule="evenodd" />

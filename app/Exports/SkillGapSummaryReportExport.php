@@ -32,6 +32,7 @@ class SkillGapSummaryReportExport implements FromArray, WithHeadings, ShouldAuto
             'Competency Level',
             'Skill GAP (YES/NO)',
             'TNI',
+            'Assessor ID',
         ];
     }
 
@@ -88,6 +89,8 @@ class SkillGapSummaryReportExport implements FromArray, WithHeadings, ShouldAuto
             $competencyLevel,
             $skillGap,
             implode(' | ', $tniParts),
+            $assessment->assessor?->username
+                ?? ($report['assessorPunchCode'] ?? ''),
         ];
     }
 

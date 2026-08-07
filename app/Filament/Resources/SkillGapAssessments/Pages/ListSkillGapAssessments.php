@@ -204,6 +204,7 @@ class ListSkillGapAssessments extends ListRecords
                             ->with([
                                 'vendorEmployee.vendor',
                                 'criteria',
+                                'assessor',
                             ]);
 
                         if ($scope === 'submitted') {

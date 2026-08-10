@@ -173,7 +173,82 @@ class SkillGapAssessmentChangeLogger
             return $value->format('Y-m-d H:i:s');
         }
 
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+
+        if (is_array($value) || is_object($value)) {
+            $encoded = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            return $encoded === false ? null : $encoded;
+        }
+
         return (string) $value;
+    }
+
+    /**
+     * Human-readable value for change log UI.
+     */
+    public static function formatValue(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '—';
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d H:i:s');
+        }
+
+        if (is_bool($value)) {
+            return $value ? 'Yes' : 'No';
+        }
+
+        if (is_array($value)) {
+            // Domain marks snapshot: "Category: full/pass/secured; …"
+            if (self::looksLikeDomainMarksByCategory($value)) {
+                $parts = [];
+                foreach ($value as $category => $entry) {
+                    if (! is_array($entry)) {
+                        continue;
+                    }
+                    $full = $entry['full_marks'] ?? '—';
+                    $pass = $entry['pass_marks'] ?? '—';
+                    $secured = array_key_exists('secured', $entry) && $entry['secured'] !== null && $entry['secured'] !== ''
+                        ? $entry['secured']
+                        : '—';
+                    $parts[] = "{$category}: full {$full}, pass {$pass}, secured {$secured}";
+                }
+
+                return $parts === [] ? '—' : implode('; ', $parts);
+            }
+
+            $encoded = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            return $encoded === false ? '—' : $encoded;
+        }
+
+        return (string) $value;
+    }
+
+    /**
+     * @param  array<mixed>  $value
+     */
+    protected static function looksLikeDomainMarksByCategory(array $value): bool
+    {
+        if ($value === []) {
+            return false;
+        }
+
+        foreach ($value as $entry) {
+            if (! is_array($entry)) {
+                return false;
+            }
+            if (! array_key_exists('full_marks', $entry) && ! array_key_exists('secured', $entry)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public static function fieldLabel(string $field): string

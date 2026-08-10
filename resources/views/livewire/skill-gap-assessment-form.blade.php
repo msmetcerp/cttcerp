@@ -2500,9 +2500,9 @@
                                 @foreach($entry['changes'] as $field => $change)
                                 <li>
                                     <strong>{{ \App\Support\SkillGapAssessmentChangeLogger::fieldLabel($field) }}:</strong>
-                                    {{ \Illuminate\Support\Str::limit((string) ($change['from'] ?? '—'), 80) }}
+                                    {{ \Illuminate\Support\Str::limit(\App\Support\SkillGapAssessmentChangeLogger::formatValue($change['from'] ?? null), 120) }}
                                     →
-                                    {{ \Illuminate\Support\Str::limit((string) ($change['to'] ?? '—'), 80) }}
+                                    {{ \Illuminate\Support\Str::limit(\App\Support\SkillGapAssessmentChangeLogger::formatValue($change['to'] ?? null), 120) }}
                                 </li>
                                 @endforeach
                             </ul>

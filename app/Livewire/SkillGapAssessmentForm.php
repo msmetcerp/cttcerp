@@ -7,6 +7,7 @@ use App\Support\SkillGapAssessmentChangeLogger;
 use App\Support\SkillGapAssessmentReportBuilder;
 use App\Support\SkillGapAuthorization;
 use App\Models\JobRole;
+use App\Models\SkillCategory;
 use App\Models\SkillKnowledgeBank;
 use App\Models\SkillGapAssessment;
 use App\Models\SkillGapAssessmentCriteria;
@@ -84,6 +85,42 @@ class SkillGapAssessmentForm extends Component
 
     public string $competencyEvaluation = 'Competent';
     public ?string $competencyMarks = null;
+
+    /**
+     * Domain Knowledge marks keyed by category order index (0, 1, 2…).
+     * Safer than category-name keys for Livewire binding.
+     *
+     * @var array<int|string, string>
+     */
+    public array $domainMarks = [];
+
+    /**
+     * Full/pass marks per skill category for the current form.
+     * Loaded from Skill Category master data, or restored from an assessment snapshot.
+     *
+     * @var array<string, array{full_marks: int, pass_marks: int}>
+     */
+    public array $domainMarksConfig = [];
+
+    /**
+     * Full/pass marks inputs by category index (editable on form when “Edit” is on).
+     *
+     * @var array<int|string, string>
+     */
+    public array $domainFullInputs = [];
+
+    /**
+     * @var array<int|string, string>
+     */
+    public array $domainPassInputs = [];
+
+    /**
+     * Category indexes currently in domain config edit mode.
+     *
+     * @var array<int|string, bool>
+     */
+    public array $editingDomainConfig = [];
+
     public string $trainingRecommended = 'no';
     public string $trainingNeeds = '';
     public string $secondTrainingNeed = '';
@@ -210,6 +247,11 @@ class SkillGapAssessmentForm extends Component
             $this->competencyMarks = $assessment->competency_marks !== null
                 ? rtrim(rtrim((string) $assessment->competency_marks, '0'), '.')
                 : null;
+            $this->domainMarks = [];
+            $this->domainMarksConfig = [];
+            $this->domainFullInputs = [];
+            $this->domainPassInputs = [];
+            $this->editingDomainConfig = [];
             $this->trainingRecommended = $assessment->training_recommended_status
                 ?? ($assessment->training_recommended ? 'yes' : 'no');
             $this->trainingRecommendedCustomized = true;
@@ -225,6 +267,7 @@ class SkillGapAssessmentForm extends Component
 
             $this->loadEmployeeDetails($this->vendorEmployeeId);
             $this->loadAssessmentCriteria($assessment);
+            $this->hydrateDomainMarksAfterCriteriaLoad($assessment);
             $this->syncCompetencyEvaluationFromCombinedMarks();
             $this->syncOverallCompetencyFromPerformance();
         } else {
@@ -292,6 +335,11 @@ class SkillGapAssessmentForm extends Component
         $this->groupedCriteria = [];
         $this->criteriaRows = [];
         $this->marksSecured = [];
+        $this->domainMarks = [];
+        $this->domainMarksConfig = [];
+        $this->domainFullInputs = [];
+        $this->domainPassInputs = [];
+        $this->editingDomainConfig = [];
 
         if ($value) {
             $this->vendor = Vendor::find($value);
@@ -310,6 +358,11 @@ class SkillGapAssessmentForm extends Component
         $this->groupedCriteria = [];
         $this->criteriaRows = [];
         $this->marksSecured = [];
+        $this->domainMarks = [];
+        $this->domainMarksConfig = [];
+        $this->domainFullInputs = [];
+        $this->domainPassInputs = [];
+        $this->editingDomainConfig = [];
         $this->selectedJobRoleId = null;
         $this->initialJobRoleId = null;
         $this->jobRoleChanged = false;
@@ -476,6 +529,8 @@ class SkillGapAssessmentForm extends Component
         $this->groupedCriteria = $grouped;
         $this->criteriaRows = $criteriaRows;
         $this->selectedJobRoleId = $this->inferJobRoleIdFromCriteria($assessment);
+        $this->refreshDomainMarksConfigFromMaster();
+        $this->ensureDomainMarksShape();
         $this->syncOverallCompetencyFromPerformance();
     }
 
@@ -501,6 +556,11 @@ class SkillGapAssessmentForm extends Component
         $this->groupedCriteria = [];
         $this->criteriaRows = [];
         $this->marksSecured = [];
+        $this->domainMarks = [];
+        $this->domainMarksConfig = [];
+        $this->domainFullInputs = [];
+        $this->domainPassInputs = [];
+        $this->editingDomainConfig = [];
 
         if ($newRoleId) {
             $this->loadCriteriaForJobRoleId($newRoleId);
@@ -550,7 +610,483 @@ class SkillGapAssessmentForm extends Component
 
         $this->groupedCriteria = $grouped;
         $this->criteriaRows = $criteriaRows;
+        $this->refreshDomainMarksConfigFromMaster();
+        $this->ensureDomainMarksShape();
         $this->syncOverallCompetencyFromPerformance();
+    }
+
+    public function updatedDomainMarks($value = null, $key = null): void
+    {
+        if (! $this->ensureFormIsEditable()) {
+            return;
+        }
+
+        $this->ensureDomainMarksShape();
+        $this->clampAllDomainSecuredMarks();
+        $this->recomputeCompetencyMarksFromDomain();
+        $this->syncCompetencyEvaluationFromCombinedMarks();
+        $this->syncOverallCompetencyFromPerformance();
+    }
+
+    public function updatedDomainFullInputs($value = null, $key = null): void
+    {
+        if (! $this->ensureFormIsEditable()) {
+            return;
+        }
+
+        $this->normalizeDomainConfigInput((int) $key);
+        $this->clampAllDomainSecuredMarks();
+        $this->recomputeCompetencyMarksFromDomain();
+        $this->syncCompetencyEvaluationFromCombinedMarks();
+        $this->syncOverallCompetencyFromPerformance();
+    }
+
+    public function updatedDomainPassInputs($value = null, $key = null): void
+    {
+        if (! $this->ensureFormIsEditable()) {
+            return;
+        }
+
+        $this->normalizeDomainConfigInput((int) $key);
+        $this->clampAllDomainSecuredMarks();
+        $this->recomputeCompetencyMarksFromDomain();
+        $this->syncCompetencyEvaluationFromCombinedMarks();
+        $this->syncOverallCompetencyFromPerformance();
+    }
+
+    public function startEditDomainConfig(int $categoryIndex): void
+    {
+        if (! $this->ensureFormIsEditable()) {
+            return;
+        }
+
+        $this->editingDomainConfig[$categoryIndex] = true;
+    }
+
+    public function finishEditDomainConfig(int $categoryIndex): void
+    {
+        if (! $this->ensureFormIsEditable()) {
+            return;
+        }
+
+        $this->normalizeDomainConfigInput($categoryIndex);
+        $this->clampAllDomainSecuredMarks();
+        $this->editingDomainConfig[$categoryIndex] = false;
+        $this->recomputeCompetencyMarksFromDomain();
+        $this->syncCompetencyEvaluationFromCombinedMarks();
+        $this->syncOverallCompetencyFromPerformance();
+    }
+
+    public function resetDomainConfigToDefault(int $categoryIndex): void
+    {
+        if (! $this->ensureFormIsEditable()) {
+            return;
+        }
+
+        $categories = array_keys($this->groupedCriteria);
+        $categoryName = $categories[$categoryIndex] ?? null;
+
+        if ($categoryName === null) {
+            return;
+        }
+
+        // Preserve other category overrides while rebuilding one category from master.
+        $preservedConfig = $this->domainMarksConfig;
+        $preservedFull = $this->domainFullInputs;
+        $preservedPass = $this->domainPassInputs;
+
+        $this->refreshDomainMarksConfigFromMaster();
+
+        $defaultFull = $this->domainFullInputs[$categoryIndex] ?? '0';
+        $defaultPass = $this->domainPassInputs[$categoryIndex] ?? '0';
+        $defaultCfg = $this->domainMarksConfig[$categoryName] ?? ['full_marks' => 0, 'pass_marks' => 0];
+
+        $this->domainMarksConfig = $preservedConfig;
+        $this->domainFullInputs = $preservedFull;
+        $this->domainPassInputs = $preservedPass;
+
+        $this->domainFullInputs[$categoryIndex] = (string) $defaultFull;
+        $this->domainPassInputs[$categoryIndex] = (string) $defaultPass;
+        $this->domainMarksConfig[$categoryName] = $defaultCfg;
+
+        $this->clampAllDomainSecuredMarks();
+        $this->editingDomainConfig[$categoryIndex] = false;
+        $this->recomputeCompetencyMarksFromDomain();
+        $this->syncCompetencyEvaluationFromCombinedMarks();
+        $this->syncOverallCompetencyFromPerformance();
+    }
+
+    protected function normalizeDomainConfigInput(int $categoryIndex): void
+    {
+        $categories = array_keys($this->groupedCriteria);
+        $categoryName = $categories[$categoryIndex] ?? null;
+
+        if ($categoryName === null) {
+            return;
+        }
+
+        $fullRaw = $this->domainFullInputs[$categoryIndex] ?? '';
+        $passRaw = $this->domainPassInputs[$categoryIndex] ?? '';
+
+        $full = is_numeric($fullRaw) ? max(0, (int) $fullRaw) : 0;
+        $pass = is_numeric($passRaw) ? max(0, (int) $passRaw) : 0;
+        $pass = min($pass, $full);
+
+        $this->domainFullInputs[$categoryIndex] = (string) $full;
+        $this->domainPassInputs[$categoryIndex] = (string) $pass;
+        $this->domainMarksConfig[$categoryName] = [
+            'full_marks' => $full,
+            'pass_marks' => $pass,
+        ];
+    }
+
+    protected function clampAllDomainSecuredMarks(): void
+    {
+        foreach (array_keys($this->groupedCriteria) as $index => $categoryName) {
+            $raw = $this->domainMarks[$index] ?? '';
+            $max = $this->getDomainFullMarksForCategory($categoryName);
+
+            if ($raw === '' || $raw === null) {
+                $this->domainMarks[$index] = '';
+                continue;
+            }
+
+            if (! is_numeric($raw)) {
+                $this->domainMarks[$index] = '';
+                continue;
+            }
+
+            $clamped = max(0, min($max, (float) $raw));
+            $this->domainMarks[$index] = rtrim(rtrim(number_format($clamped, 2, '.', ''), '0'), '.') ?: '0';
+        }
+    }
+
+    /**
+     * Parse stored domain map (legacy scalar secured OR structured snapshot).
+     *
+     * @param  array<string, mixed>  $map
+     * @return array{secured: array<string, string>, config: array<string, array{full_marks: int, pass_marks: int}>}
+     */
+    protected function parseDomainMarksStorage(array $map): array
+    {
+        $secured = [];
+        $config = [];
+
+        foreach ($map as $category => $value) {
+            $name = (string) $category;
+
+            if (is_array($value)) {
+                $full = isset($value['full_marks']) && is_numeric($value['full_marks'])
+                    ? max(0, (int) $value['full_marks'])
+                    : null;
+                $pass = isset($value['pass_marks']) && is_numeric($value['pass_marks'])
+                    ? max(0, (int) $value['pass_marks'])
+                    : null;
+
+                if ($full !== null) {
+                    if ($pass === null) {
+                        $pass = (int) round($full * 0.6);
+                    }
+                    $pass = min($pass, $full);
+                    $config[$name] = ['full_marks' => $full, 'pass_marks' => $pass];
+                }
+
+                $securedValue = $value['secured'] ?? $value['marks'] ?? null;
+                if ($securedValue !== null && $securedValue !== '' && is_numeric($securedValue)) {
+                    $secured[$name] = rtrim(rtrim(number_format((float) $securedValue, 2, '.', ''), '0'), '.') ?: '0';
+                } else {
+                    $secured[$name] = '';
+                }
+
+                continue;
+            }
+
+            if ($value === null || $value === '') {
+                $secured[$name] = '';
+                continue;
+            }
+
+            if (is_numeric($value)) {
+                $secured[$name] = rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.') ?: '0';
+            } else {
+                $secured[$name] = '';
+            }
+        }
+
+        return ['secured' => $secured, 'config' => $config];
+    }
+
+    protected function hydrateDomainMarksAfterCriteriaLoad(SkillGapAssessment $assessment): void
+    {
+        $this->refreshDomainMarksConfigFromMaster();
+
+        $stored = is_array($assessment->domain_marks_by_category)
+            ? $this->parseDomainMarksStorage($assessment->domain_marks_by_category)
+            : ['secured' => [], 'config' => []];
+
+        // Prefer assessment snapshot for full/pass so historical reports stay stable.
+        foreach ($stored['config'] as $categoryName => $cfg) {
+            $this->domainMarksConfig[$categoryName] = $cfg;
+        }
+
+        $this->syncDomainConfigInputsFromConfig();
+        $this->ensureDomainMarksShape();
+
+        foreach (array_keys($this->groupedCriteria) as $index => $categoryName) {
+            if (array_key_exists($categoryName, $stored['secured']) && $stored['secured'][$categoryName] !== '') {
+                $this->domainMarks[$index] = $stored['secured'][$categoryName];
+            }
+        }
+
+        $this->recomputeCompetencyMarksFromDomain();
+    }
+
+    /**
+     * Load Domain full/pass from Skill Category master data (admin settings).
+     * Categories without configured values auto-split a remainder pool of 100.
+     */
+    protected function refreshDomainMarksConfigFromMaster(): void
+    {
+        $categoryNames = array_keys($this->groupedCriteria);
+        $this->domainMarksConfig = [];
+        $this->editingDomainConfig = [];
+
+        if ($categoryNames === []) {
+            $this->domainFullInputs = [];
+            $this->domainPassInputs = [];
+
+            return;
+        }
+
+        $masters = SkillCategory::query()
+            ->whereIn('name', $categoryNames)
+            ->get(['name', 'domain_full_marks', 'domain_pass_marks'])
+            ->keyBy('name');
+
+        $autoIndexes = [];
+        foreach ($categoryNames as $index => $name) {
+            $master = $masters->get($name);
+            $full = $master?->domain_full_marks;
+            $pass = $master?->domain_pass_marks;
+
+            if ($full !== null && $full !== '') {
+                $fullInt = max(0, (int) $full);
+                $passInt = ($pass !== null && $pass !== '')
+                    ? max(0, min($fullInt, (int) $pass))
+                    : (int) round($fullInt * 0.6);
+                $this->domainMarksConfig[$name] = [
+                    'full_marks' => $fullInt,
+                    'pass_marks' => $passInt,
+                ];
+            } else {
+                $autoIndexes[] = $index;
+            }
+        }
+
+        $autoCount = count($autoIndexes);
+        if ($autoCount > 0) {
+            $assigned = collect($this->domainMarksConfig)->sum('full_marks');
+            $pool = max(0, 100 - (int) $assigned);
+            $base = intdiv($pool, $autoCount);
+            $remainder = $pool % $autoCount;
+
+            foreach ($autoIndexes as $i => $categoryIndex) {
+                $name = $categoryNames[$categoryIndex];
+                $fullInt = $base + ($i < $remainder ? 1 : 0);
+                $this->domainMarksConfig[$name] = [
+                    'full_marks' => $fullInt,
+                    'pass_marks' => (int) round($fullInt * 0.6),
+                ];
+            }
+        }
+
+        $this->syncDomainConfigInputsFromConfig();
+    }
+
+    protected function syncDomainConfigInputsFromConfig(): void
+    {
+        $fulls = [];
+        $passes = [];
+
+        foreach (array_keys($this->groupedCriteria) as $index => $categoryName) {
+            $full = (int) ($this->domainMarksConfig[$categoryName]['full_marks'] ?? 0);
+            $pass = (int) ($this->domainMarksConfig[$categoryName]['pass_marks'] ?? 0);
+            $fulls[$index] = (string) $full;
+            $passes[$index] = (string) $pass;
+        }
+
+        $this->domainFullInputs = $fulls;
+        $this->domainPassInputs = $passes;
+    }
+
+    protected function ensureDomainMarksShape(): void
+    {
+        if ($this->domainMarksConfig === [] && $this->groupedCriteria !== []) {
+            $this->refreshDomainMarksConfigFromMaster();
+        }
+
+        $next = [];
+
+        foreach (array_keys($this->groupedCriteria) as $index => $categoryName) {
+            $next[$index] = (string) ($this->domainMarks[$index] ?? '');
+
+            if (! array_key_exists($index, $this->domainFullInputs)) {
+                $this->domainFullInputs[$index] = (string) ($this->domainMarksConfig[$categoryName]['full_marks'] ?? 0);
+            }
+            if (! array_key_exists($index, $this->domainPassInputs)) {
+                $this->domainPassInputs[$index] = (string) ($this->domainMarksConfig[$categoryName]['pass_marks'] ?? 0);
+            }
+        }
+
+        $this->domainMarks = $next;
+    }
+
+    public function getDomainFullMarksForCategory(string $categoryName): int
+    {
+        $categories = array_keys($this->groupedCriteria);
+        $index = array_search($categoryName, $categories, true);
+
+        if ($index !== false && isset($this->domainFullInputs[$index]) && is_numeric($this->domainFullInputs[$index])) {
+            return max(0, (int) $this->domainFullInputs[$index]);
+        }
+
+        if (isset($this->domainMarksConfig[$categoryName]['full_marks'])) {
+            return (int) $this->domainMarksConfig[$categoryName]['full_marks'];
+        }
+
+        $this->refreshDomainMarksConfigFromMaster();
+
+        return (int) ($this->domainMarksConfig[$categoryName]['full_marks'] ?? 0);
+    }
+
+    public function getDomainPassMarksForCategory(string $categoryName): int
+    {
+        $categories = array_keys($this->groupedCriteria);
+        $index = array_search($categoryName, $categories, true);
+
+        if ($index !== false && isset($this->domainPassInputs[$index]) && is_numeric($this->domainPassInputs[$index])) {
+            $full = $this->getDomainFullMarksForCategory($categoryName);
+
+            return max(0, min($full, (int) $this->domainPassInputs[$index]));
+        }
+
+        if (isset($this->domainMarksConfig[$categoryName]['pass_marks'])) {
+            return (int) $this->domainMarksConfig[$categoryName]['pass_marks'];
+        }
+
+        $full = $this->getDomainFullMarksForCategory($categoryName);
+
+        return (int) round($full * 0.6);
+    }
+
+    public function isEditingDomainConfig(int $categoryIndex): bool
+    {
+        return (bool) ($this->editingDomainConfig[$categoryIndex] ?? false);
+    }
+
+    public function getDomainSkillGapForCategory(string $categoryName): string
+    {
+        $categories = array_keys($this->groupedCriteria);
+        $index = array_search($categoryName, $categories, true);
+        $marks = $index === false ? '' : ($this->domainMarks[$index] ?? '');
+
+        return SkillGapAssessmentReportBuilder::skillGap(
+            $marks,
+            $this->getDomainPassMarksForCategory($categoryName)
+        );
+    }
+
+    public function getDomainTotalFullMarks(): int
+    {
+        $total = 0;
+
+        foreach (array_keys($this->groupedCriteria) as $categoryName) {
+            $total += $this->getDomainFullMarksForCategory($categoryName);
+        }
+
+        return $total > 0 ? $total : 100;
+    }
+
+    public function getDomainTotalObtained(): float
+    {
+        $total = 0.0;
+
+        foreach (array_keys($this->groupedCriteria) as $index => $categoryName) {
+            $raw = $this->domainMarks[$index] ?? '';
+            if ($raw !== '' && is_numeric($raw)) {
+                $total += (float) $raw;
+            }
+        }
+
+        if ($total <= 0 && ! $this->hasAnyDomainMarksEntered()
+            && $this->competencyMarks !== null
+            && $this->competencyMarks !== ''
+            && is_numeric($this->competencyMarks)) {
+            return (float) $this->competencyMarks;
+        }
+
+        return $total;
+    }
+
+    public function hasAnyDomainMarksEntered(): bool
+    {
+        foreach ($this->domainMarks as $value) {
+            if ($value !== '' && $value !== null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function recomputeCompetencyMarksFromDomain(): void
+    {
+        if (! $this->hasAnyDomainMarksEntered()) {
+            return;
+        }
+
+        $sum = $this->getDomainTotalObtained();
+        $this->competencyMarks = rtrim(rtrim(number_format($sum, 2, '.', ''), '0'), '.') ?: '0';
+    }
+
+    /**
+     * Snapshot full/pass/secured per category so each employee report keeps historical values.
+     *
+     * @return array<string, array{full_marks: int, pass_marks: int, secured: float|null}>
+     */
+    protected function domainMarksForPersist(): array
+    {
+        if ($this->groupedCriteria === []) {
+            return [];
+        }
+
+        $this->ensureDomainMarksShape();
+
+        // Sync config from any open edit inputs before save.
+        foreach (array_keys($this->groupedCriteria) as $index => $categoryName) {
+            $this->normalizeDomainConfigInput($index);
+        }
+
+        $out = [];
+
+        foreach (array_keys($this->groupedCriteria) as $index => $categoryName) {
+            $full = $this->getDomainFullMarksForCategory($categoryName);
+            $pass = $this->getDomainPassMarksForCategory($categoryName);
+            $raw = $this->domainMarks[$index] ?? '';
+            $secured = null;
+
+            if ($raw !== '' && $raw !== null && is_numeric($raw)) {
+                $secured = max(0, min($full, (float) $raw));
+            }
+
+            $out[$categoryName] = [
+                'full_marks' => $full,
+                'pass_marks' => $pass,
+                'secured' => $secured,
+            ];
+        }
+
+        return $out;
     }
 
     public function getCanEditEmployeeDetailsProperty(): bool
@@ -1148,17 +1684,12 @@ class SkillGapAssessmentForm extends Component
 
     public function getOverallFullMarks(): int
     {
-        return $this->getTotalFullMarks() + 100;
+        return $this->getTotalFullMarks() + $this->getDomainTotalFullMarks();
     }
 
     public function getOverallObtainedMarks(): float
     {
-        $written = $this->competencyMarks;
-        $writtenValue = ($written === null || $written === '' || ! is_numeric($written))
-            ? 0.0
-            : (float) $written;
-
-        return $this->getTotalObtained() + $writtenValue;
+        return $this->getTotalObtained() + $this->getDomainTotalObtained();
     }
 
     public function saveDraft()
@@ -1549,9 +2080,14 @@ class SkillGapAssessmentForm extends Component
                 'area_of_improvement' => $this->areaOfImprovement,
                 'overall_competency' => $this->overallCompetency,
                 'competency_evaluation' => $this->getPerformanceLevel(),
-                'competency_marks' => ($this->competencyMarks === null || $this->competencyMarks === '' || !is_numeric($this->competencyMarks))
-                    ? null
-                    : (float) $this->competencyMarks,
+                'domain_marks_by_category' => $this->domainMarksForPersist() ?: null,
+                'competency_marks' => ($domainTotal = $this->getDomainTotalObtained()) > 0 || $this->hasAnyDomainMarksEntered()
+                    ? round($domainTotal, 2)
+                    : (
+                        ($this->competencyMarks === null || $this->competencyMarks === '' || ! is_numeric($this->competencyMarks))
+                            ? null
+                            : (float) $this->competencyMarks
+                    ),
                 'training_recommended' => $this->trainingRecommended === 'yes',
                 'training_recommended_status' => $this->trainingRecommended,
                 'training_needs' => $this->trainingNeeds,

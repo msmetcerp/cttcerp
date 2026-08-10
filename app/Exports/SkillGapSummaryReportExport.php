@@ -131,10 +131,11 @@ class SkillGapSummaryReportVendorSheet implements FromArray, WithHeadings, Shoul
 
         $operationalObtained = (float) ($report['totalObtained'] ?? 0);
         $operationalFull = (float) ($report['totalFull'] ?? 0);
-        $domainObtained = is_numeric($assessment->competency_marks)
-            ? (float) $assessment->competency_marks
-            : 0.0;
-        $overallFull = $operationalFull + 100;
+        $domainObtained = (float) ($report['domainObtained'] ?? (
+            is_numeric($assessment->competency_marks) ? (float) $assessment->competency_marks : 0
+        ));
+        $domainFull = (float) ($report['domainFull'] ?? 100);
+        $overallFull = $operationalFull + $domainFull;
         $overallObtained = $operationalObtained + $domainObtained;
 
         if ($overallFull > 0 && $overallObtained > 0) {

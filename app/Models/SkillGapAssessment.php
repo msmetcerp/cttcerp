@@ -20,6 +20,7 @@ class SkillGapAssessment extends Model
         'training_recommended' => 'boolean',
         'submitted_at' => 'datetime',
         'changes_log' => 'array',
+        'domain_marks_by_category' => 'array',
     ];
 
     public function isDraft(): bool

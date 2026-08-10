@@ -16,6 +16,14 @@ class SkillCategoriesTable
             ->columns([
                 TextColumn::make('name')
                     ->searchable(),
+                TextColumn::make('domain_full_marks')
+                    ->label('Domain Full')
+                    ->placeholder('Auto')
+                    ->alignCenter(),
+                TextColumn::make('domain_pass_marks')
+                    ->label('Domain Pass')
+                    ->placeholder('Auto')
+                    ->alignCenter(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

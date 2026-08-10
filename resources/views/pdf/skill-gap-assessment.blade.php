@@ -32,7 +32,7 @@
             table-layout: fixed;
         }
         .sga-page-margin > tbody > tr > td {
-            padding: 18px 18px 18px 18px;
+            padding: {{ $type['pageMargin'] ?? 12 }}px;
             vertical-align: top;
             border: none;
         }
@@ -76,8 +76,8 @@
         .sga-header td:last-child { border-right: none; }
         .sga-header .logo-l { width: 24%; border-left: none !important; }
         .sga-header .logo-r { width: 24%; text-align: right; border-right: none !important; }
-        .sga-header .logo-l img { max-width: 170px; max-height: {{ $type['logoMaxH'] }}px; }
-        .sga-header .logo-r img { max-width: 90px; max-height: {{ $type['logoMaxH'] }}px; }
+        .sga-header .logo-l img { max-width: {{ max(90, (int) round(150 * ($type['scale'] ?? 1))) }}px; max-height: {{ $type['logoMaxH'] }}px; }
+        .sga-header .logo-r img { max-width: {{ max(48, (int) round(80 * ($type['scale'] ?? 1))) }}px; max-height: {{ $type['logoMaxH'] }}px; }
         .sga-header .logo-ph {
             width: 100px; height: 40px; border: 1px dashed #ccc !important;
             font-size: {{ $type['small'] }}pt; color: #666; text-align: center; padding: 10px 4px;
@@ -103,18 +103,20 @@
             text-align: center;
             font-weight: bold;
             font-size: {{ $type['section'] }}pt;
-            padding: 3px 8px;
+            padding: {{ $type['sectionPad'] ?? '2px 6px' }};
             border: 1px solid #1a3c8f;
+            line-height: 1.1;
         }
 
         /* Employee header bar */
         .sga-emp-header td {
             background: #fff3cd;
-            padding: 3px 8px;
+            padding: 1px 4px;
             font-weight: bold;
             font-size: {{ $type['empField'] }}pt;
             border: 1px solid #1a3c8f;
             border-bottom: none;
+            line-height: 1.1;
         }
         .sga-emp-header .title {
             text-align: center;
@@ -137,7 +139,7 @@
             font-size: {{ $type['empField'] }}pt;
             font-weight: bold;
             display: inline;
-            line-height: 1.3;
+            line-height: 1.1;
             margin: 0 3px 0 0;
         }
         .sga-emp-grid .emp-field .val {
@@ -145,7 +147,7 @@
             color: #111;
             font-size: {{ $type['empField'] }}pt;
             display: inline;
-            line-height: 1.3;
+            line-height: 1.1;
             word-wrap: break-word;
             margin: 0;
         }
@@ -215,7 +217,33 @@
             font-size: {{ $type['table'] }}pt;
             color: #222;
             vertical-align: middle;
-            line-height: 1.15;
+            line-height: {{ $type['tableLineHeight'] ?? '1.08' }};
+        }
+        .sga-table th.op-comp-head {
+            background: #dbeafe;
+            color: #1a3c8f;
+            font-size: {{ max($type['table'] - 0.4, 4.2) }}pt;
+            letter-spacing: 0;
+            padding: 1px 0;
+            white-space: normal;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        .sga-table th.domain-comp-head {
+            background: #dcfce7;
+            color: #166534;
+            font-size: {{ max($type['table'] - 0.4, 4.2) }}pt;
+            letter-spacing: 0;
+            padding: 1px 0;
+            white-space: normal;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        .sga-table td.domain-merged {
+            background: #f0fdf4;
+            vertical-align: middle;
+            text-align: center;
+            font-weight: bold;
         }
         .sga-table td {
             padding: {{ $type['tablePad'] }};
@@ -223,7 +251,7 @@
             color: #111;
             font-size: {{ $type['table'] }}pt;
             word-wrap: break-word;
-            line-height: 1.12;
+            line-height: {{ $type['tableLineHeight'] ?? '1.08' }};
         }
         .sga-slno-cell {
             background: #fff3cd;
@@ -238,7 +266,7 @@
             color: #1a3c8f;
             vertical-align: middle;
             font-size: {{ $type['skillCategory'] }}pt !important;
-            line-height: 1.2;
+            line-height: {{ $type['tableLineHeight'] ?? '1.08' }};
         }
         .sga-merged-cell {
             text-align: center;
@@ -249,13 +277,14 @@
             text-align: left;
             word-wrap: break-word;
             font-size: {{ $type['specificSkill'] }}pt !important;
-            line-height: 1.2;
+            line-height: {{ $type['tableLineHeight'] ?? '1.08' }};
         }
         .sga-desc-cell {
             vertical-align: top;
             text-align: left;
             word-wrap: break-word;
             word-break: break-word;
+            line-height: {{ $type['tableLineHeight'] ?? '1.08' }};
         }
         .sga-table td.sga-num-cell {
             vertical-align: middle;
@@ -271,11 +300,11 @@
         }
         .sga-table th.sl-col,
         .sga-table td.sga-slno-cell {
-            width: 4%;
+            width: 3%;
             text-align: center;
             vertical-align: middle;
             white-space: nowrap;
-            padding: 2px 3px;
+            padding: 2px 2px;
             font-size: {{ $type['table'] }}pt;
         }
         .sga-table th.sl-col {
@@ -288,25 +317,35 @@
             text-align: center;
             vertical-align: middle;
             white-space: nowrap;
-            padding: 2px 3px;
+            padding: 1px 1px;
+            line-height: 1.05;
+            font-weight: bold;
+            font-size: {{ max($type['table'] - 0.6, 4.2) }}pt;
+            width: 4.5%;
         }
         .sga-table th.num-col,
+        .sga-table th.num-col-secure,
         .sga-table th.num-col-gap,
         .sga-table td.col-marks,
         .sga-table td.col-pass,
-        .sga-table td.col-gap {
-            width: 5%;
+        .sga-table td.col-secure,
+        .sga-table td.col-gap,
+        .sga-table td.domain-merged {
+            width: 4.5%;
+            padding-left: 1px;
+            padding-right: 1px;
         }
-        .sga-table th.num-col-secure,
-        .sga-table td.col-secure {
-            width: 6%;
+        .sga-table th.sga-cat-head,
+        .sga-table td.sga-cat-cell {
+            width: 11%;
         }
-        .sga-table th.num-col,
-        .sga-table th.num-col-secure,
-        .sga-table th.num-col-gap {
-            line-height: 1.15;
-            font-weight: bold;
-            font-size: {{ max($type['table'] - 0.5, 5) }}pt;
+        .sga-table th.sga-skill-head,
+        .sga-table td.sga-skill-cell {
+            width: 13%;
+        }
+        .sga-table th.sga-desc-head,
+        .sga-table td.sga-desc-cell {
+            width: 37%;
         }
         /* Summary */
         .sga-summary-wrap td {
@@ -350,7 +389,7 @@
             line-height: 1.3;
             font-size: {{ $type['summary'] }}pt;
         }
-        .sga-sum-table .total td { font-weight: bold; background: #f5f5f5; font-size: 7pt; text-align: center; }
+        .sga-sum-table .total td { font-weight: bold; background: #f5f5f5; font-size: {{ $type['table'] }}pt; text-align: center; }
         .sga-obs-table label { font-weight: bold; color: #222; font-size: {{ $type['summary'] }}pt; }
         .sga-obs-table .obs-val {
             font-size: {{ $type['summary'] }}pt;
@@ -375,8 +414,8 @@
             vertical-align: middle;
             text-align: center;
             font-size: {{ $type['summary'] }}pt;
-            line-height: 1.2;
-            padding: 4px 3px;
+            line-height: 1.1;
+            padding: 2px 2px;
             word-wrap: break-word;
         }
         .sga-training .tni-field {
@@ -413,8 +452,8 @@
             width: 14%;
             font-size: {{ $type['summary'] }}pt;
             vertical-align: middle;
-            line-height: 1.2;
-            padding: 4px 6px;
+            line-height: 1.1;
+            padding: 2px 4px;
             word-wrap: break-word;
         }
         .sga-remarks .remarks-val {
@@ -427,10 +466,10 @@
 
         /* Performance scale */
         .sga-perf-scale td {
-            padding: 4px 8px;
+            padding: 2px 4px;
             font-size: {{ $type['small'] }}pt;
             color: #444;
-            line-height: 1.25;
+            line-height: 1.1;
         }
         .sga-perf-scale .assessor-id {
             text-align: right;
@@ -441,10 +480,10 @@
 
         /* Footer */
         .sga-footer {
-            margin-top: 4px;
+            margin-top: 2px;
             font-size: {{ $type['footer'] }}pt;
             color: #444;
-            line-height: 1.3;
+            line-height: 1.15;
         }
         .sga-footer td {
             border: none !important;
@@ -560,31 +599,60 @@
 
     <table class="sga-table">
         <colgroup>
-            <col style="width:4%;">
-            <col style="width:12%;">
-            <col style="width:14%;">
-            <col style="width:49%;">
-            <col style="width:5%;">
-            <col style="width:5%;">
-            <col style="width:6%;">
-            <col style="width:5%;">
+            {{-- Balanced columns: criteria not oversized; mark groups usable --}}
+            <col width="3%">
+            <col width="11%">
+            <col width="13%">
+            <col width="37%">
+            <col width="4.5%">
+            <col width="4.5%">
+            <col width="4.5%">
+            <col width="4.5%">
+            <col width="4.5%">
+            <col width="4.5%">
+            <col width="4.5%">
+            <col width="4.5%">
         </colgroup>
         <thead>
             <tr>
-                <th class="sl-col">SL.<br>NO</th>
-                <th>Skill<br>Category</th>
-                <th>Specific<br>Skill</th>
-                <th>Assessment Criteria</th>
-                <th class="num-col">Marks</th>
-                <th class="num-col">Pass<br>Marks</th>
-                <th class="num-col-secure">Marks<br>secure</th>
-                <th class="num-col-gap">Skill<br>Gap</th>
+                <th class="sl-col" rowspan="2" width="3%" style="vertical-align:middle;">SL</th>
+                <th class="sga-cat-head" rowspan="2" width="11%" style="vertical-align:middle;">Skill Category</th>
+                <th class="sga-skill-head" rowspan="2" width="13%" style="vertical-align:middle;">Specific Skill</th>
+                <th class="sga-desc-head" rowspan="2" width="37%" style="vertical-align:middle;">Assessment Criteria</th>
+                <th class="op-comp-head" colspan="4" width="18%">Operational Competency</th>
+                <th class="domain-comp-head" colspan="4" width="18%">Domain Knowledge</th>
+            </tr>
+            <tr>
+                <th class="num-col" width="4.5%">Marks</th>
+                <th class="num-col" width="4.5%">Pass</th>
+                <th class="num-col-secure" width="4.5%">Sec.</th>
+                <th class="num-col-gap" width="4.5%">Gap</th>
+                <th class="num-col" width="4.5%">Marks</th>
+                <th class="num-col" width="4.5%">Pass</th>
+                <th class="num-col-secure" width="4.5%">Sec.</th>
+                <th class="num-col-gap" width="4.5%">Gap</th>
             </tr>
         </thead>
         <tbody>
-            @php $slIdx = 1; @endphp
+            @php
+                $slIdx = 1;
+                $domainMarksByCategory = $domainMarksByCategory ?? [];
+            @endphp
             @foreach($groupedCriteria as $categoryName => $rows)
-            @php $rowSpan = count($rows); @endphp
+            @php
+                $rowSpan = count($rows);
+                $domainEntry = $domainMarksByCategory[$categoryName] ?? [];
+                $domainFullForCat = (int) ($domainEntry['full_marks'] ?? 0);
+                $domainPassForCat = (int) ($domainEntry['pass_marks'] ?? 0);
+                $domainSecured = $domainEntry['secured'] ?? null;
+                $domainSecuredDisplay = ($domainSecured !== null && $domainSecured !== '' && is_numeric($domainSecured))
+                    ? rtrim(rtrim((string) $domainSecured, '0'), '.')
+                    : '';
+                $domainGap = \App\Support\SkillGapAssessmentReportBuilder::skillGap(
+                    $domainSecured ?? '',
+                    $domainPassForCat
+                );
+            @endphp
                 @foreach($rows as $rIdx => $row)
                 <tr>
                     @if($rIdx === 0)
@@ -597,6 +665,13 @@
                     <td class="sga-num-cell col-pass" style="font-size:{{ $type['numColBody'] }}pt;">{{ $row['pass_marks'] }}</td>
                     <td class="sga-num-cell col-secure" style="font-size:{{ $type['numColBody'] }}pt;">{{ $marksSecured[$row['row_index']] ?? '' }}</td>
                     <td class="sga-num-cell col-gap" style="font-size:{{ $type['numColBody'] }}pt;">{{ \App\Support\SkillGapAssessmentReportBuilder::skillGap($marksSecured[$row['row_index']] ?? '', $row['pass_marks']) }}</td>
+
+                    @if($rIdx === 0)
+                        <td class="sga-num-cell domain-merged" rowspan="{{ $rowSpan }}" style="font-size:{{ $type['numColBody'] }}pt;">{{ $domainFullForCat }}</td>
+                        <td class="sga-num-cell domain-merged" rowspan="{{ $rowSpan }}" style="font-size:{{ $type['numColBody'] }}pt;">{{ $domainPassForCat }}</td>
+                        <td class="sga-num-cell domain-merged" rowspan="{{ $rowSpan }}" style="font-size:{{ $type['numColBody'] }}pt;">{{ $domainSecuredDisplay }}</td>
+                        <td class="sga-num-cell domain-merged" rowspan="{{ $rowSpan }}" style="font-size:{{ $type['numColBody'] }}pt;">{{ $domainGap }}</td>
+                    @endif
                 </tr>
                 @endforeach
             @php $slIdx++; @endphp
@@ -605,7 +680,7 @@
     </table>
 
     <table class="sga-section-row">
-        <tr><td>Final Competency, Performance Rating &amp; Training Recommended (Pre-Assessment)</td></tr>
+        <tr><td>Final Competency &amp; Training Recommended</td></tr>
     </table>
 
     <table class="sga-summary-wrap">
@@ -621,8 +696,8 @@
                     </thead>
                     <tbody>
                         @php
-                            $domainFull = 100;
-                            $domainObt = $a->competency_marks;
+                            $domainFull = (int) ($domainFull ?? 100);
+                            $domainObt = $domainObtained ?? $a->competency_marks;
                             $overallFull = (int) $totalFull + $domainFull;
                             $overallObt = (float) $totalObtained + (float) ($domainObt ?? 0);
                             $overallPct = $overallFull > 0 ? ($overallObt / $overallFull) * 100 : 0;

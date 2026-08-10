@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\JobRole;
+use App\Models\SkillCategory;
 use App\Models\SkillGapAssessment;
 use App\Support\JobRoleCriteriaOrdering;
 use Illuminate\Support\Facades\Storage;
@@ -50,10 +51,18 @@ class SkillGapAssessmentReportBuilder
         }
 
         $type = self::typographyForRowCount($rowCount);
-        $domainFull = 100;
-        $domainObtained = is_numeric($assessment->competency_marks)
-            ? (float) $assessment->competency_marks
-            : 0.0;
+        $domainByCategory = is_array($assessment->domain_marks_by_category)
+            ? $assessment->domain_marks_by_category
+            : [];
+
+        $domainResolved = self::resolveDomainMarksForReport($groupedCriteria, $domainByCategory);
+        $domainFull = $domainResolved['total_full'];
+        $domainObtained = $domainResolved['total_obtained'];
+
+        if ($domainObtained <= 0 && ! $domainResolved['has_secured'] && is_numeric($assessment->competency_marks)) {
+            $domainObtained = (float) $assessment->competency_marks;
+        }
+
         $overallFull = $totalFull + $domainFull;
         $overallObtained = $totalObtained + $domainObtained;
 
@@ -65,6 +74,9 @@ class SkillGapAssessmentReportBuilder
             'documentNumber' => self::documentNumber($assessment),
             'groupedCriteria' => $groupedCriteria,
             'marksSecured' => $marksSecured,
+            'domainMarksByCategory' => $domainResolved['by_category'],
+            'domainFull' => $domainFull,
+            'domainObtained' => $domainObtained,
             'categorySummary' => $categorySummary,
             'totalFull' => $totalFull,
             'totalObtained' => $totalObtained,
@@ -84,46 +96,78 @@ class SkillGapAssessmentReportBuilder
     }
 
     /**
-     * Font sizes in pt — criteria table scales with row count; summary/remarks stay readable.
+     * Typography for the PDF. $scale is absolute (not multiplied by row density):
+     * higher = larger text/photos/margins. The PDF controller binary-searches the
+     * largest $scale that still fits on one A4 page.
      */
-    public static function typographyForRowCount(int $rowCount, float $scaleMultiplier = 1.0): array
+    public static function typographyForRowCount(int $rowCount, float $scale = 1.0): array
     {
-        $baseScale = match (true) {
-            $rowCount <= 12 => 1.0,
-            $rowCount <= 16 => 0.94,
-            $rowCount <= 20 => 0.88,
-            $rowCount <= 26 => 0.82,
-            default => 0.76,
-        };
+        // Keep a soft hint so default previews without fit still stay dense for long tables.
+        if ($scale === 1.0 && func_num_args() < 2) {
+            $scale = match (true) {
+                $rowCount <= 8 => 1.08,
+                $rowCount <= 12 => 0.98,
+                $rowCount <= 16 => 0.88,
+                $rowCount <= 20 => 0.78,
+                $rowCount <= 26 => 0.68,
+                default => 0.58,
+            };
+        }
 
-        $scale = max(0.55, min(1.05, $baseScale * $scaleMultiplier));
+        $scale = max(0.32, min(1.55, $scale));
 
         $cellPad = match (true) {
-            $scale >= 0.92 => '2px 4px',
-            $scale >= 0.82 => '2px 3px',
-            default => '1px 3px',
+            $scale >= 1.25 => '3px 5px',
+            $scale >= 1.10 => '2px 4px',
+            $scale >= 0.95 => '2px 3px',
+            $scale >= 0.75 => '1px 2px',
+            $scale >= 0.55 => '0px 1px',
+            default => '0px 1px',
         };
 
         $tablePad = match (true) {
-            $scale >= 0.88 => '2px 3px',
-            default => '1px 2px',
+            $scale >= 1.20 => '3px 3px',
+            $scale >= 1.00 => '2px 2px',
+            $scale >= 0.80 => '1px 2px',
+            default => '0px 1px',
         };
 
-        $lineHeight = $scale >= 0.85 ? '1.28' : '1.2';
+        $lineHeight = match (true) {
+            $scale >= 1.15 => '1.28',
+            $scale >= 0.95 => '1.18',
+            $scale >= 0.75 => '1.12',
+            $scale >= 0.55 => '1.06',
+            default => '1.0',
+        };
 
-        // Passport-style photo — tall enough to use the 6-row employee block height.
-        $photoW = 58;
-        $photoH = 80;
-        $photoColPct = 8;
+        $tableLineHeight = match (true) {
+            $scale >= 1.15 => '1.2',
+            $scale >= 0.95 => '1.12',
+            $scale >= 0.75 => '1.08',
+            $scale >= 0.55 => '1.02',
+            default => '1.0',
+        };
 
-        $table = max(4.8, round(7.2 * $scale, 2));
-        $skillCategory = 8;
-        $specificSkill = 6;
-        $numColBody = 9;
-        $body = max(5.5, round(8.2 * $scale, 2));
-        // Unified employee-details text size for labels and values.
-        $empField = max(7.5, round(8.5 * $scale, 2));
-        $summary = max(5.0, round(6.5 * $scale, 2));
+        $photoW = max(32, (int) round(56 * $scale));
+        $photoH = max(42, (int) round(74 * $scale));
+        $photoColPct = max(6, min(10, (int) round(8 * min(1.15, $scale))));
+        $pageMargin = max(4, (int) round(14 * min(1.2, $scale)));
+        $sectionPad = match (true) {
+            $scale >= 1.15 => '3px 8px',
+            $scale >= 0.95 => '2px 6px',
+            $scale >= 0.75 => '1px 4px',
+            $scale >= 0.55 => '1px 3px',
+            default => '0px 2px',
+        };
+
+        // Floors stay low so dense multi-category reports can still fit one page.
+        $table = max(3.4, round(6.6 * $scale, 2));
+        $skillCategory = max(3.5, round(7.0 * $scale, 2));
+        $specificSkill = max(3.4, round(5.8 * $scale, 2));
+        $numColBody = max(3.4, round(6.6 * $scale, 2));
+        $body = max(4.2, round(7.4 * $scale, 2));
+        $empField = max(4.6, round(7.6 * $scale, 2));
+        $summary = max(3.8, round(6.0 * $scale, 2));
 
         return [
             'scale' => round($scale, 3),
@@ -132,25 +176,43 @@ class SkillGapAssessmentReportBuilder
             'skillCategory' => $skillCategory,
             'specificSkill' => $specificSkill,
             'numColBody' => $numColBody,
-            'label' => max(7.0, round(8.5 * $scale, 2)),
+            'label' => max(4.6, round(7.6 * $scale, 2)),
             'empField' => $empField,
             'summary' => $summary,
-            'h1' => round(17 * $scale, 2),
-            'h2' => round(11.5 * $scale, 2),
-            'h3' => round(14 * $scale, 2),
-            'section' => max(8.5, round(9.5 * $scale, 2)),
-            'empTitle' => max(8.5, round(10.0 * $scale, 2)),
-            'docNum' => max(9.0, round(10.5 * $scale, 2)),
-            'small' => max(6.5, round(7.5 * $scale, 2)),
-            'footer' => max(6.0, round(7.0 * $scale, 2)),
+            'h1' => max(8.0, round(14.5 * $scale, 2)),
+            'h2' => max(6.0, round(10 * $scale, 2)),
+            'h3' => max(7.0, round(12 * $scale, 2)),
+            'section' => max(5.2, round(8.2 * $scale, 2)),
+            'empTitle' => max(5.5, round(8.6 * $scale, 2)),
+            'docNum' => max(5.5, round(8.8 * $scale, 2)),
+            'small' => max(4.2, round(6.4 * $scale, 2)),
+            'footer' => max(4.2, round(6.2 * $scale, 2)),
             'cellPad' => $cellPad,
             'tablePad' => $tablePad,
+            'sectionPad' => $sectionPad,
             'lineHeight' => $lineHeight,
-            'logoMaxH' => (int) round(72 * $scale),
+            'tableLineHeight' => $tableLineHeight,
+            'pageMargin' => $pageMargin,
+            'logoMaxH' => max(24, (int) round(58 * min(1.25, $scale))),
             'photoW' => $photoW,
             'photoH' => $photoH,
             'photoColPct' => $photoColPct,
         ];
+    }
+
+    /**
+     * Starting scale guess for one-page binary search (by criteria row volume).
+     */
+    public static function startingScaleForRowCount(int $rowCount): float
+    {
+        return match (true) {
+            $rowCount <= 8 => 1.15,
+            $rowCount <= 12 => 1.05,
+            $rowCount <= 16 => 0.95,
+            $rowCount <= 20 => 0.85,
+            $rowCount <= 26 => 0.72,
+            default => 0.60,
+        };
     }
 
     public static function documentNumber(SkillGapAssessment $assessment): string
@@ -230,6 +292,131 @@ class SkillGapAssessmentReportBuilder
         }
 
         return $marks;
+    }
+
+    /**
+     * Resolve domain full/pass/secured for PDF/report.
+     * Prefer assessment snapshot; fall back to skill_categories master; then auto-split.
+     *
+     * @param  array<string, list<array<string, mixed>>>  $groupedCriteria
+     * @param  array<string, mixed>  $stored
+     * @return array{
+     *   by_category: array<string, array{full_marks: int, pass_marks: int, secured: float|null}>,
+     *   total_full: int,
+     *   total_obtained: float,
+     *   has_secured: bool
+     * }
+     */
+    public static function resolveDomainMarksForReport(array $groupedCriteria, array $stored): array
+    {
+        $categoryNames = array_keys($groupedCriteria);
+        $masters = SkillCategory::query()
+            ->whereIn('name', $categoryNames)
+            ->get(['name', 'domain_full_marks', 'domain_pass_marks'])
+            ->keyBy('name');
+
+        $byCategory = [];
+        $autoIndexes = [];
+        $totalFull = 0;
+        $totalObtained = 0.0;
+        $hasSecured = false;
+
+        foreach ($categoryNames as $index => $name) {
+            $entry = $stored[$name] ?? null;
+            $full = null;
+            $pass = null;
+            $secured = null;
+
+            if (is_array($entry)) {
+                if (isset($entry['full_marks']) && is_numeric($entry['full_marks'])) {
+                    $full = max(0, (int) $entry['full_marks']);
+                }
+                if (isset($entry['pass_marks']) && is_numeric($entry['pass_marks'])) {
+                    $pass = max(0, (int) $entry['pass_marks']);
+                }
+                $securedRaw = $entry['secured'] ?? $entry['marks'] ?? null;
+                if ($securedRaw !== null && $securedRaw !== '' && is_numeric($securedRaw)) {
+                    $secured = (float) $securedRaw;
+                    $hasSecured = true;
+                }
+            } elseif ($entry !== null && $entry !== '' && is_numeric($entry)) {
+                $secured = (float) $entry;
+                $hasSecured = true;
+            }
+
+            if ($full === null) {
+                $master = $masters->get($name);
+                if ($master?->domain_full_marks !== null && $master->domain_full_marks !== '') {
+                    $full = max(0, (int) $master->domain_full_marks);
+                    if ($pass === null && $master->domain_pass_marks !== null && $master->domain_pass_marks !== '') {
+                        $pass = max(0, (int) $master->domain_pass_marks);
+                    }
+                } else {
+                    $autoIndexes[] = $index;
+                    $byCategory[$name] = null; // fill later
+                    continue;
+                }
+            }
+
+            if ($pass === null) {
+                $pass = (int) round($full * 0.6);
+            }
+            $pass = min($pass, $full);
+
+            if ($secured !== null) {
+                $secured = max(0, min($full, $secured));
+                $totalObtained += $secured;
+            }
+
+            $byCategory[$name] = [
+                'full_marks' => $full,
+                'pass_marks' => $pass,
+                'secured' => $secured,
+            ];
+            $totalFull += $full;
+        }
+
+        $autoCount = count($autoIndexes);
+        if ($autoCount > 0) {
+            $pool = max(0, 100 - $totalFull);
+            $base = intdiv($pool, $autoCount);
+            $remainder = $pool % $autoCount;
+
+            foreach ($autoIndexes as $i => $categoryIndex) {
+                $name = $categoryNames[$categoryIndex];
+                $full = $base + ($i < $remainder ? 1 : 0);
+                $pass = (int) round($full * 0.6);
+                $secured = null;
+
+                $entry = $stored[$name] ?? null;
+                if (is_array($entry)) {
+                    $securedRaw = $entry['secured'] ?? $entry['marks'] ?? null;
+                    if ($securedRaw !== null && $securedRaw !== '' && is_numeric($securedRaw)) {
+                        $secured = max(0, min($full, (float) $securedRaw));
+                        $hasSecured = true;
+                        $totalObtained += $secured;
+                    }
+                } elseif ($entry !== null && $entry !== '' && is_numeric($entry)) {
+                    $secured = max(0, min($full, (float) $entry));
+                    $hasSecured = true;
+                    $totalObtained += $secured;
+                }
+
+                $byCategory[$name] = [
+                    'full_marks' => $full,
+                    'pass_marks' => $pass,
+                    'secured' => $secured,
+                ];
+                $totalFull += $full;
+            }
+        }
+
+        return [
+            'by_category' => $byCategory,
+            'total_full' => $totalFull > 0 ? $totalFull : 100,
+            'total_obtained' => $totalObtained,
+            'has_secured' => $hasSecured,
+        ];
     }
 
     public static function skillGap($marks, $passMarks): string

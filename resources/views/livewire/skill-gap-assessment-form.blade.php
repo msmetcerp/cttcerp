@@ -362,6 +362,78 @@
     font-size: 10px;
     color: #222;
 }
+.sga-wrapper .sga-table th.sga-op-comp-head {
+    background: #dbeafe;
+    color: #1a3c8f;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+}
+.sga-wrapper .sga-table th.sga-domain-comp-head {
+    background: #dcfce7;
+    color: #166534;
+    font-size: 11px;
+    letter-spacing: 0.02em;
+}
+.sga-wrapper .sga-table td.sga-domain-merged {
+    background: #f0fdf4;
+    vertical-align: middle;
+    font-weight: bold;
+    position: relative;
+}
+.sga-wrapper .sga-domain-marks-input {
+    width: 52px;
+}
+.sga-wrapper .sga-domain-config-cell {
+    padding: 4px 3px !important;
+}
+.sga-wrapper .sga-domain-config-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-height: 100%;
+}
+.sga-wrapper .sga-domain-config-value {
+    font-size: 12px;
+    font-weight: 700;
+    color: #166534;
+}
+.sga-wrapper .sga-domain-config-input {
+    width: 48px;
+    border: 1px solid #86efac;
+    border-radius: 3px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 3px;
+    background: #fff;
+}
+.sga-wrapper .sga-domain-config-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+}
+.sga-wrapper .sga-domain-config-btn {
+    border: 1px solid #16a34a;
+    background: #16a34a;
+    color: #fff;
+    border-radius: 3px;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 2px 5px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.sga-wrapper .sga-domain-config-btn.secondary {
+    background: #fff;
+    color: #166534;
+}
+.sga-wrapper .sga-domain-config-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
 .sga-wrapper .sga-table td {
     border: 1px solid #1a3c8f;
     padding: 3px 5px;
@@ -2039,24 +2111,38 @@
     <table class="sga-table">
         <thead>
             <tr>
-                <th style="width:30px">SL.NO</th>
-                <th style="width:120px">Skill Category</th>
-                <th style="width:150px">Specific Skill</th>
-                <th>Assessment Criteria</th>
-                <th style="width:38px">Marks</th>
-                <th style="width:38px">Pass<br>Marks</th>
-                <th style="width:50px">Marks<br>secure</th>
-                <th style="width:45px">Skill Gap</th>
+                <th rowspan="2" style="width:28px;vertical-align:middle">SL.NO</th>
+                <th rowspan="2" style="width:110px;vertical-align:middle">Skill Category</th>
+                <th rowspan="2" style="width:130px;vertical-align:middle">Specific Skill</th>
+                <th rowspan="2" style="vertical-align:middle">Assessment Criteria</th>
+                <th colspan="4" class="sga-op-comp-head">Operational Competency</th>
+                <th colspan="4" class="sga-domain-comp-head">Domain Knowledge Proficiency</th>
+            </tr>
+            <tr>
+                <th style="width:36px">Marks</th>
+                <th style="width:36px">Pass<br>Marks</th>
+                <th style="width:48px">Marks<br>secure</th>
+                <th style="width:42px">Skill Gap</th>
+                <th style="width:36px">Marks</th>
+                <th style="width:36px">Pass<br>Marks</th>
+                <th style="width:48px">Marks<br>secure</th>
+                <th style="width:42px">Skill Gap</th>
             </tr>
         </thead>
         <tbody>
             @php $slIdx = 1; @endphp
             @foreach($groupedCriteria as $categoryName => $rows)
+                @php
+                    $catIndex = $loop->index;
+                    $categoryRowSpan = count($rows);
+                    $domainFullForCat = $this->getDomainFullMarksForCategory($categoryName);
+                    $domainPassForCat = $this->getDomainPassMarksForCategory($categoryName);
+                @endphp
                 @foreach($rows as $rIdx => $row)
                 <tr wire:key="sga-criteria-row-{{ $row['row_index'] }}">
                     @if($rIdx === 0)
-                        <td class="sga-slno-cell sga-merged-cell" rowspan="{{ count($rows) }}">{{ $slIdx }}</td>
-                        <td class="sga-cat-cell sga-merged-cell" rowspan="{{ count($rows) }}">{{ $categoryName }}</td>
+                        <td class="sga-slno-cell sga-merged-cell" rowspan="{{ $categoryRowSpan }}">{{ $slIdx }}</td>
+                        <td class="sga-cat-cell sga-merged-cell" rowspan="{{ $categoryRowSpan }}">{{ $categoryName }}</td>
                     @endif
                     <td class="sga-criteria-skill">{{ $row['specific_skill'] }}</td>
                     <td class="sga-criteria-desc">{{ $row['description'] }}</td>
@@ -2073,9 +2159,75 @@
                             wire:model.live.debounce.250ms="marksSecured.{{ $row['row_index'] }}"
                             placeholder="0"
                             title="Enter 0 to {{ $row['max_marks'] }} marks"
+                            @disabled(!empty($isFormLocked))
                         >
                     </td>
                     <td class="sga-num-cell" wire:key="sga-skill-gap-{{ $row['row_index'] }}">{{ $this->getSkillGap($row['row_index'], $row['pass_marks']) }}</td>
+
+                    @if($rIdx === 0)
+                        @php $isDomainEdit = $this->isEditingDomainConfig($catIndex); @endphp
+                        <td class="sga-num-cell sga-domain-merged sga-domain-config-cell" rowspan="{{ $categoryRowSpan }}">
+                            <div class="sga-domain-config-stack">
+                                @if($isDomainEdit && empty($isFormLocked))
+                                    <input
+                                        type="number"
+                                        class="sga-domain-config-input"
+                                        min="0"
+                                        step="1"
+                                        wire:key="sga-domain-full-{{ $catIndex }}"
+                                        wire:model.live.debounce.300ms="domainFullInputs.{{ $catIndex }}"
+                                        title="Full marks for {{ $categoryName }}"
+                                    >
+                                @else
+                                    <span class="sga-domain-config-value">{{ $domainFullForCat }}</span>
+                                @endif
+                                @if(empty($isFormLocked))
+                                    <div class="sga-domain-config-actions">
+                                        @if($isDomainEdit)
+                                            <button type="button" class="sga-domain-config-btn" wire:click="finishEditDomainConfig({{ $catIndex }})">Done</button>
+                                            <button type="button" class="sga-domain-config-btn secondary" wire:click="resetDomainConfigToDefault({{ $catIndex }})">Default</button>
+                                        @else
+                                            <button type="button" class="sga-domain-config-btn secondary" wire:click="startEditDomainConfig({{ $catIndex }})">Edit</button>
+                                        @endif
+                                    </div>
+                                @endif
+                            </div>
+                        </td>
+                        <td class="sga-num-cell sga-domain-merged sga-domain-config-cell" rowspan="{{ $categoryRowSpan }}">
+                            <div class="sga-domain-config-stack">
+                                @if($isDomainEdit && empty($isFormLocked))
+                                    <input
+                                        type="number"
+                                        class="sga-domain-config-input"
+                                        min="0"
+                                        step="1"
+                                        wire:key="sga-domain-pass-{{ $catIndex }}"
+                                        wire:model.live.debounce.300ms="domainPassInputs.{{ $catIndex }}"
+                                        title="Pass marks for {{ $categoryName }}"
+                                    >
+                                @else
+                                    <span class="sga-domain-config-value">{{ $domainPassForCat }}</span>
+                                @endif
+                            </div>
+                        </td>
+                        <td class="sga-num-cell sga-domain-merged" rowspan="{{ $categoryRowSpan }}">
+                            <input
+                                type="number"
+                                class="sga-marks-input sga-domain-marks-input"
+                                min="0"
+                                max="{{ $domainFullForCat }}"
+                                step="any"
+                                wire:key="sga-domain-marks-{{ $catIndex }}"
+                                wire:model.live.debounce.400ms="domainMarks.{{ $catIndex }}"
+                                placeholder="0-{{ $domainFullForCat }}"
+                                title="Domain Knowledge for {{ $categoryName }} (0–{{ $domainFullForCat }})"
+                                @disabled(!empty($isFormLocked))
+                            >
+                        </td>
+                        <td class="sga-num-cell sga-domain-merged" rowspan="{{ $categoryRowSpan }}" wire:key="sga-domain-gap-{{ $catIndex }}">
+                            {{ $this->getDomainSkillGapForCategory($categoryName) }}
+                        </td>
+                    @endif
                 </tr>
                 @endforeach
                 @php $slIdx++; @endphp
@@ -2101,10 +2253,12 @@
                     @php
                         $totalFull = 0;
                         $totalObt = 0;
-                        $domainFull = 100;
-                        $domainObt = ($competencyMarks === null || $competencyMarks === '' || ! is_numeric($competencyMarks))
-                            ? null
-                            : (float) $competencyMarks;
+                        $domainFull = $this->getDomainTotalFullMarks();
+                        $domainObt = $this->getDomainTotalObtained();
+                        $domainObtDisplay = $this->hasAnyDomainMarksEntered()
+                            || ($competencyMarks !== null && $competencyMarks !== '' && is_numeric($competencyMarks))
+                            ? $domainObt
+                            : null;
                     @endphp
                     @foreach($groupedCriteria as $categoryName => $rows)
                         @php
@@ -2114,10 +2268,10 @@
                     @endforeach
                     @php
                         $overallFull = $totalFull + $domainFull;
-                        $overallObt = $totalObt + (float) ($domainObt ?? 0);
+                        $overallObt = $totalObt + (float) ($domainObtDisplay ?? 0);
                         $overallPct = $overallFull > 0 ? ($overallObt / $overallFull) * 100 : 0;
                         $overallLevel = $this->getPerformanceLevel();
-                        $hasOverallScore = ! ($domainObt === null && $totalObt === 0);
+                        $hasOverallScore = ! ($domainObtDisplay === null && $totalObt === 0);
                     @endphp
                     <tr class="sga-total-row">
                         <td class="sga-num-cell">Operational Competency</td>
@@ -2128,17 +2282,7 @@
                         <td class="sga-num-cell">Domain Knowledge Proficiency</td>
                         <td class="sga-num-cell">{{ $domainFull }}</td>
                         <td class="sga-num-cell">
-                            <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                step="any"
-                                wire:model.live.debounce.500ms="competencyMarks"
-                                class="sga-comp-marks-input"
-                                placeholder="0-100"
-                                @disabled(!empty($isFormLocked))
-                                style="width:100%;max-width:70px;text-align:center;border:1px solid #ccc;padding:2px 4px;"
-                            >
+                            {{ $domainObtDisplay === null ? '—' : rtrim(rtrim(number_format($domainObtDisplay, 2, '.', ''), '0'), '.') }}
                         </td>
                     </tr>
                     <tr class="sga-total-row">

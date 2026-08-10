@@ -34,6 +34,21 @@ class SkillCategoryForm
                             }
                         };
                     }),
+                TextInput::make('domain_full_marks')
+                    ->label('Domain Knowledge – Full Marks')
+                    ->helperText('Used on Skill Gap forms for this category under Domain Knowledge Proficiency. Leave empty to auto-split 100 across categories on each form.')
+                    ->numeric()
+                    ->minValue(0)
+                    ->maxValue(1000)
+                    ->nullable(),
+                TextInput::make('domain_pass_marks')
+                    ->label('Domain Knowledge – Pass Marks')
+                    ->helperText('Must not exceed full marks. Leave empty to use 60% of full marks.')
+                    ->numeric()
+                    ->minValue(0)
+                    ->maxValue(1000)
+                    ->nullable()
+                    ->lte('domain_full_marks'),
             ]);
     }
 }

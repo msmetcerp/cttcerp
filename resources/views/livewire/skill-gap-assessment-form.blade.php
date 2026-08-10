@@ -509,6 +509,14 @@
     font-weight: bold;
     background: #f5f5f5;
 }
+.sga-wrapper .sga-sum-table .sga-total-row.sga-sum-op td {
+    background: #dbeafe;
+    color: #1a3c8f;
+}
+.sga-wrapper .sga-sum-table .sga-total-row.sga-sum-domain td {
+    background: #dcfce7;
+    color: #166534;
+}
 
 /* ---- OBSERVATIONS TABLE ---- */
 .sga-wrapper .sga-obs-table {
@@ -1588,6 +1596,14 @@
     .sga-wrapper .sga-sum-table .sga-total-row td {
         background: #f5f5f5 !important;
     }
+    .sga-wrapper .sga-sum-table .sga-total-row.sga-sum-op td {
+        background: #dbeafe !important;
+        color: #1a3c8f !important;
+    }
+    .sga-wrapper .sga-sum-table .sga-total-row.sga-sum-domain td {
+        background: #dcfce7 !important;
+        color: #166534 !important;
+    }
     .sga-wrapper .sga-summary,
     .sga-wrapper .sga-bottom-row,
     .sga-wrapper .sga-perf-scale {
@@ -2273,12 +2289,12 @@
                         $overallLevel = $this->getPerformanceLevel();
                         $hasOverallScore = ! ($domainObtDisplay === null && $totalObt === 0);
                     @endphp
-                    <tr class="sga-total-row">
+                    <tr class="sga-total-row sga-sum-op">
                         <td class="sga-num-cell">Operational Competency</td>
                         <td class="sga-num-cell">{{ $totalFull }}</td>
                         <td class="sga-num-cell">{{ $totalObt }}</td>
                     </tr>
-                    <tr class="sga-total-row">
+                    <tr class="sga-total-row sga-sum-domain">
                         <td class="sga-num-cell">Domain Knowledge Proficiency</td>
                         <td class="sga-num-cell">{{ $domainFull }}</td>
                         <td class="sga-num-cell">

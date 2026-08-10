@@ -390,6 +390,8 @@
             font-size: {{ $type['summary'] }}pt;
         }
         .sga-sum-table .total td { font-weight: bold; background: #f5f5f5; font-size: {{ $type['table'] }}pt; text-align: center; }
+        .sga-sum-table .total.sum-op td { background: #dbeafe; color: #1a3c8f; }
+        .sga-sum-table .total.sum-domain td { background: #dcfce7; color: #166534; }
         .sga-obs-table label { font-weight: bold; color: #222; font-size: {{ $type['summary'] }}pt; }
         .sga-obs-table .obs-val {
             font-size: {{ $type['summary'] }}pt;
@@ -702,12 +704,12 @@
                             $overallObt = (float) $totalObtained + (float) ($domainObt ?? 0);
                             $overallPct = $overallFull > 0 ? ($overallObt / $overallFull) * 100 : 0;
                         @endphp
-                        <tr class="total">
+                        <tr class="total sum-op">
                             <td class="sga-num-cell">Operational Competency</td>
                             <td class="sga-num-cell">{{ $totalFull }}</td>
                             <td class="sga-num-cell">{{ $totalObtained }}</td>
                         </tr>
-                        <tr class="total">
+                        <tr class="total sum-domain">
                             <td class="sga-num-cell">Domain Knowledge Proficiency</td>
                             <td class="sga-num-cell">{{ $domainFull }}</td>
                             <td class="sga-num-cell">{{ $domainObt !== null ? rtrim(rtrim((string) $domainObt, '0'), '.') : '—' }}</td>

@@ -1324,6 +1324,41 @@
     font-size: 10px;
     color: #555;
 }
+.sga-wrapper .sga-changes-log-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+.sga-wrapper .sga-changes-log-pager-meta {
+    font-size: 11px;
+    color: #555;
+}
+.sga-wrapper .sga-changes-log-pager-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.sga-wrapper .sga-changes-log-pager button {
+    border: 1px solid #1a3c8f;
+    background: #fff;
+    color: #1a3c8f;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 5px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+.sga-wrapper .sga-changes-log-pager button:hover:not(:disabled) {
+    background: #1a3c8f;
+    color: #fff;
+}
+.sga-wrapper .sga-changes-log-pager button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
 .sga-wrapper.sga-form-locked .sga-form-container input:not([type="hidden"]),
 .sga-wrapper.sga-form-locked .sga-form-container select,
 .sga-wrapper.sga-form-locked .sga-form-container textarea,
@@ -2467,8 +2502,50 @@
         </div>
     </div>
 
-    {{-- Submit Button --}}
+    {{-- Action buttons (above activity log) --}}
+    @if(!empty($groupedCriteria))
+    <div class="sga-submit-bar">
+        @if(empty($isFormLocked))
+            @if($canSaveDraft)
+            <button type="button" wire:click="openReview('draft')" class="sga-btn-draft" wire:loading.attr="disabled" wire:target="openReview">
+                <span wire:loading.remove wire:target="openReview">Save Draft</span>
+                <span wire:loading wire:target="openReview">Loading...</span>
+            </button>
+            @endif
+            @if($canFinalSubmit)
+            <button type="button" wire:click="openReview('submit')" class="sga-btn-save" wire:loading.attr="disabled" wire:target="openReview">
+                <span wire:loading.remove wire:target="openReview">Final Submit</span>
+                <span wire:loading wire:target="openReview">Loading...</span>
+            </button>
+            @endif
+        @endif
+
+        @if($recordId && $canViewPdf)
+        <a href="{{ route('skill-gap-assessments.pdf', ['skillGapAssessment' => $recordId]) }}" target="_blank" class="sga-btn-save sga-allow-when-locked" style="background:#28a745; margin-left:10px; text-decoration:none; display:inline-block;">
+            PRINT / PDF
+        </a>
+        @endif
+        <a href="/admin/skill-gap-assessments" class="sga-back-link sga-allow-when-locked">← Back to list</a>
+    </div>
+    @endif
+
     @if($recordId && !empty($changesLog))
+    @php
+        $changesLogNewestFirst = array_values(array_reverse($changesLog));
+        $changesLogTotal = count($changesLogNewestFirst);
+        $changesLogPerPage = \App\Livewire\SkillGapAssessmentForm::CHANGES_LOG_PER_PAGE;
+        $changesLogTotalPages = max(1, (int) ceil($changesLogTotal / $changesLogPerPage));
+        $changesLogPageSafe = min(max(1, (int) $changesLogPage), $changesLogTotalPages);
+        $changesLogSlice = array_slice(
+            $changesLogNewestFirst,
+            ($changesLogPageSafe - 1) * $changesLogPerPage,
+            $changesLogPerPage
+        );
+        $changesLogFrom = $changesLogTotal === 0
+            ? 0
+            : (($changesLogPageSafe - 1) * $changesLogPerPage) + 1;
+        $changesLogTo = min($changesLogTotal, $changesLogPageSafe * $changesLogPerPage);
+    @endphp
     <div class="sga-changes-log sga-no-print">
         <h4>Activity Log</h4>
         <table class="sga-changes-log-table">
@@ -2481,7 +2558,7 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach(array_reverse($changesLog) as $entry)
+                @foreach($changesLogSlice as $entry)
                 <tr>
                     <td>{{ isset($entry['at']) ? \Carbon\Carbon::parse($entry['at'])->format('d-m-Y H:i') : '—' }}</td>
                     <td>{{ $entry['user_name'] ?? '—' }}</td>
@@ -2512,32 +2589,29 @@
                 @endforeach
             </tbody>
         </table>
-    </div>
-    @endif
 
-    @if(!empty($groupedCriteria))
-    <div class="sga-submit-bar">
-        @if(empty($isFormLocked))
-            @if($canSaveDraft)
-            <button type="button" wire:click="openReview('draft')" class="sga-btn-draft" wire:loading.attr="disabled" wire:target="openReview">
-                <span wire:loading.remove wire:target="openReview">Save Draft</span>
-                <span wire:loading wire:target="openReview">Loading...</span>
-            </button>
-            @endif
-            @if($canFinalSubmit)
-            <button type="button" wire:click="openReview('submit')" class="sga-btn-save" wire:loading.attr="disabled" wire:target="openReview">
-                <span wire:loading.remove wire:target="openReview">Final Submit</span>
-                <span wire:loading wire:target="openReview">Loading...</span>
-            </button>
-            @endif
+        @if($changesLogTotalPages > 1)
+        <div class="sga-changes-log-pager">
+            <div class="sga-changes-log-pager-meta">
+                Showing {{ $changesLogFrom }}–{{ $changesLogTo }} of {{ $changesLogTotal }}
+                &nbsp;·&nbsp; Page {{ $changesLogPageSafe }} of {{ $changesLogTotalPages }}
+            </div>
+            <div class="sga-changes-log-pager-actions">
+                <button
+                    type="button"
+                    wire:click="prevChangesLogPage"
+                    wire:loading.attr="disabled"
+                    @disabled($changesLogPageSafe <= 1)
+                >Previous</button>
+                <button
+                    type="button"
+                    wire:click="nextChangesLogPage"
+                    wire:loading.attr="disabled"
+                    @disabled($changesLogPageSafe >= $changesLogTotalPages)
+                >Next</button>
+            </div>
+        </div>
         @endif
-
-        @if($recordId && $canViewPdf)
-        <a href="{{ route('skill-gap-assessments.pdf', ['skillGapAssessment' => $recordId]) }}" target="_blank" class="sga-btn-save sga-allow-when-locked" style="background:#28a745; margin-left:10px; text-decoration:none; display:inline-block;">
-            PRINT / PDF
-        </a>
-        @endif
-        <a href="/admin/skill-gap-assessments" class="sga-back-link sga-allow-when-locked">← Back to list</a>
     </div>
     @endif
 

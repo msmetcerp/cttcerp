@@ -86,6 +86,11 @@ class SkillGapAssessmentForm extends Component
     public string $competencyEvaluation = 'Competent';
     public ?string $competencyMarks = null;
 
+    /** Activity log page (5 entries per page, newest first). */
+    public int $changesLogPage = 1;
+
+    public const CHANGES_LOG_PER_PAGE = 5;
+
     /**
      * Domain Knowledge marks keyed by category order index (0, 1, 2…).
      * Safer than category-name keys for Livewire binding.
@@ -2214,5 +2219,20 @@ class SkillGapAssessmentForm extends Component
                 ? SkillGapAssessmentChangeLogger::entries($assessment)
                 : [],
         ]);
+    }
+
+    public function nextChangesLogPage(): void
+    {
+        $this->changesLogPage++;
+    }
+
+    public function prevChangesLogPage(): void
+    {
+        $this->changesLogPage = max(1, $this->changesLogPage - 1);
+    }
+
+    public function goToChangesLogPage(int $page): void
+    {
+        $this->changesLogPage = max(1, $page);
     }
 }

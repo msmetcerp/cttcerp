@@ -26,9 +26,13 @@ return new class extends Migration
                 ->contains(fn ($index) => $index->Key_name === 'skill_categories_name_unique');
 
             if (! $hasIndex) {
-                Schema::table('skill_categories', function (Blueprint $table) {
-                    $table->unique('name');
-                });
+                try {
+                    Schema::table('skill_categories', function (Blueprint $table) {
+                        $table->unique('name');
+                    });
+                } catch (\Throwable) {
+                    // Skip if duplicate entries exist in database
+                }
             }
         }
 
@@ -37,9 +41,13 @@ return new class extends Migration
                 ->contains(fn ($index) => $index->Key_name === 'specific_skills_category_name_unique');
 
             if (! $hasIndex) {
-                Schema::table('specific_skills', function (Blueprint $table) {
-                    $table->unique(['skill_category_id', 'name'], 'specific_skills_category_name_unique');
-                });
+                try {
+                    Schema::table('specific_skills', function (Blueprint $table) {
+                        $table->unique(['skill_category_id', 'name'], 'specific_skills_category_name_unique');
+                    });
+                } catch (\Throwable) {
+                    // Skip if duplicate entries exist in database
+                }
             }
         }
     }

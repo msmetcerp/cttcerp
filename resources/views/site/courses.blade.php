@@ -15,8 +15,10 @@
             @foreach($items as $course)
                 <div class="card">
                     <h3>{{ $course->name }}</h3>
-                    <p class="muted">{{ $course->code }} @if($course->duration_days)· {{ $course->duration_days }} days@endif</p>
-                    @if($course->description)<p>{{ $course->description }}</p>@endif
+                    <p class="muted">{{ $course->code }} @if($course->duration_days) · {{ $course->duration_days }} days @endif</p>
+                    @if($course->description)
+                        <p>{{ $course->description }}</p>
+                    @endif
                 </div>
             @endforeach
         </div>

@@ -167,10 +167,6 @@ return new class extends Migration
                     'skill_gap_assessment_id' => $bestAssessment->id,
                     'status' => $bestAssessment->isSubmitted() ? 'completed' : 'released',
                 ]);
-
-                if ($assignment->assessor_id && $bestAssessment->assessor_id != $assignment->assessor_id) {
-                    $bestAssessment->update(['assessor_id' => $assignment->assessor_id]);
-                }
             }
         }
     }

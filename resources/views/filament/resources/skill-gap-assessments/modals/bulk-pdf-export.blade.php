@@ -1,4 +1,258 @@
+<style>
+.sga-modal-wrap {
+    font-family: inherit;
+    color: #1f2937;
+    line-height: 1.5;
+    padding: 4px 0;
+}
+.dark .sga-modal-wrap {
+    color: #f3f4f6;
+}
+.sga-desc-box {
+    padding: 10px 14px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 8px;
+    color: #166534;
+    font-size: 12px;
+    margin-bottom: 18px;
+    line-height: 1.45;
+}
+.dark .sga-desc-box {
+    background: rgba(22, 101, 52, 0.15);
+    border-color: #15803d;
+    color: #86efac;
+}
+.sga-field-group {
+    margin-bottom: 16px;
+}
+.sga-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 5px;
+    color: #374151;
+}
+.dark .sga-label {
+    color: #e5e7eb;
+}
+.sga-select, .sga-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    font-size: 13px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: #111827;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    display: block;
+}
+.dark .sga-select, .dark .sga-input {
+    border-color: #4b5563;
+    background-color: #1f2937;
+    color: #f9fafb;
+}
+.sga-select:focus, .sga-input:focus {
+    border-color: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15);
+}
+.sga-help-text {
+    font-size: 11px;
+    color: #6b7280;
+    margin-top: 4px;
+    line-height: 1.4;
+}
+.dark .sga-help-text {
+    color: #9ca3af;
+}
+.sga-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.sga-tab-btn {
+    flex: 1;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #f9fafb;
+    color: #4b5563;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: center;
+}
+.dark .sga-tab-btn {
+    border-color: #4b5563;
+    background: #1f2937;
+    color: #d1d5db;
+}
+.sga-tab-btn.active {
+    border-color: #059669;
+    background: #ecfdf5;
+    color: #065f46;
+    font-weight: 600;
+}
+.dark .sga-tab-btn.active {
+    border-color: #10b981;
+    background: rgba(16, 185, 129, 0.15);
+    color: #6ee7b7;
+}
+.sga-range-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-top: 8px;
+    box-sizing: border-box;
+}
+.dark .sga-range-grid {
+    background: rgba(30, 41, 59, 0.5);
+    border-color: #334155;
+}
+.sga-count-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    margin-top: 14px;
+    margin-bottom: 18px;
+}
+.dark .sga-count-card {
+    background: #1e293b;
+    border-color: #334155;
+}
+.sga-count-badge {
+    font-size: 13px;
+    font-weight: 700;
+    color: #059669;
+}
+.dark .sga-count-badge {
+    color: #34d399;
+}
+.sga-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    background: #059669;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    transition: background 0.15s ease;
+    text-decoration: none;
+}
+.sga-btn-primary:hover:not(:disabled) {
+    background: #047857;
+}
+.sga-btn-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.sga-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+    background: #f3f4f6;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+    text-decoration: none;
+}
+.dark .sga-btn-secondary {
+    color: #e5e7eb;
+    background: #374151;
+    border-color: #4b5563;
+}
+.sga-btn-secondary:hover {
+    background: #e5e7eb;
+}
+.dark .sga-btn-secondary:hover {
+    background: #4b5563;
+}
+.sga-icon-svg {
+    width: 16px !important;
+    height: 16px !important;
+    min-width: 16px !important;
+    min-height: 16px !important;
+    max-width: 16px !important;
+    max-height: 16px !important;
+    flex-shrink: 0 !important;
+    display: inline-block !important;
+    vertical-align: middle !important;
+}
+.sga-large-icon {
+    width: 44px !important;
+    height: 44px !important;
+    margin: 0 auto;
+    display: block;
+}
+.sga-progress-bar-bg {
+    width: 100%;
+    height: 10px;
+    background: #e2e8f0;
+    border-radius: 9999px;
+    overflow: hidden;
+    margin: 8px 0;
+}
+.dark .sga-progress-bar-bg {
+    background: #334155;
+}
+.sga-progress-bar-fill {
+    height: 100%;
+    background: #10b981;
+    border-radius: 9999px;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.sga-spinner {
+    width: 36px;
+    height: 36px;
+    border: 3px solid rgba(16, 185, 129, 0.2);
+    border-top-color: #10b981;
+    border-radius: 50%;
+    animation: sga-spin 0.8s linear infinite;
+    margin: 0 auto 12px auto;
+}
+@keyframes sga-spin {
+    to { transform: rotate(360deg); }
+}
+.sga-error-box {
+    padding: 10px 14px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    color: #b91c1c;
+    font-size: 12px;
+    margin-top: 10px;
+}
+.dark .sga-error-box {
+    background: rgba(185, 28, 28, 0.15);
+    border-color: #991b1b;
+    color: #fca5a5;
+}
+</style>
+
 <div
+    class="sga-modal-wrap"
     x-data="{
         previewUrl: '{{ route('skill-gap.bulk-pdf.preview-count') }}',
         initUrl: '{{ route('skill-gap.bulk-pdf.init') }}',
@@ -240,24 +494,23 @@
             this.fetchPreviewCount();
         }
     }"
-    class="space-y-6 text-sm"
 >
-    {{-- CONFIGURATION FORM (Shown when not exporting or completed) --}}
-    <div x-show="!isExporting && !isCompleted" class="space-y-5">
-        <p class="text-xs text-gray-500 dark:text-gray-400">
+    {{-- CONFIGURATION FORM (Shown when not exporting and not completed) --}}
+    <div x-show="!isExporting && !isCompleted">
+        <div class="sga-desc-box">
             Export assessments into a single merged PDF with 1 page per assessment. Long datasets are processed safely <strong>step-by-step</strong> so your server will not time out or run out of memory.
-        </p>
+        </div>
 
         @if(empty($fixedRecordIds))
             {{-- Status selector --}}
-            <div>
-                <label class="block text-xs font-semibold text-gray-700 dark:text-gray-200 mb-1">
-                    Include Status <span class="text-red-500">*</span>
+            <div class="sga-field-group">
+                <label class="sga-label">
+                    Include Status <span style="color: #ef4444;">*</span>
                 </label>
                 <select
                     x-model="statusScope"
                     @change="fetchPreviewCount()"
-                    class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                    class="sga-select"
                 >
                     <option value="submitted">Submitted only (Official assessments)</option>
                     <option value="draft">Draft only</option>
@@ -266,14 +519,14 @@
             </div>
 
             {{-- Vendor selector --}}
-            <div>
-                <label class="block text-xs font-semibold text-gray-700 dark:text-gray-200 mb-1">
+            <div class="sga-field-group">
+                <label class="sga-label">
                     Vendor
                 </label>
                 <select
                     x-model="selectedVendorId"
                     @change="fetchPreviewCount()"
-                    class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                    class="sga-select"
                 >
                     <option value="">-- All Vendors --</option>
                     <template x-for="vendor in availableVendors" :key="vendor.id">
@@ -283,97 +536,95 @@
             </div>
 
             {{-- Range / Scope --}}
-            <div>
-                <label class="block text-xs font-semibold text-gray-700 dark:text-gray-200 mb-1">
+            <div class="sga-field-group">
+                <label class="sga-label">
                     Record Range
                 </label>
-                <div class="grid grid-cols-2 gap-2">
+                <div class="sga-tabs">
                     <button
                         type="button"
                         @click="rangeMode = 'all'; fetchPreviewCount()"
-                        :class="rangeMode === 'all' ? 'border-primary-600 bg-primary-50 text-primary-700 dark:bg-primary-950 dark:border-primary-500 dark:text-primary-300 font-semibold' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'"
-                        class="px-3 py-2 text-xs rounded-lg border text-center transition"
+                        :class="rangeMode === 'all' ? 'sga-tab-btn active' : 'sga-tab-btn'"
                     >
                         All Matching Records
                     </button>
                     <button
                         type="button"
                         @click="rangeMode = 'custom'"
-                        :class="rangeMode === 'custom' ? 'border-primary-600 bg-primary-50 text-primary-700 dark:bg-primary-950 dark:border-primary-500 dark:text-primary-300 font-semibold' : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800'"
-                        class="px-3 py-2 text-xs rounded-lg border text-center transition"
+                        :class="rangeMode === 'custom' ? 'sga-tab-btn active' : 'sga-tab-btn'"
                     >
                         Custom Batch Range
                     </button>
                 </div>
 
                 {{-- Custom range inputs --}}
-                <div x-show="rangeMode === 'custom'" class="mt-3 grid grid-cols-2 gap-3 bg-gray-50 dark:bg-gray-800/50 p-3 rounded-lg border border-gray-200 dark:border-gray-700">
+                <div x-show="rangeMode === 'custom'" class="sga-range-grid">
                     <div>
-                        <label class="block text-[11px] text-gray-500 dark:text-gray-400 mb-1">From record #</label>
+                        <label class="sga-label" style="font-size: 11px; margin-bottom: 3px;">From record #</label>
                         <input
                             type="number"
                             min="1"
                             x-model.number="rangeFrom"
-                            class="w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-800 text-xs shadow-sm focus:ring-primary-500"
+                            class="sga-input"
                         >
                     </div>
                     <div>
-                        <label class="block text-[11px] text-gray-500 dark:text-gray-400 mb-1">To record #</label>
+                        <label class="sga-label" style="font-size: 11px; margin-bottom: 3px;">To record #</label>
                         <input
                             type="number"
                             min="1"
                             x-model.number="rangeTo"
-                            class="w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-800 text-xs shadow-sm focus:ring-primary-500"
+                            class="sga-input"
                         >
                     </div>
                 </div>
             </div>
         @else
-            <div class="p-3 bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-800 rounded-lg text-primary-800 dark:text-primary-200 text-xs">
+            <div class="sga-desc-box" style="background: #eff6ff; border-color: #bfdbfe; color: #1e40af;">
                 Exporting <strong>{{ count($fixedRecordIds) }}</strong> selected assessments from the table.
             </div>
         @endif
 
         {{-- Step size / Processing speed --}}
-        <div>
-            <label class="block text-xs font-semibold text-gray-700 dark:text-gray-200 mb-1">
+        <div class="sga-field-group">
+            <label class="sga-label">
                 Processing Speed (Step Size)
             </label>
             <select
                 x-model.number="chunkSize"
-                class="w-full rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 text-sm shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                class="sga-select"
             >
                 <option value="5">5 reports per step (Recommended — smooth progress &amp; fast)</option>
                 <option value="1">1 report per step (One by one — minimum server load)</option>
                 <option value="10">10 reports per step (Faster on fast servers)</option>
             </select>
-            <p class="text-[11px] text-gray-400 dark:text-gray-500 mt-1">
+            <div class="sga-help-text">
                 Each step renders in 1–2 seconds and frees RAM, preventing any 503 gateway timeouts.
-            </p>
+            </div>
         </div>
 
         {{-- Matching Count Preview Badge --}}
-        <div class="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-            <span class="text-xs text-gray-600 dark:text-gray-300">Matching assessments:</span>
-            <div class="flex items-center space-x-2">
-                <span x-show="loadingCount" class="animate-spin text-primary-600 font-bold">●</span>
-                <span x-show="!loadingCount" class="font-bold text-sm text-primary-700 dark:text-primary-400" x-text="previewTotalText"></span>
+        <div class="sga-count-card">
+            <span style="font-size: 12px; color: #4b5563;">Matching assessments:</span>
+            <div style="display: flex; align-items: center; gap: 6px;">
+                <span x-show="loadingCount" style="color: #059669; font-size: 14px;">●</span>
+                <span x-show="!loadingCount" class="sga-count-badge" x-text="previewTotalText"></span>
             </div>
         </div>
 
         {{-- Error message if any --}}
-        <div x-show="errorMessage" class="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 rounded-lg text-xs" x-text="errorMessage"></div>
+        <div x-show="errorMessage" class="sga-error-box" x-text="errorMessage"></div>
 
-        {{-- Start button --}}
-        <div class="pt-2 flex justify-end gap-3">
+        {{-- Action buttons --}}
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 10px;">
             <button
                 type="button"
                 @click="startExport()"
                 :disabled="loadingCount || totalAvailableCount === 0"
-                class="inline-flex items-center justify-center px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-sm transition focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2"
+                class="sga-btn-primary"
             >
-                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                <svg class="sga-icon-svg" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="stroke-width: 2.5;">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
                 </svg>
                 <span x-text="totalAvailableCount > 0 ? 'Start Step-by-Step Export (' + exportRecordCount + ' reports)' : 'No Records to Export'"></span>
             </button>
@@ -381,42 +632,31 @@
     </div>
 
     {{-- PROGRESS SCREEN (Shown during export) --}}
-    <div x-show="isExporting" class="py-6 space-y-6">
-        <div class="text-center space-y-2">
-            <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary-100 dark:bg-primary-900 text-primary-600 dark:text-primary-300">
-                <svg class="w-6 h-6 animate-spin" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                </svg>
-            </div>
-            <h3 class="text-base font-bold text-gray-900 dark:text-gray-100">Generating Skill Gap Reports</h3>
-            <p class="text-xs text-gray-500 dark:text-gray-400" x-text="statusText"></p>
-        </div>
+    <div x-show="isExporting" style="padding: 24px 0; text-align: center;">
+        <div class="sga-spinner"></div>
+        <h3 style="font-size: 16px; font-weight: 700; margin: 0 0 4px 0;">Generating Skill Gap Reports</h3>
+        <p style="font-size: 12px; color: #6b7280; margin: 0 0 20px 0;" x-text="statusText"></p>
 
         {{-- Progress Bar --}}
-        <div class="space-y-2">
-            <div class="flex justify-between text-xs font-semibold">
-                <span class="text-gray-700 dark:text-gray-300" x-text="'Step ' + (currentChunkIndex + 1) + ' of ' + totalChunks"></span>
-                <span class="text-emerald-600 dark:text-emerald-400" x-text="percent + '%'"></span>
+        <div style="max-width: 440px; margin: 0 auto; text-align: left;">
+            <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 4px;">
+                <span style="color: #374151;" x-text="'Step ' + (currentChunkIndex + 1) + ' of ' + totalChunks"></span>
+                <span style="color: #059669;" x-text="percent + '%'"></span>
             </div>
-            <div class="w-full h-3.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden p-0.5">
-                <div
-                    class="h-full bg-emerald-500 rounded-full transition-all duration-300 ease-out"
-                    :style="'width: ' + percent + '%'"
-                ></div>
+            <div class="sga-progress-bar-bg">
+                <div class="sga-progress-bar-fill" :style="'width: ' + percent + '%'"></div>
             </div>
-            <div class="flex justify-between text-[11px] text-gray-400">
+            <div style="display: flex; justify-content: space-between; font-size: 11px; color: #9ca3af; margin-top: 4px;">
                 <span x-text="processedCount + ' of ' + totalToProcess + ' reports created'"></span>
                 <span x-text="percent >= 100 ? 'Merging pages...' : 'Processing in small chunks'"></span>
             </div>
         </div>
 
-        {{-- Cancel button --}}
-        <div class="pt-4 flex justify-center">
+        <div style="margin-top: 24px;">
             <button
                 type="button"
                 @click="cancelExport()"
-                class="px-3 py-1.5 text-xs text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 hover:underline"
+                style="background: none; border: none; font-size: 12px; color: #6b7280; cursor: pointer; text-decoration: underline;"
             >
                 Cancel Export
             </button>
@@ -424,35 +664,33 @@
     </div>
 
     {{-- COMPLETION SCREEN --}}
-    <div x-show="isCompleted" class="py-6 space-y-6 text-center">
-        <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-600 dark:text-emerald-300">
-            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+    <div x-show="isCompleted" style="padding: 24px 0; text-align: center;">
+        <div style="width: 48px; height: 48px; border-radius: 50%; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px auto;">
+            <svg class="sga-icon-svg" style="width: 26px !important; height: 26px !important;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
             </svg>
         </div>
 
-        <div class="space-y-1">
-            <h3 class="text-base font-bold text-gray-900 dark:text-gray-100">Export Completed Successfully!</h3>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-                Generated <strong x-text="totalToProcess"></strong> assessment reports into a single combined PDF document (<span x-text="finalPageCount"></span> pages).
-            </p>
-        </div>
+        <h3 style="font-size: 16px; font-weight: 700; margin: 0 0 6px 0;">Export Completed Successfully!</h3>
+        <p style="font-size: 12px; color: #6b7280; margin: 0 0 20px 0;">
+            Generated <strong x-text="totalToProcess"></strong> assessment reports into a single combined PDF (<span x-text="finalPageCount"></span> pages).
+        </p>
 
-        <div class="pt-2 flex flex-col sm:flex-row justify-center gap-3">
+        <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
             <a
                 :href="downloadUrl"
                 target="_blank"
-                class="inline-flex items-center justify-center px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                class="sga-btn-primary"
             >
-                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                <svg class="sga-icon-svg" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="stroke-width: 2.5;">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
                 </svg>
                 Download Combined PDF
             </a>
             <button
                 type="button"
                 @click="resetComponent()"
-                class="inline-flex items-center justify-center px-4 py-2.5 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-semibold rounded-lg transition"
+                class="sga-btn-secondary"
             >
                 Start Another Export
             </button>

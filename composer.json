@@ -17,6 +17,8 @@
         "laravel/telescope": "*",
         "laravel/tinker": "^3.0",
         "maatwebsite/excel": "*",
+        "setasign/fpdf": "*",
+        "setasign/fpdi": "*",
         "simplesoftwareio/simple-qrcode": "*",
         "spatie/laravel-activitylog": "*",
         "spatie/laravel-backup": "*",

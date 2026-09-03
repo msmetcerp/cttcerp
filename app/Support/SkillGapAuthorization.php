@@ -393,6 +393,15 @@ class SkillGapAuthorization
                 ->exists();
         }
 
+        if (
+            VendorSkillGapAssignment::query()
+                ->where('assessor_id', $user->id)
+                ->where('skill_gap_assessment_id', $assessment->id)
+                ->exists()
+        ) {
+            return true;
+        }
+
         return (int) $assessment->assessor_id === (int) $user->id;
     }
 

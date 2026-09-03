@@ -77,7 +77,12 @@ class SkillGapAssessmentResource extends Resource
             SkillGapAuthorization::canAssess($user)
             || SkillGapAuthorization::hasAssignedAssessments($user)
         ) {
-            return $query->where('assessor_id', $user->id);
+            return $query->where(function (Builder $q) use ($user) {
+                $q->where('assessor_id', $user->id)
+                    ->orWhereHas('vendorSkillGapAssignment', function (Builder $aq) use ($user) {
+                        $aq->where('assessor_id', $user->id);
+                    });
+            });
         }
 
         return $query->whereRaw('0 = 1');

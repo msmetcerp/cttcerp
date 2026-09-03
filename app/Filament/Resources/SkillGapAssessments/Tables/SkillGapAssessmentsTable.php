@@ -6,6 +6,8 @@ use App\Models\SkillGapAssessment;
 use App\Models\Vendor;
 use App\Support\SkillGapAuthorization;
 use Illuminate\Database\Eloquent\Builder;
+use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -177,9 +179,25 @@ class SkillGapAssessmentsTable
                     ->visible(fn (SkillGapAssessment $record): bool => $record->isSubmitted()
                         && !SkillGapAuthorization::isSuperAdmin(auth()->user()))
                     ->url(fn (SkillGapAssessment $record): string => \App\Filament\Resources\SkillGapAssessments\SkillGapAssessmentResource::getUrl('edit', ['record' => $record])),
+                Action::make('pdf')
+                    ->label('PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->url(fn (SkillGapAssessment $record): string => route('skill-gap-assessments.pdf', ['skillGapAssessment' => $record]))
+                    ->openUrlInNewTab(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('exportSelectedPdf')
+                        ->label('Bulk Export PDF (Selected)')
+                        ->icon('heroicon-o-document-duplicate')
+                        ->color('success')
+                        ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                            $filename = 'skill-gap-assessments-selected-'.now()->format('Y-m-d_His').'.pdf';
+
+                            return \App\Support\SkillGapBulkPdfExporter::downloadCombinedPdf($records, $filename);
+                        })
+                        ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make()
                         ->visible(fn () => SkillGapAuthorization::canDeleteAssessment(auth()->user())),
                 ]),

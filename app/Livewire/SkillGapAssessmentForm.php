@@ -491,6 +491,37 @@ class SkillGapAssessmentForm extends Component
 
     protected function loadAssessmentCriteria(SkillGapAssessment $assessment): void
     {
+        if ($assessment->criteria->isEmpty() && $assessment->vendor_employee_id) {
+            $donor = SkillGapAssessment::where('vendor_employee_id', $assessment->vendor_employee_id)
+                ->where('id', '!=', $assessment->id)
+                ->has('criteria')
+                ->latest('updated_at')
+                ->first();
+
+            if ($donor && $donor->criteria->isNotEmpty()) {
+                foreach ($donor->criteria as $criterion) {
+                    SkillGapAssessmentCriteria::firstOrCreate([
+                        'skill_gap_assessment_id' => $assessment->id,
+                        'assessment_criteria_id' => $criterion->assessment_criteria_id,
+                    ], [
+                        'marks_secured' => $criterion->marks_secured,
+                    ]);
+                }
+
+                if ($assessment->domain_marks_by_category === null && $donor->domain_marks_by_category !== null) {
+                    $assessment->update([
+                        'domain_marks_by_category' => $donor->domain_marks_by_category,
+                        'competency_marks' => $donor->competency_marks,
+                        'overall_competency' => $donor->overall_competency,
+                        'competency_evaluation' => $donor->competency_evaluation,
+                    ]);
+                }
+
+                $assessment->refresh();
+                $assessment->load('criteria');
+            }
+        }
+
         $jobRoleId = $assessment->job_role_id
             ?? $this->inferJobRoleIdFromCriteria($assessment)
             ?? $this->employee?->job_role_id;

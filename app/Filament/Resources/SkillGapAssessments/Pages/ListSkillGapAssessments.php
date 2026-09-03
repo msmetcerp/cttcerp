@@ -325,99 +325,25 @@ class ListSkillGapAssessments extends ListRecords
             ->label('Bulk Export PDF')
             ->icon('heroicon-o-document-duplicate')
             ->modalHeading('Bulk Export Skill Gap Analysis Reports (PDF)')
-            ->modalDescription('Download all matching skill gap assessment reports combined into a single PDF document. Choose status (Submitted, Draft, or All) and optional vendor filters.')
-            ->modalSubmitActionLabel('Download Combined PDF')
-            ->schema([
-                Select::make('status_scope')
-                    ->label('Include Status')
-                    ->options([
-                        'submitted' => 'Submitted only',
-                        'draft' => 'Draft only',
-                        'all' => 'All (Submitted & Draft)',
-                    ])
-                    ->default('submitted')
-                    ->required()
-                    ->native(false),
-                Select::make('vendor_ids')
-                    ->label('Vendor(s)')
-                    ->helperText('Leave empty to export for your current page scope. Select one or more to filter.')
-                    ->options(fn (): array => Vendor::query()
-                        ->when(
-                            ! SkillGapAuthorization::isSuperAdmin(auth()->user()),
-                            fn (Builder $q) => $q->whereIn('id', $this->availableVendorIdsForCurrentUser())
-                        )
-                        ->orderBy('name')
-                        ->pluck('name', 'id')
-                        ->all())
-                    ->multiple()
-                    ->searchable()
-                    ->preload()
-                    ->default(fn (): array => $this->queueVendorIds)
-                    ->native(false),
-            ])
-            ->action(function (array $data) {
-                $scope = $data['status_scope'] ?? 'submitted';
-                $vendorIds = collect($data['vendor_ids'] ?? [])
-                    ->filter(fn ($id) => filled($id) && is_numeric($id))
-                    ->map(fn ($id) => (int) $id)
-                    ->unique()
-                    ->values()
-                    ->all();
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close')
+            ->modalWidth('xl')
+            ->modalContent(function () {
+                $user = auth()->user();
+                $isSuperAdmin = SkillGapAuthorization::isSuperAdmin($user);
 
-                if ($vendorIds === [] && $this->queueVendorIds !== []) {
-                    $vendorIds = $this->queueVendorIds;
+                $vendorsQuery = Vendor::query()->orderBy('name');
+                if (!$isSuperAdmin) {
+                    $vendorsQuery->whereIn('id', $this->availableVendorIdsForCurrentUser());
                 }
 
-                $query = SkillGapAssessmentResource::getEloquentQuery()
-                    ->with([
-                        'vendorEmployee.vendor',
-                        'vendorEmployee.jobRole',
-                        'criteria.assessmentCriteria.specificSkill.skillCategory',
-                        'assessor',
-                        'jobRole',
-                    ]);
+                $availableVendors = $vendorsQuery->get(['id', 'name'])->toArray();
 
-                if ($scope === 'submitted') {
-                    $query->where('status', SkillGapAssessment::STATUS_SUBMITTED);
-                } elseif ($scope === 'draft') {
-                    $query->where('status', SkillGapAssessment::STATUS_DRAFT);
-                }
-
-                if ($vendorIds !== []) {
-                    $query->whereHas(
-                        'vendorEmployee',
-                        fn (Builder $employeeQuery): Builder => $employeeQuery->whereIn('vendor_id', $vendorIds)
-                    );
-                }
-
-                $assessments = $query
-                    ->orderByDesc('assessment_date')
-                    ->orderBy('id')
-                    ->get();
-
-                if ($assessments->isEmpty()) {
-                    Notification::make()
-                        ->title('No assessments found')
-                        ->body('No skill gap assessments matched the selected criteria.')
-                        ->warning()
-                        ->send();
-
-                    return null;
-                }
-
-                $suffix = match ($scope) {
-                    'submitted' => 'submitted',
-                    'draft' => 'draft',
-                    default => 'all',
-                };
-
-                $vendorSuffix = $vendorIds === []
-                    ? 'all-vendors'
-                    : 'vendors-'.implode('-', $vendorIds);
-
-                $filename = "skill-gap-reports-{$suffix}-{$vendorSuffix}-".now()->format('Y-m-d_His').'.pdf';
-
-                return \App\Support\SkillGapBulkPdfExporter::downloadCombinedPdf($assessments, $filename);
+                return view('filament.resources.skill-gap-assessments.modals.bulk-pdf-export', [
+                    'queueVendorIds' => $this->queueVendorIds,
+                    'availableVendors' => $availableVendors,
+                    'fixedRecordIds' => [],
+                ]);
             });
     }
 

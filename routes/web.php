@@ -44,6 +44,16 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::get('/skill-gap/create', \App\Livewire\SkillGapAssessmentForm::class)->name('skill-gap.create');
     Route::get('/skill-gap-assessments/{skillGapAssessment}/pdf', [SkillGapAssessmentController::class, 'pdf'])
         ->name('skill-gap-assessments.pdf');
+    // Bulk PDF step-wise export routes
+    Route::prefix('skill-gap-assessments/bulk-pdf')->name('skill-gap.bulk-pdf.')->group(function () {
+        Route::post('/preview-count', [\App\Http\Controllers\SkillGapBulkPdfExportController::class, 'previewCount'])->name('preview-count');
+        Route::post('/init', [\App\Http\Controllers\SkillGapBulkPdfExportController::class, 'init'])->name('init');
+        Route::post('/step', [\App\Http\Controllers\SkillGapBulkPdfExportController::class, 'step'])->name('step');
+        Route::post('/finalize', [\App\Http\Controllers\SkillGapBulkPdfExportController::class, 'finalize'])->name('finalize');
+        Route::get('/download', [\App\Http\Controllers\SkillGapBulkPdfExportController::class, 'download'])->name('download');
+        Route::post('/cancel', [\App\Http\Controllers\SkillGapBulkPdfExportController::class, 'cancel'])->name('cancel');
+    });
+
     Route::prefix('skill-gap-assessments/lookup')->name('skill-gap.lookup.')->group(function () {
         Route::get('/vendors', [SkillGapAssessmentLookupController::class, 'vendors'])->name('vendors');
         Route::get('/employees', [SkillGapAssessmentLookupController::class, 'employees'])->name('employees');

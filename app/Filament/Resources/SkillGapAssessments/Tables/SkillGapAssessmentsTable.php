@@ -192,11 +192,15 @@ class SkillGapAssessmentsTable
                         ->label('Bulk Export PDF (Selected)')
                         ->icon('heroicon-o-document-duplicate')
                         ->color('success')
-                        ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
-                            $filename = 'skill-gap-assessments-selected-'.now()->format('Y-m-d_His').'.pdf';
-
-                            return \App\Support\SkillGapBulkPdfExporter::downloadCombinedPdf($records, $filename);
-                        })
+                        ->modalHeading('Export Selected Skill Gap Reports (PDF)')
+                        ->modalSubmitAction(false)
+                        ->modalCancelActionLabel('Close')
+                        ->modalWidth('xl')
+                        ->modalContent(fn (\Illuminate\Database\Eloquent\Collection $records) => view('filament.resources.skill-gap-assessments.modals.bulk-pdf-export', [
+                            'queueVendorIds' => [],
+                            'availableVendors' => [],
+                            'fixedRecordIds' => $records->pluck('id')->all(),
+                        ]))
                         ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make()
                         ->visible(fn () => SkillGapAuthorization::canDeleteAssessment(auth()->user())),

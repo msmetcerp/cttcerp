@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Filament\Resources\CmsTeamMembers;
+
+use App\Filament\Resources\CmsTeamMembers\Pages\ListCmsTeamMembers;
+use App\Models\CmsTeamMember;
+use BackedEnum;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+
+class CmsTeamMemberResource extends Resource
+{
+    protected static ?string $model = CmsTeamMember::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Website CMS';
+
+    protected static ?int $navigationSort = 6;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $navigationLabel = 'Team CTTC';
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            TextInput::make('name')->required(),
+            TextInput::make('designation'),
+            TextInput::make('phone'),
+            TextInput::make('email')->email(),
+            TextInput::make('address')->columnSpanFull(),
+            FileUpload::make('photo_path')->image()->disk('public')->directory('cms/team')->visibility('public')->columnSpanFull(),
+            Toggle::make('is_active')->default(true),
+            TextInput::make('sort')->numeric()->default(0),
+        ])->columns(2);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->columns([
+                ImageColumn::make('photo_path')->disk('public')->circular(),
+                TextColumn::make('name')->searchable(),
+                TextColumn::make('designation'),
+                TextColumn::make('phone'),
+                IconColumn::make('is_active')->boolean(),
+            ])
+            ->defaultSort('sort')
+            ->reorderable('sort')
+            ->headerActions([CreateAction::make()])
+            ->recordActions([EditAction::make(), DeleteAction::make()])
+            ->toolbarActions([BulkActionGroup::make([DeleteBulkAction::make()])]);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => ListCmsTeamMembers::route('/')];
+    }
+}

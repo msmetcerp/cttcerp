@@ -3,13 +3,26 @@
 use App\Http\Controllers\PublicAnnouncementController;
 use App\Http\Controllers\PublicFormController;
 use App\Http\Controllers\PublicMediaController;
+use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SkillGapAssessmentController;
 use App\Http\Controllers\SkillGapAssessmentLookupController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', [SiteController::class, 'home'])->name('site.home');
+Route::get('/page/{slug}', [SiteController::class, 'page'])->name('site.page');
+Route::get('/advertisements', fn () => redirect()->route('site.notices', 'advertisement'))->name('site.advertisements');
+Route::get('/tenders', fn () => redirect()->route('site.notices', 'tender'))->name('site.tenders');
+Route::get('/news', fn () => redirect()->route('site.notices', 'news'))->name('site.news');
+Route::get('/notices/{type}', [SiteController::class, 'notices'])->name('site.notices');
+Route::get('/notice/{slug}', [SiteController::class, 'notice'])->name('site.notice');
+Route::get('/downloads', [SiteController::class, 'downloads'])->name('site.downloads');
+Route::get('/team', [SiteController::class, 'team'])->name('site.team');
+Route::get('/contact', [SiteController::class, 'contact'])->name('site.contact');
+Route::post('/contact', [SiteController::class, 'contactSubmit'])->name('site.contact.submit');
+Route::get('/courses', [SiteController::class, 'courses'])->name('site.courses');
+Route::get('/gallery', [SiteController::class, 'gallery'])->name('site.gallery');
+Route::get('/gallery/{slug}', [SiteController::class, 'galleryShow'])->name('site.gallery.show');
+Route::get('/search', [SiteController::class, 'search'])->name('site.search');
 
 Route::get('/media/{path}', [PublicMediaController::class, 'show'])
     ->where('path', '.*')

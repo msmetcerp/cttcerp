@@ -93,6 +93,25 @@ class VendorEmployeeMerger
                 $stats['losers_removed']++;
             }
 
+            // 5. Ensure assessments on keeper are linked to matching assignments.
+            $unlinkedKeeperAssignments = VendorSkillGapAssignment::where('vendor_employee_id', $keeper->id)
+                ->whereNull('skill_gap_assessment_id')
+                ->get();
+
+            foreach ($unlinkedKeeperAssignments as $assignment) {
+                $matchingAssessment = SkillGapAssessment::where('vendor_employee_id', $keeper->id)
+                    ->where('assessor_id', $assignment->assessor_id)
+                    ->latest('updated_at')
+                    ->first();
+
+                if ($matchingAssessment) {
+                    $assignment->update([
+                        'skill_gap_assessment_id' => $matchingAssessment->id,
+                        'status' => $matchingAssessment->isSubmitted() ? 'completed' : 'released',
+                    ]);
+                }
+            }
+
             $keeper->save();
         });
 

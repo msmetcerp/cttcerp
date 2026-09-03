@@ -60,6 +60,25 @@ class CreateSkillGapAssessment extends Page
             return;
         }
 
+        $existingAssessment = SkillGapAssessment::query()
+            ->where('vendor_employee_id', $assignment->vendor_employee_id)
+            ->where('assessor_id', $assignment->assessor_id)
+            ->latest('updated_at')
+            ->first();
+
+        if ($existingAssessment) {
+            $assignment->update([
+                'skill_gap_assessment_id' => $existingAssessment->id,
+                'status' => $existingAssessment->isSubmitted() ? 'completed' : 'released',
+            ]);
+
+            $this->redirect(
+                SkillGapAssessmentResource::getUrl('edit', ['record' => $existingAssessment->id])
+            );
+
+            return;
+        }
+
         $this->employeeName = $assignment->vendorEmployee?->name;
 
         if ($this->forceNew) {

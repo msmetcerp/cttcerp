@@ -194,6 +194,21 @@ class SkillGapAssessmentForm extends Component
                 return redirect()->to('/admin/skill-gap-assessments/' . $assignment->skill_gap_assessment_id . '/edit');
             }
 
+            $existingAssessment = SkillGapAssessment::query()
+                ->where('vendor_employee_id', $assignment->vendor_employee_id)
+                ->where('assessor_id', $assignment->assessor_id)
+                ->latest('updated_at')
+                ->first();
+
+            if ($existingAssessment) {
+                $assignment->update([
+                    'skill_gap_assessment_id' => $existingAssessment->id,
+                    'status' => $existingAssessment->isSubmitted() ? 'completed' : 'released',
+                ]);
+
+                return redirect()->to('/admin/skill-gap-assessments/' . $existingAssessment->id . '/edit');
+            }
+
             $this->authorize('create', SkillGapAssessment::class);
             $this->assignmentLocked = true;
             $this->vendorId = $assignment->vendor_id;
@@ -230,6 +245,24 @@ class SkillGapAssessmentForm extends Component
             $linkedAssignment = VendorSkillGapAssignment::query()
                 ->where('skill_gap_assessment_id', $assessment->id)
                 ->first();
+
+            if (!$linkedAssignment && $assessment->vendor_employee_id) {
+                $linkedAssignment = VendorSkillGapAssignment::query()
+                    ->where('vendor_employee_id', $assessment->vendor_employee_id)
+                    ->when($assessment->assessor_id, fn ($q) => $q->where('assessor_id', $assessment->assessor_id))
+                    ->where(function ($q) use ($assessment) {
+                        $q->whereNull('skill_gap_assessment_id')
+                            ->orWhere('skill_gap_assessment_id', $assessment->id);
+                    })
+                    ->first();
+
+                if ($linkedAssignment && $linkedAssignment->skill_gap_assessment_id === null) {
+                    $linkedAssignment->update([
+                        'skill_gap_assessment_id' => $assessment->id,
+                        'status' => $assessment->isSubmitted() ? 'completed' : 'released',
+                    ]);
+                }
+            }
 
             if ($linkedAssignment) {
                 $this->assignmentId = $linkedAssignment->id;
@@ -2160,16 +2193,17 @@ class SkillGapAssessmentForm extends Component
         if ($this->assignmentId) {
             $assignmentQuery->where('id', $this->assignmentId);
         } else {
+            $assessorId = $assessment->assessor_id ?: auth()->id();
             $assignmentQuery
                 ->where('vendor_employee_id', $assessment->vendor_employee_id)
-                ->where('assessor_id', auth()->id())
+                ->when($assessorId, fn ($query) => $query->where('assessor_id', $assessorId))
                 ->where(function ($query) use ($assessment) {
                     $query->whereNull('skill_gap_assessment_id')
                         ->orWhere('skill_gap_assessment_id', $assessment->id);
                 });
         }
 
-        if (!SkillGapAuthorization::isSuperAdmin(auth()->user())) {
+        if (!SkillGapAuthorization::isSuperAdmin(auth()->user()) && !$this->assignmentId) {
             $assignmentQuery->where('assessor_id', auth()->id());
         }
 

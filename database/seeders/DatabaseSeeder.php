@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             DepartmentAndDesignationSeeder::class,
             RoomSeeder::class,
             UserAndEmployeeSeeder::class,
+            CmsWebsiteSeeder::class,
         ]);
     }
 }

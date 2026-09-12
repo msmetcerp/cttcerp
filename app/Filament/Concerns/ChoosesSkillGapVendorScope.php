@@ -112,7 +112,8 @@ trait ChoosesSkillGapVendorScope
                     $this->queueVendorIds = [];
                     $this->queueVendorId = null;
                     session()->forget('sga.active_vendor_id');
-                    session()->forget('sga.active_vendor_ids');
+                    session(['sga.active_vendor_ids' => []]);
+                    session(['sga.scope_confirmed' => true]);
                 } else {
                     $ids = $selected
                         ->filter(fn (string $v) => ctype_digit($v) || is_numeric($v))
@@ -130,6 +131,7 @@ trait ChoosesSkillGapVendorScope
                     $this->queueVendorIds = $ids;
                     $this->queueVendorId = count($ids) === 1 ? $ids[0] : null;
                     session(['sga.active_vendor_ids' => $ids]);
+                    session(['sga.scope_confirmed' => true]);
                     if (count($ids) === 1) {
                         session(['sga.active_vendor_id' => $ids[0]]);
                     } else {
@@ -357,6 +359,78 @@ trait ChoosesSkillGapVendorScope
     }
 
     /**
+     * Restore previous vendor selection from session, URL query, or auto-select if single vendor.
+     * Only opens modal if multiple vendors exist and no prior selection is found.
+     */
+    protected function restoreOrInitializeVendorScope(): void
+    {
+        $user = Auth::user();
+        if (! $user) {
+            return;
+        }
+
+        $available = $this->availableVendorIdsForCurrentUser();
+
+        // 1. If URL specifies vendor_id, prioritize it
+        $reqVendorId = request()->query('vendor_id');
+        if ($reqVendorId && in_array((int) $reqVendorId, $available, true)) {
+            $singleId = (int) $reqVendorId;
+            $this->queueVendorIds = [$singleId];
+            $this->queueVendorId = $singleId;
+            $this->vendorScopeConfirmed = true;
+            session([
+                'sga.active_vendor_ids' => [$singleId],
+                'sga.active_vendor_id' => $singleId,
+                'sga.scope_confirmed' => true,
+            ]);
+            return;
+        }
+
+        // 2. If user only has access to exactly one vendor, auto-select it immediately without popup
+        if (count($available) === 1) {
+            $singleId = $available[0];
+            $this->queueVendorIds = [$singleId];
+            $this->queueVendorId = $singleId;
+            $this->vendorScopeConfirmed = true;
+            session([
+                'sga.active_vendor_ids' => [$singleId],
+                'sga.active_vendor_id' => $singleId,
+                'sga.scope_confirmed' => true,
+            ]);
+            return;
+        }
+
+        // 3. Check if session already has confirmed vendor scope
+        if (session('sga.scope_confirmed', false)) {
+            $storedIds = session('sga.active_vendor_ids');
+
+            // Empty array in session means 'All vendors' was selected
+            if (is_array($storedIds) && empty($storedIds)) {
+                $this->queueVendorIds = [];
+                $this->queueVendorId = null;
+                $this->vendorScopeConfirmed = true;
+                return;
+            }
+
+            if (is_array($storedIds) && !empty($storedIds)) {
+                $valid = array_values(array_intersect($storedIds, $available));
+                if ($valid !== []) {
+                    $this->queueVendorIds = $valid;
+                    $this->queueVendorId = count($valid) === 1 ? $valid[0] : null;
+                    $this->vendorScopeConfirmed = true;
+                    return;
+                }
+            }
+        }
+
+        // 4. First time visiting with multiple vendors: require selection and open modal
+        $this->vendorScopeConfirmed = false;
+        $this->queueVendorIds = [];
+        $this->queueVendorId = null;
+        $this->openVendorScopeModalOnMount();
+    }
+
+    /**
      * Reset scope selection (page mount helper).
      */
     protected function resetVendorScopeSelection(): void
@@ -364,5 +438,8 @@ trait ChoosesSkillGapVendorScope
         $this->vendorScopeConfirmed = false;
         $this->queueVendorIds = [];
         $this->queueVendorId = null;
+        session()->forget('sga.scope_confirmed');
+        session()->forget('sga.active_vendor_ids');
+        session()->forget('sga.active_vendor_id');
     }
 }

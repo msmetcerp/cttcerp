@@ -13,6 +13,8 @@ use Filament\Widgets\TableWidget;
 
 class AssessorPendingStudents extends TableWidget
 {
+    protected static bool $isDiscovered = false;
+
     protected static ?int $sort = -9;
 
     protected int|string|array $columnSpan = 'full';
@@ -21,17 +23,7 @@ class AssessorPendingStudents extends TableWidget
 
     public static function canView(): bool
     {
-        $user = auth()->user();
-
-        if (!$user || SkillGapAuthorization::isSuperAdmin($user)) {
-            return false;
-        }
-
-        return VendorSkillGapAssignment::query()
-            ->where('assessor_id', $user->id)
-            ->where('status', 'released')
-            ->whereNull('skill_gap_assessment_id')
-            ->exists();
+        return false;
     }
 
     public function table(Table $table): Table

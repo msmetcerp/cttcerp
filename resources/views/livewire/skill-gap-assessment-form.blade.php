@@ -2207,7 +2207,7 @@
                             max="{{ $row['max_marks'] }}"
                             step="1"
                             wire:key="sga-marks-input-{{ $row['row_index'] }}"
-                            wire:model.live.debounce.250ms="marksSecured.{{ $row['row_index'] }}"
+                            wire:model.blur="marksSecured.{{ $row['row_index'] }}"
                             placeholder="0"
                             title="Enter 0 to {{ $row['max_marks'] }} marks"
                             @disabled(!empty($isFormLocked))
@@ -2373,7 +2373,7 @@
                             </div>
                         </td>
                         <td>
-                            <textarea wire:model.live="areaOfImprovement" class="sga-obs-textarea" rows="3" placeholder="Enter area..."></textarea>
+                            <textarea wire:model.blur="areaOfImprovement" class="sga-obs-textarea" rows="3" placeholder="Enter area..."></textarea>
                         </td>
                     </tr>
                     <tr>

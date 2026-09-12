@@ -18,7 +18,9 @@ Route::get('/notice/{slug}', [SiteController::class, 'notice'])->name('site.noti
 Route::get('/downloads', [SiteController::class, 'downloads'])->name('site.downloads');
 Route::get('/team', [SiteController::class, 'team'])->name('site.team');
 Route::get('/contact', [SiteController::class, 'contact'])->name('site.contact');
-Route::post('/contact', [SiteController::class, 'contactSubmit'])->name('site.contact.submit');
+Route::post('/contact', [SiteController::class, 'contactSubmit'])
+    ->middleware('throttle:10,1')
+    ->name('site.contact.submit');
 Route::get('/courses', [SiteController::class, 'courses'])->name('site.courses');
 Route::get('/gallery', [SiteController::class, 'gallery'])->name('site.gallery');
 Route::get('/gallery/{slug}', [SiteController::class, 'galleryShow'])->name('site.gallery.show');
@@ -31,7 +33,9 @@ Route::get('/media/{path}', [PublicMediaController::class, 'show'])
 // Google Forms Clone Routes
 Route::get('/f/{slug}', [PublicFormController::class, 'show'])->name('forms.show');
 Route::get('/f/{slug}/login', [PublicFormController::class, 'login'])->name('forms.login');
-Route::post('/f/{slug}', [PublicFormController::class, 'submit'])->name('forms.submit');
+Route::post('/f/{slug}', [PublicFormController::class, 'submit'])
+    ->middleware('throttle:15,1')
+    ->name('forms.submit');
 
 // Public Announcements (Class Schedule Display)
 Route::get('/current-announcement', [PublicAnnouncementController::class, 'index'])->name('public.announcements');

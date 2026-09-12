@@ -46,9 +46,7 @@ class ListSkillGapAssessments extends ListRecords
             return;
         }
 
-        // Always re-prompt vendor on full page load.
-        $this->resetVendorScopeSelection();
-        $this->openVendorScopeModalOnMount();
+        $this->restoreOrInitializeVendorScope();
     }
 
     public function getTitle(): string

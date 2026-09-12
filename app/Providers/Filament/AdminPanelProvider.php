@@ -4,9 +4,8 @@ namespace App\Providers\Filament;
 
 use App\Filament\Pages\CttcCapacityPlanningReport;
 use App\Filament\Pages\Report;
-use App\Filament\Widgets\AccountWidget;
-use App\Filament\Widgets\AssessorPendingStudents;
 use App\Filament\Widgets\AssessorQueueOverview;
+use App\Filament\Widgets\VendorAssessmentOverview;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -46,8 +45,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
                 AssessorQueueOverview::class,
-                AssessorPendingStudents::class,
-                AccountWidget::class,
+                VendorAssessmentOverview::class,
             ])
             ->middleware([
                 EncryptCookies::class,

@@ -73,9 +73,7 @@ class MyAssessmentQueue extends Page implements HasTable
 
     public function mount(): void
     {
-        // Always re-prompt vendor on full page load.
-        $this->resetVendorScopeSelection();
-        $this->openVendorScopeModalOnMount();
+        $this->restoreOrInitializeVendorScope();
     }
 
     protected function getHeaderActions(): array

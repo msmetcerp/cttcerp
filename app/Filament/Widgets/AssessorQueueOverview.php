@@ -8,12 +8,21 @@ use App\Models\VendorSkillGapAssignment;
 use App\Support\SkillGapAuthorization;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Livewire\Attributes\On;
 
 class AssessorQueueOverview extends StatsOverviewWidget
 {
     protected static ?int $sort = -10;
 
     protected ?string $heading = 'Skill gap assessment overview';
+
+    protected $listeners = ['vendor-scope-changed' => '$refresh'];
+
+    #[On('vendor-scope-changed')]
+    public function refreshScope(): void
+    {
+        // Re-renders widget with updated session vendor scope
+    }
 
     protected function getColumns(): int|array|null
     {
@@ -34,6 +43,7 @@ class AssessorQueueOverview extends StatsOverviewWidget
         }
 
         return SkillGapAuthorization::isSuperAdmin($user)
+            || SkillGapAuthorization::canAssess($user)
             || SkillGapAuthorization::hasAssignedAssessments($user);
     }
 
@@ -41,17 +51,35 @@ class AssessorQueueOverview extends StatsOverviewWidget
     {
         $user = auth()->user();
         $isSuperAdmin = SkillGapAuthorization::isSuperAdmin($user);
+        $activeVendorIds = session('sga.active_vendor_ids', []);
+        $hasVendorFilter = session('sga.scope_confirmed', false) && is_array($activeVendorIds) && !empty($activeVendorIds);
 
         if ($isSuperAdmin) {
-            $totalVendors = Vendor::count();
-            $totalAssignments = VendorSkillGapAssignment::count();
-            $totalPending = VendorSkillGapAssignment::query()
+            $totalVendors = $hasVendorFilter
+                ? count($activeVendorIds)
+                : Vendor::count();
+
+            $assignmentQuery = VendorSkillGapAssignment::query();
+            if ($hasVendorFilter) {
+                $assignmentQuery->whereIn('vendor_id', $activeVendorIds);
+            }
+
+            $totalAssignments = (clone $assignmentQuery)->count();
+            $totalPending = (clone $assignmentQuery)
                 ->where('status', 'released')
                 ->whereNull('skill_gap_assessment_id')
                 ->count();
-            $totalAssessed = VendorSkillGapAssignment::query()
+            $totalAssessed = (clone $assignmentQuery)
                 ->whereNotNull('skill_gap_assessment_id')
                 ->count();
+
+            $vendorDesc = $hasVendorFilter
+                ? ($totalVendors === 1 ? 'Selected vendor' : "{$totalVendors} selected vendors")
+                : 'Partner organizations';
+
+            $candidateDesc = $hasVendorFilter
+                ? 'Assigned to selected vendor(s)'
+                : 'Assigned across assessors';
 
             return [
                 Stat::make('Admin Profile', '#' . $user->id)
@@ -59,11 +87,11 @@ class AssessorQueueOverview extends StatsOverviewWidget
                     ->descriptionIcon('heroicon-m-shield-check')
                     ->color('primary'),
                 Stat::make('Total Vendors', (string) $totalVendors)
-                    ->description('Partner organizations')
+                    ->description($vendorDesc)
                     ->descriptionIcon('heroicon-m-building-office-2')
                     ->color('info'),
                 Stat::make('Total Candidates', number_format($totalAssignments))
-                    ->description('Assigned across assessors')
+                    ->description($candidateDesc)
                     ->descriptionIcon('heroicon-m-user-group')
                     ->color('info'),
                 Stat::make('Pending Assessment', number_format($totalPending))
@@ -79,11 +107,17 @@ class AssessorQueueOverview extends StatsOverviewWidget
 
         $userId = $user->id;
         $base = VendorSkillGapAssignment::query()->where('assessor_id', $userId);
+        if ($hasVendorFilter) {
+            $base->whereIn('vendor_id', $activeVendorIds);
+        }
 
         $employeeId = $user->employee?->employee_id ?? (string) $user->id;
-        $vendorCount = Vendor::query()
-            ->whereHas('skillGapAssignments', fn ($q) => $q->where('assessor_id', $userId))
-            ->count();
+        $vendorQuery = Vendor::query()
+            ->whereHas('skillGapAssignments', fn ($q) => $q->where('assessor_id', $userId));
+        if ($hasVendorFilter) {
+            $vendorQuery->whereIn('id', $activeVendorIds);
+        }
+        $vendorCount = $vendorQuery->count();
 
         $all = (clone $base)->count();
         $pending = (clone $base)
@@ -94,6 +128,11 @@ class AssessorQueueOverview extends StatsOverviewWidget
             ->whereNotNull('skill_gap_assessment_id')
             ->count();
 
+        $vendorUrlParams = ['activeTab' => 'all'];
+        if ($hasVendorFilter && count($activeVendorIds) === 1) {
+            $vendorUrlParams['vendor_id'] = $activeVendorIds[0];
+        }
+
         return [
             Stat::make('Assessor ID', '#' . $employeeId)
                 ->description($user->name)
@@ -103,22 +142,22 @@ class AssessorQueueOverview extends StatsOverviewWidget
                 ->description($vendorCount === 1 ? '1 vendor organization' : "{$vendorCount} vendor organizations")
                 ->descriptionIcon('heroicon-m-building-office-2')
                 ->color('info')
-                ->url(MyAssessmentQueue::getUrl(['activeTab' => 'all'])),
+                ->url(MyAssessmentQueue::getUrl($vendorUrlParams)),
             Stat::make('Assigned Candidates', number_format($all))
-                ->description('Total employees assigned')
+                ->description($hasVendorFilter ? 'Candidates in selected scope' : 'Total employees assigned')
                 ->descriptionIcon('heroicon-m-user-group')
                 ->color('info')
-                ->url(MyAssessmentQueue::getUrl(['activeTab' => 'all'])),
+                ->url(MyAssessmentQueue::getUrl($vendorUrlParams)),
             Stat::make('Pending Assessment', number_format($pending))
                 ->description($pending > 0 ? 'Click to start assessing' : 'Queue cleared')
                 ->descriptionIcon('heroicon-m-clock')
                 ->color($pending > 0 ? 'warning' : 'gray')
-                ->url(MyAssessmentQueue::getUrl(['activeTab' => 'pending'])),
+                ->url(MyAssessmentQueue::getUrl(array_merge($vendorUrlParams, ['activeTab' => 'pending']))),
             Stat::make('Completed Assessed', number_format($assessed))
                 ->description('Evaluated by you')
                 ->descriptionIcon('heroicon-m-check-circle')
                 ->color('success')
-                ->url(MyAssessmentQueue::getUrl(['activeTab' => 'assessed'])),
+                ->url(MyAssessmentQueue::getUrl(array_merge($vendorUrlParams, ['activeTab' => 'assessed']))),
         ];
     }
 }

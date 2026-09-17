@@ -32,30 +32,20 @@ trait ChoosesSkillGapVendorScope
             return 'Vendor not selected';
         }
 
-        if ($this->queueVendorIds === []) {
-            return 'All vendors';
-        }
+        return \App\Support\SkillGapVendorScope::formatVendorLabel($this->queueVendorIds);
+    }
 
-        if (count($this->queueVendorIds) === 1) {
-            return Vendor::query()->whereKey($this->queueVendorIds[0])->value('name')
-                ?? 'Selected vendor';
-        }
+    public static function getSessionVendorLabel(): string
+    {
+        return \App\Support\SkillGapVendorScope::getSessionVendorLabel();
+    }
 
-        $names = Vendor::query()
-            ->whereIn('id', $this->queueVendorIds)
-            ->orderBy('name')
-            ->pluck('name')
-            ->all();
-
-        if ($names === []) {
-            return count($this->queueVendorIds).' vendors';
-        }
-
-        if (count($names) <= 2) {
-            return implode(', ', $names);
-        }
-
-        return $names[0].', '.$names[1].' +'.(count($names) - 2).' more';
+    /**
+     * @param list<int> $vendorIds
+     */
+    public static function formatVendorLabel(array $vendorIds): string
+    {
+        return \App\Support\SkillGapVendorScope::formatVendorLabel($vendorIds);
     }
 
     protected function chooseVendorHeaderAction(): Action
@@ -144,6 +134,8 @@ trait ChoosesSkillGapVendorScope
                 if (method_exists($this, 'resetTable')) {
                     $this->resetTable();
                 }
+
+                $this->dispatch('vendor-scope-changed');
 
                 if (property_exists($this, 'activeTab') || method_exists($this, 'getTabs')) {
                     $this->dispatch('$refresh');
@@ -315,7 +307,7 @@ trait ChoosesSkillGapVendorScope
                 ->all();
         }
 
-        return SkillGapAssessment::query()
+        $fromAssessments = SkillGapAssessment::query()
             ->where('assessor_id', $user->id)
             ->whereHas('vendorEmployee', fn (Builder $q) => $q->whereNotNull('vendor_id'))
             ->with('vendorEmployee:id,vendor_id')
@@ -327,6 +319,21 @@ trait ChoosesSkillGapVendorScope
             ->sort()
             ->values()
             ->all();
+
+        if (! empty($fromAssessments)) {
+            return $fromAssessments;
+        }
+
+        if (SkillGapAuthorization::canAssess($user)) {
+            return Vendor::query()
+                ->orderBy('id')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->values()
+                ->all();
+        }
+
+        return [];
     }
 
     protected function applyVendorScopeToAssessmentQuery(Builder $query): Builder
@@ -359,8 +366,7 @@ trait ChoosesSkillGapVendorScope
     }
 
     /**
-     * Restore previous vendor selection from session, URL query, or auto-select if single vendor.
-     * Only opens modal if multiple vendors exist and no prior selection is found.
+     * Restore previous vendor selection from session, URL query, or prompt for selection.
      */
     protected function restoreOrInitializeVendorScope(): void
     {
@@ -386,21 +392,7 @@ trait ChoosesSkillGapVendorScope
             return;
         }
 
-        // 2. If user only has access to exactly one vendor, auto-select it immediately without popup
-        if (count($available) === 1) {
-            $singleId = $available[0];
-            $this->queueVendorIds = [$singleId];
-            $this->queueVendorId = $singleId;
-            $this->vendorScopeConfirmed = true;
-            session([
-                'sga.active_vendor_ids' => [$singleId],
-                'sga.active_vendor_id' => $singleId,
-                'sga.scope_confirmed' => true,
-            ]);
-            return;
-        }
-
-        // 3. Check if session already has confirmed vendor scope
+        // 2. Check if session already has confirmed vendor scope
         if (session('sga.scope_confirmed', false)) {
             $storedIds = session('sga.active_vendor_ids');
 
@@ -423,11 +415,19 @@ trait ChoosesSkillGapVendorScope
             }
         }
 
-        // 4. First time visiting with multiple vendors: require selection and open modal
-        $this->vendorScopeConfirmed = false;
+        // 3. First time visiting: require selection and open modal
+        if (count($available) > 0) {
+            $this->vendorScopeConfirmed = false;
+            $this->queueVendorIds = [];
+            $this->queueVendorId = null;
+            $this->openVendorScopeModalOnMount();
+            return;
+        }
+
+        // 4. No vendors available
+        $this->vendorScopeConfirmed = true;
         $this->queueVendorIds = [];
         $this->queueVendorId = null;
-        $this->openVendorScopeModalOnMount();
     }
 
     /**

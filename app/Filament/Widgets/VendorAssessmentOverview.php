@@ -3,13 +3,16 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Pages\MyAssessmentQueue;
+use App\Filament\Resources\SkillGapAssessments\SkillGapAssessmentResource;
 use App\Models\Vendor;
 use App\Support\SkillGapAuthorization;
+use App\Support\SkillGapVendorScope;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\On;
 
 class VendorAssessmentOverview extends TableWidget
 {
@@ -18,6 +21,14 @@ class VendorAssessmentOverview extends TableWidget
     protected int|string|array $columnSpan = 'full';
 
     protected static ?string $heading = 'Vendor assessment breakdown';
+
+    protected $listeners = ['vendor-scope-changed' => '$refresh'];
+
+    #[On('vendor-scope-changed')]
+    public function refreshScope(): void
+    {
+        $this->resetTable();
+    }
 
     public static function canView(): bool
     {
@@ -28,6 +39,7 @@ class VendorAssessmentOverview extends TableWidget
         }
 
         return SkillGapAuthorization::isSuperAdmin($user)
+            || SkillGapAuthorization::canAssess($user)
             || SkillGapAuthorization::hasAssignedAssessments($user);
     }
 
@@ -36,11 +48,26 @@ class VendorAssessmentOverview extends TableWidget
         $user = auth()->user();
         $isSuperAdmin = SkillGapAuthorization::isSuperAdmin($user);
         $userId = $user?->id;
+        $activeVendorIds = session('sga.active_vendor_ids', []);
+        $hasVendorFilter = session('sga.scope_confirmed', false) && is_array($activeVendorIds) && !empty($activeVendorIds);
 
         return $table
-            ->query(function () use ($isSuperAdmin, $userId): Builder {
+            ->heading(function () {
+                $label = SkillGapVendorScope::getSessionVendorLabel();
+                if ($label !== 'Vendor not selected' && $label !== 'All vendors') {
+                    return "Vendor assessment breakdown — {$label}";
+                }
+
+                return 'Vendor assessment breakdown';
+            })
+            ->query(function () use ($isSuperAdmin, $userId, $activeVendorIds, $hasVendorFilter): Builder {
                 if ($isSuperAdmin) {
-                    return Vendor::query()
+                    $query = Vendor::query();
+                    if ($hasVendorFilter) {
+                        $query->whereIn('id', $activeVendorIds);
+                    }
+
+                    return $query
                         ->withCount([
                             'skillGapAssignments as total_assigned',
                             'skillGapAssignments as pending_count' => function ($q) {
@@ -53,10 +80,16 @@ class VendorAssessmentOverview extends TableWidget
                         ->orderBy('name');
                 }
 
-                return Vendor::query()
+                $query = Vendor::query()
                     ->whereHas('skillGapAssignments', function ($q) use ($userId) {
                         $q->where('assessor_id', $userId);
-                    })
+                    });
+
+                if ($hasVendorFilter) {
+                    $query->whereIn('id', $activeVendorIds);
+                }
+
+                return $query
                     ->withCount([
                         'skillGapAssignments as total_assigned' => function ($q) use ($userId) {
                             $q->where('assessor_id', $userId);
@@ -125,15 +158,23 @@ class VendorAssessmentOverview extends TableWidget
             ->paginated(false)
             ->recordActions([
                 Action::make('viewInQueue')
-                    ->label('View in queue')
+                    ->label(fn (): string => $isSuperAdmin ? 'View assessments' : 'View in queue')
                     ->icon('heroicon-o-arrow-right')
-                    ->url(fn (Vendor $record): string => MyAssessmentQueue::getUrl([
-                        'activeTab' => 'all',
-                        'vendor_id' => $record->id,
-                    ]))
-                    ->visible(fn (): bool => !$isSuperAdmin),
+                    ->url(fn (Vendor $record): string => $isSuperAdmin
+                        ? SkillGapAssessmentResource::getUrl('index', ['vendor_id' => $record->id])
+                        : MyAssessmentQueue::getUrl([
+                            'activeTab' => 'all',
+                            'vendor_id' => $record->id,
+                        ])),
             ])
             ->headerActions([
+                Action::make('chooseVendor')
+                    ->label(fn (): string => 'Filter: ' . SkillGapVendorScope::getSessionVendorLabel())
+                    ->icon('heroicon-o-building-office-2')
+                    ->color('gray')
+                    ->action(function () {
+                        $this->dispatch('open-choose-vendor');
+                    }),
                 Action::make('openQueue')
                     ->label('Open assessment queue')
                     ->icon('heroicon-o-arrow-top-right-on-square')

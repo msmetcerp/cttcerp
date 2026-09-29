@@ -106,10 +106,10 @@ class SkillGapBulkPdfExportController extends Controller
             }
 
             if (filled($jobRoleId)) {
-                $query->whereHas(
-                    'vendorEmployee',
-                    fn (Builder $employeeQuery): Builder => $employeeQuery->where('job_role_id', $jobRoleId)
-                );
+                $query->where(function (Builder $q) use ($jobRoleId) {
+                    $q->where('job_role_id', $jobRoleId)
+                      ->orWhereHas('vendorEmployee', fn (Builder $eq) => $eq->where('job_role_id', $jobRoleId));
+                });
             }
 
             if (filled($department)) {
@@ -179,10 +179,10 @@ class SkillGapBulkPdfExportController extends Controller
             }
 
             if (filled($jobRoleId)) {
-                $query->whereHas(
-                    'vendorEmployee',
-                    fn (Builder $employeeQuery): Builder => $employeeQuery->where('job_role_id', $jobRoleId)
-                );
+                $query->where(function (Builder $q) use ($jobRoleId) {
+                    $q->where('job_role_id', $jobRoleId)
+                      ->orWhereHas('vendorEmployee', fn (Builder $eq) => $eq->where('job_role_id', $jobRoleId));
+                });
             }
 
             if (filled($department)) {
@@ -194,9 +194,7 @@ class SkillGapBulkPdfExportController extends Controller
         }
 
         if ($groupBy === 'job_role') {
-            $query->orderBy(
-                \App\Models\VendorEmployee::select('job_role_id')->whereColumn('vendor_employees.id', 'skill_gap_assessments.vendor_employee_id')
-            );
+            $query->orderBy('job_role_id');
         } elseif ($groupBy === 'department') {
             $query->orderBy(
                 \App\Models\VendorEmployee::select('department')->whereColumn('vendor_employees.id', 'skill_gap_assessments.vendor_employee_id')
@@ -320,7 +318,7 @@ class SkillGapBulkPdfExportController extends Controller
                 
                 $groupName = 'all';
                 if ($groupBy === 'job_role') {
-                    $groupName = Str::slug($assessment->vendorEmployee?->jobRole?->name ?? 'Unknown-Job-Role');
+                    $groupName = Str::slug($assessment->jobRole?->name ?? $assessment->vendorEmployee?->jobRole?->name ?? 'Unknown-Job-Role');
                 } elseif ($groupBy === 'department') {
                     $groupName = Str::slug($assessment->vendorEmployee?->department ?? 'Unknown-Department');
                 }

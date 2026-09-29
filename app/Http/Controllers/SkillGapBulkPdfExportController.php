@@ -84,6 +84,9 @@ class SkillGapBulkPdfExportController extends Controller
             ->values()
             ->all();
 
+        $jobRoleId = $request->input('job_role_id');
+        $department = $request->input('department');
+
         $query = SkillGapAssessmentResource::getEloquentQuery();
 
         if ($recordIds !== []) {
@@ -99,6 +102,20 @@ class SkillGapBulkPdfExportController extends Controller
                 $query->whereHas(
                     'vendorEmployee',
                     fn (Builder $employeeQuery): Builder => $employeeQuery->whereIn('vendor_id', $vendorIds)
+                );
+            }
+
+            if (filled($jobRoleId)) {
+                $query->whereHas(
+                    'vendorEmployee',
+                    fn (Builder $employeeQuery): Builder => $employeeQuery->where('job_role_id', $jobRoleId)
+                );
+            }
+
+            if (filled($department)) {
+                $query->whereHas(
+                    'vendorEmployee',
+                    fn (Builder $employeeQuery): Builder => $employeeQuery->where('department', $department)
                 );
             }
         }
@@ -139,6 +156,10 @@ class SkillGapBulkPdfExportController extends Controller
             ->values()
             ->all();
 
+        $jobRoleId = $request->input('job_role_id');
+        $department = $request->input('department');
+        $groupBy = $request->input('group_by', 'none');
+
         $query = SkillGapAssessmentResource::getEloquentQuery();
 
         if ($recordIds !== []) {
@@ -156,6 +177,30 @@ class SkillGapBulkPdfExportController extends Controller
                     fn (Builder $employeeQuery): Builder => $employeeQuery->whereIn('vendor_id', $vendorIds)
                 );
             }
+
+            if (filled($jobRoleId)) {
+                $query->whereHas(
+                    'vendorEmployee',
+                    fn (Builder $employeeQuery): Builder => $employeeQuery->where('job_role_id', $jobRoleId)
+                );
+            }
+
+            if (filled($department)) {
+                $query->whereHas(
+                    'vendorEmployee',
+                    fn (Builder $employeeQuery): Builder => $employeeQuery->where('department', $department)
+                );
+            }
+        }
+
+        if ($groupBy === 'job_role') {
+            $query->orderBy(
+                \App\Models\VendorEmployee::select('job_role_id')->whereColumn('vendor_employees.id', 'skill_gap_assessments.vendor_employee_id')
+            );
+        } elseif ($groupBy === 'department') {
+            $query->orderBy(
+                \App\Models\VendorEmployee::select('department')->whereColumn('vendor_employees.id', 'skill_gap_assessments.vendor_employee_id')
+            );
         }
 
         $query->orderByDesc('assessment_date')->orderBy('id');
@@ -200,6 +245,9 @@ class SkillGapBulkPdfExportController extends Controller
             'chunks' => $chunks,
             'status_scope' => $statusScope,
             'vendor_ids' => $vendorIds,
+            'job_role_id' => $jobRoleId,
+            'department' => $department,
+            'group_by' => $groupBy,
         ];
 
         File::put($jobDir . '/meta.json', json_encode($meta, JSON_PRETTY_PRINT));
@@ -261,13 +309,28 @@ class SkillGapBulkPdfExportController extends Controller
             ->sortBy(fn ($a) => array_search($a->id, $chunkIds))
             ->values();
 
-        $chunkPdfPath = $jobDir . '/chunk_' . str_pad((string) $chunkIndex, 5, '0', STR_PAD_LEFT) . '.pdf';
-        $fpdi = new \setasign\Fpdi\Fpdi();
-        $renderedCount = 0;
+        $groupBy = $meta['group_by'] ?? 'none';
+        
+        $fpdis = [];
+        $renderedCounts = [];
 
         foreach ($assessments as $assessment) {
             try {
                 $rawPdf = SkillGapBulkPdfExporter::renderSingleAssessmentPdfContent($assessment);
+                
+                $groupName = 'all';
+                if ($groupBy === 'job_role') {
+                    $groupName = Str::slug($assessment->vendorEmployee?->jobRole?->name ?? 'Unknown-Job-Role');
+                } elseif ($groupBy === 'department') {
+                    $groupName = Str::slug($assessment->vendorEmployee?->department ?? 'Unknown-Department');
+                }
+                
+                if (!isset($fpdis[$groupName])) {
+                    $fpdis[$groupName] = new \setasign\Fpdi\Fpdi();
+                    $renderedCounts[$groupName] = 0;
+                }
+                
+                $fpdi = $fpdis[$groupName];
                 $pageCount = $fpdi->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($rawPdf));
 
                 for ($p = 1; $p <= $pageCount; $p++) {
@@ -277,7 +340,7 @@ class SkillGapBulkPdfExportController extends Controller
                     $fpdi->useTemplate($tplId);
                 }
 
-                $renderedCount++;
+                $renderedCounts[$groupName]++;
                 unset($rawPdf);
             } catch (\Throwable $e) {
                 Log::warning("Step export failed on assessment ID {$assessment->id}: " . $e->getMessage());
@@ -286,11 +349,15 @@ class SkillGapBulkPdfExportController extends Controller
             gc_collect_cycles();
         }
 
-        if ($renderedCount > 0) {
-            $fpdi->Output('F', $chunkPdfPath);
+        foreach ($fpdis as $groupName => $fpdi) {
+            if ($renderedCounts[$groupName] > 0) {
+                $chunkPdfPath = $jobDir . '/chunk_' . str_pad((string) $chunkIndex, 5, '0', STR_PAD_LEFT) . '_' . $groupName . '.pdf';
+                $fpdi->Output('F', $chunkPdfPath);
+            }
+            unset($fpdis[$groupName]);
         }
 
-        unset($fpdi);
+        unset($fpdis);
         gc_collect_cycles();
 
         $processedSoFar = 0;
@@ -343,53 +410,95 @@ class SkillGapBulkPdfExportController extends Controller
         $chunkFiles = glob($jobDir . '/chunk_*.pdf');
         sort($chunkFiles);
 
-        $finalFpdi = new \setasign\Fpdi\Fpdi();
+        $chunksByGroup = [];
+        foreach ($chunkFiles as $chunkFile) {
+            $basename = basename($chunkFile, '.pdf');
+            // chunk_00000_groupName -> chunks[0], [1], [2]
+            $parts = explode('_', $basename, 3);
+            $groupName = $parts[2] ?? 'all';
+            $chunksByGroup[$groupName][] = $chunkFile;
+        }
+
+        $finalFiles = [];
         $totalPageCount = 0;
 
-        foreach ($chunkFiles as $chunkFile) {
-            try {
-                $pageCount = $finalFpdi->setSourceFile($chunkFile);
-                for ($p = 1; $p <= $pageCount; $p++) {
-                    $tplId = $finalFpdi->importPage($p);
-                    $size = $finalFpdi->getTemplateSize($tplId);
-                    $finalFpdi->AddPage($size['orientation'], [$size['width'], $size['height']]);
-                    $finalFpdi->useTemplate($tplId);
-                    $totalPageCount++;
+        foreach ($chunksByGroup as $groupName => $files) {
+            $finalFpdi = new \setasign\Fpdi\Fpdi();
+            $groupPageCount = 0;
+            foreach ($files as $chunkFile) {
+                try {
+                    $pageCount = $finalFpdi->setSourceFile($chunkFile);
+                    for ($p = 1; $p <= $pageCount; $p++) {
+                        $tplId = $finalFpdi->importPage($p);
+                        $size = $finalFpdi->getTemplateSize($tplId);
+                        $finalFpdi->AddPage($size['orientation'], [$size['width'], $size['height']]);
+                        $finalFpdi->useTemplate($tplId);
+                        $groupPageCount++;
+                    }
+                } catch (\Throwable $e) {
+                    Log::error("Failed to stitch chunk {$chunkFile}: " . $e->getMessage());
                 }
-            } catch (\Throwable $e) {
-                Log::error("Failed to stitch chunk {$chunkFile}: " . $e->getMessage());
             }
+            
+            if ($groupPageCount > 0) {
+                $finalName = $groupName === 'all' ? 'combined.pdf' : "group_{$groupName}.pdf";
+                $finalPath = $jobDir . '/' . $finalName;
+                $finalFpdi->Output('F', $finalPath);
+                $finalFiles[$groupName] = $finalPath;
+                $totalPageCount += $groupPageCount;
+            }
+            unset($finalFpdi);
         }
-
-        if ($totalPageCount === 0) {
-            $finalFpdi->AddPage('P', [210, 297]);
-            $finalFpdi->SetFont('Helvetica', '', 14);
-            $finalFpdi->Cell(0, 20, 'No skill gap assessment reports were generated.', 0, 1, 'C');
-        }
-
-        $finalPath = $jobDir . '/combined.pdf';
-        $finalFpdi->Output('F', $finalPath);
-        unset($finalFpdi);
 
         // Remove intermediate chunk files to conserve disk space
         foreach ($chunkFiles as $chunkFile) {
             @unlink($chunkFile);
         }
 
+        if (empty($finalFiles)) {
+            $finalFpdi = new \setasign\Fpdi\Fpdi();
+            $finalFpdi->AddPage('P', [210, 297]);
+            $finalFpdi->SetFont('Helvetica', '', 14);
+            $finalFpdi->Cell(0, 20, 'No skill gap assessment reports were generated.', 0, 1, 'C');
+            $finalFpdi->Output('F', $jobDir . '/combined.pdf');
+            $finalFiles['all'] = $jobDir . '/combined.pdf';
+        }
+
         $scope = $meta['status_scope'] ?? 'submitted';
         $vendorIds = $meta['vendor_ids'] ?? [];
         $vendorSuffix = $vendorIds === [] ? 'all-vendors' : 'vendors-' . implode('-', $vendorIds);
-        $filename = "skill-gap-reports-{$scope}-{$vendorSuffix}-" . count($chunkFiles) . "batches-" . now()->format('Y-m-d_His') . '.pdf';
+        $groupBy = $meta['group_by'] ?? 'none';
+        
+        if ($groupBy !== 'none' && count($finalFiles) > 0) {
+            $zipPath = $jobDir . '/combined.zip';
+            $zip = new \ZipArchive();
+            if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true) {
+                foreach ($finalFiles as $groupName => $path) {
+                    $pdfName = "{$groupName}.pdf";
+                    $zip->addFile($path, $pdfName);
+                }
+                $zip->close();
+            }
+            
+            $filename = "skill-gap-reports-{$scope}-{$vendorSuffix}-" . count($finalFiles) . "groups-" . now()->format('Y-m-d_His') . '.zip';
+            $downloadFile = 'combined.zip';
+        } else {
+            $path = array_values($finalFiles)[0];
+            $downloadFile = basename($path);
+            $filename = "skill-gap-reports-{$scope}-{$vendorSuffix}-" . count($chunkFiles) . "batches-" . now()->format('Y-m-d_His') . '.pdf';
+        }
 
         return response()->json([
             'success' => true,
             'downloadUrl' => route('skill-gap.bulk-pdf.download', [
                 'job_id' => $jobId,
+                'file' => $downloadFile,
                 'filename' => $filename,
             ]),
             'totalRecords' => $meta['total_records'],
             'totalPages' => $totalPageCount,
             'filename' => $filename,
+            'isZip' => $groupBy !== 'none',
         ]);
     }
 
@@ -401,14 +510,19 @@ class SkillGapBulkPdfExportController extends Controller
         $this->ensureAuthorized();
 
         $jobId = $request->input('job_id');
+        $file = $request->input('file', 'combined.pdf');
         $filename = $request->input('filename', 'skill-gap-assessments.pdf');
 
         if (!$jobId || !preg_match('/^[a-zA-Z0-9_]+$/', $jobId)) {
             abort(400, 'Invalid job ID.');
         }
 
+        if (!preg_match('/^[a-zA-Z0-9_\-\.]+$/', $file)) {
+            abort(400, 'Invalid file name.');
+        }
+
         $jobDir = $this->getJobsBaseDirectory() . '/' . $jobId;
-        $finalPath = $jobDir . '/combined.pdf';
+        $finalPath = $jobDir . '/' . $file;
 
         if (!File::exists($finalPath)) {
             abort(404, 'The generated PDF file was not found or has expired. Please run the export again.');
@@ -416,8 +530,10 @@ class SkillGapBulkPdfExportController extends Controller
 
         $cleanFilename = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $filename);
 
+        $contentType = str_ends_with($file, '.zip') ? 'application/zip' : 'application/pdf';
+
         return response()->download($finalPath, $cleanFilename, [
-            'Content-Type' => 'application/pdf',
+            'Content-Type' => $contentType,
         ]);
     }
 

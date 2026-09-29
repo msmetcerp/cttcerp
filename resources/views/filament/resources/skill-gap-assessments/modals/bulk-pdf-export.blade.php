@@ -263,8 +263,14 @@
 
         statusScope: 'submitted',
         selectedVendorId: '{{ !empty($queueVendorIds) ? $queueVendorIds[0] : '' }}',
-        availableVendors: {{ json_encode($availableVendors ?? []) }},
-        fixedRecordIds: {{ json_encode($fixedRecordIds ?? []) }},
+        availableVendors: {{ \Illuminate\Support\Js::from($availableVendors ?? []) }},
+        fixedRecordIds: {{ \Illuminate\Support\Js::from($fixedRecordIds ?? []) }},
+
+        selectedJobRoleId: '',
+        selectedDepartment: '',
+        groupBy: 'none',
+        availableJobRoles: {{ \Illuminate\Support\Js::from(\App\Models\JobRole::orderBy('name')->get(['id', 'name'])->toArray()) }},
+        availableDepartments: {{ \Illuminate\Support\Js::from(\App\Models\VendorEmployee::whereNotNull('department')->where('department', '!=', '')->distinct()->orderBy('department')->pluck('department')->toArray()) }},
 
         rangeMode: 'all',
         rangeFrom: 1,
@@ -286,6 +292,7 @@
         statusText: '',
         downloadUrl: '',
         finalPageCount: 0,
+        isZip: false,
         cancelled: false,
 
         init() {
@@ -332,6 +339,8 @@
                     body: JSON.stringify({
                         status_scope: this.statusScope,
                         vendor_ids: vendorIds,
+                        job_role_id: this.selectedJobRoleId,
+                        department: this.selectedDepartment,
                     }),
                 });
 
@@ -372,6 +381,9 @@
                     body: JSON.stringify({
                         status_scope: this.statusScope,
                         vendor_ids: vendorIds,
+                        job_role_id: this.selectedJobRoleId,
+                        department: this.selectedDepartment,
+                        group_by: this.groupBy,
                         record_ids: this.fixedRecordIds,
                         chunk_size: this.chunkSize,
                         range_mode: this.rangeMode,
@@ -444,6 +456,7 @@
                 this.percent = 100;
                 this.downloadUrl = finData.downloadUrl;
                 this.finalPageCount = finData.totalPages;
+                this.isZip = finData.isZip || false;
                 this.isExporting = false;
                 this.isCompleted = true;
 
@@ -487,6 +500,7 @@
         resetComponent() {
             this.isExporting = false;
             this.isCompleted = false;
+            this.isZip = false;
             this.jobId = null;
             this.percent = 0;
             this.processedCount = 0;
@@ -533,6 +547,58 @@
                         <option :value="vendor.id" x-text="vendor.name"></option>
                     </template>
                 </select>
+            </div>
+
+            {{-- Job Role selector --}}
+            <div class="sga-field-group">
+                <label class="sga-label">
+                    Job Role
+                </label>
+                <select
+                    x-model="selectedJobRoleId"
+                    @change="fetchPreviewCount()"
+                    class="sga-select"
+                >
+                    <option value="">-- All Job Roles --</option>
+                    <template x-for="role in availableJobRoles" :key="role.id">
+                        <option :value="role.id" x-text="role.name"></option>
+                    </template>
+                </select>
+            </div>
+
+            {{-- Department selector --}}
+            <div class="sga-field-group">
+                <label class="sga-label">
+                    Department
+                </label>
+                <select
+                    x-model="selectedDepartment"
+                    @change="fetchPreviewCount()"
+                    class="sga-select"
+                >
+                    <option value="">-- All Departments --</option>
+                    <template x-for="dept in availableDepartments">
+                        <option :value="dept" x-text="dept"></option>
+                    </template>
+                </select>
+            </div>
+
+            {{-- Group By selector --}}
+            <div class="sga-field-group">
+                <label class="sga-label">
+                    Separate PDFs / Group By
+                </label>
+                <select
+                    x-model="groupBy"
+                    class="sga-select"
+                >
+                    <option value="none">Merge all into a single PDF (Default)</option>
+                    <option value="job_role">Job Role (Generates multiple PDFs, downloaded as ZIP)</option>
+                    <option value="department">Department (Generates multiple PDFs, downloaded as ZIP)</option>
+                </select>
+                <div class="sga-help-text">
+                    Select a grouping to generate separate PDFs instead of one combined file.
+                </div>
             </div>
 
             {{-- Range / Scope --}}
@@ -673,7 +739,9 @@
 
         <h3 style="font-size: 16px; font-weight: 700; margin: 0 0 6px 0;">Export Completed Successfully!</h3>
         <p style="font-size: 12px; color: #6b7280; margin: 0 0 20px 0;">
-            Generated <strong x-text="totalToProcess"></strong> assessment reports into a single combined PDF (<span x-text="finalPageCount"></span> pages).
+            Generated <strong x-text="totalToProcess"></strong> assessment reports 
+            <span x-show="!isZip">into a single combined PDF (<span x-text="finalPageCount"></span> pages).</span>
+            <span x-show="isZip">and grouped them into separate PDFs inside a ZIP archive.</span>
         </p>
 
         <div style="display: flex; justify-content: center; gap: 12px; flex-wrap: wrap;">
@@ -685,7 +753,7 @@
                 <svg class="sga-icon-svg" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="stroke-width: 2.5;">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
                 </svg>
-                Download Combined PDF
+                <span x-text="isZip ? 'Download ZIP Archive' : 'Download Combined PDF'"></span>
             </a>
             <button
                 type="button"

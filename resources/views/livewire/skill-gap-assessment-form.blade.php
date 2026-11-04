@@ -3160,13 +3160,31 @@ function sgaCameraComponent() {
         async openCamera() {
             this.showCamera = true;
             this.isUploading = false;
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert('Could not access camera: Camera API is not supported in this browser or over an insecure connection.');
+                this.closeCamera();
+                return;
+            }
+
             try {
-                this.stream = await navigator.mediaDevices.getUserMedia({ 
-                    video: { facingMode: { ideal: 'environment' } } 
-                });
+                try {
+                    this.stream = await navigator.mediaDevices.getUserMedia({ 
+                        video: { facingMode: { ideal: 'environment' } } 
+                    });
+                } catch (constraintErr) {
+                    // Fallback to generic video constraint if environment facingMode fails
+                    this.stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                }
                 this.$refs.video.srcObject = this.stream;
             } catch (err) {
-                alert('Could not access camera: ' + err.message);
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || (err.message && err.message.toLowerCase().includes('permission'))) {
+                    alert('Could not access camera: Permission denied.\n\nPlease ensure camera access is allowed for this site in your browser (check the URL bar settings) and in your operating system privacy settings.');
+                } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+                    alert('Could not access camera: No camera device was found on this system.');
+                } else {
+                    alert('Could not access camera: ' + (err.message || err.name));
+                }
                 this.closeCamera();
             }
         },

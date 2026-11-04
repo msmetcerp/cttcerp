@@ -2208,6 +2208,7 @@
                             step="1"
                             wire:key="sga-marks-input-{{ $row['row_index'] }}"
                             wire:model.blur="marksSecured.{{ $row['row_index'] }}"
+                            oninput="if(this.value !== '' && !isNaN(this.value)){ const max = Number({{ $row['max_marks'] }}); if(Number(this.value) > max) this.value = max; else if(Number(this.value) < 0) this.value = 0; }"
                             placeholder="0"
                             title="Enter 0 to {{ $row['max_marks'] }} marks"
                             @disabled(!empty($isFormLocked))
@@ -2270,6 +2271,7 @@
                                 step="any"
                                 wire:key="sga-domain-marks-{{ $catIndex }}"
                                 wire:model.live.debounce.400ms="domainMarks.{{ $catIndex }}"
+                                oninput="if(this.value !== '' && !isNaN(this.value)){ const max = Number({{ $domainFullForCat }}); if(Number(this.value) > max) this.value = max; else if(Number(this.value) < 0) this.value = 0; }"
                                 placeholder="0-{{ $domainFullForCat }}"
                                 title="Domain Knowledge for {{ $categoryName }} (0–{{ $domainFullForCat }})"
                                 @disabled(!empty($isFormLocked))

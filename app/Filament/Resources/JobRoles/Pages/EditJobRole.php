@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\JobRoles\Pages;
 
+use App\Filament\Resources\JobRoles\Actions\CopyJobRoleAction;
 use App\Filament\Resources\JobRoles\JobRoleResource;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
@@ -15,6 +16,7 @@ class EditJobRole extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            CopyJobRoleAction::make(),
             DeleteAction::make(),
         ];
     }

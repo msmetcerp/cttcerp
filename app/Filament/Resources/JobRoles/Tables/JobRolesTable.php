@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\JobRoles\Tables;
 
+use App\Filament\Resources\JobRoles\Actions\CopyJobRoleAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -30,6 +31,7 @@ class JobRolesTable
             ])
             ->recordActions([
                 EditAction::make(),
+                CopyJobRoleAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

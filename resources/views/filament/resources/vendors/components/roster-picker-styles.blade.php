@@ -19,7 +19,7 @@
     function initRosterScrollBoxes() {
         bindRosterScrollBoxes(document);
     }
-
+    
     document.addEventListener('DOMContentLoaded', initRosterScrollBoxes);
     document.addEventListener('livewire:navigated', initRosterScrollBoxes);
     document.addEventListener('livewire:init', function () {

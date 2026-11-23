@@ -193,37 +193,46 @@
                                     <div class="sgw-marks-row" wire:click.stop @mousedown.stop>
                                         <label class="sgw-mark-field">
                                             <span>Min</span>
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                step="1"
-                                                class="sgw-mark-input"
+                                            <input type="number" min="0" step="1" class="sgw-mark-input"
                                                 value="{{ $item['min_marks'] }}"
-                                                @blur="$wire.updateCriteriaMarks({{ $item['id'] }}, 'min_marks', $event.target.value)"
-                                            >
+                                                @blur="$wire.updateCriteriaMarks({{ $item['id'] }}, 'min_marks', $event.target.value)">
                                         </label>
                                         <label class="sgw-mark-field">
                                             <span>Max</span>
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                step="1"
-                                                class="sgw-mark-input"
+                                            <input type="number" min="0" step="1" class="sgw-mark-input"
                                                 value="{{ $item['max_marks'] }}"
-                                                @blur="$wire.updateCriteriaMarks({{ $item['id'] }}, 'max_marks', $event.target.value)"
-                                            >
+                                                @blur="$wire.updateCriteriaMarks({{ $item['id'] }}, 'max_marks', $event.target.value)">
                                         </label>
                                         <label class="sgw-mark-field">
                                             <span>Pass</span>
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                step="1"
-                                                class="sgw-mark-input"
+                                            <input type="number" min="0" step="1" class="sgw-mark-input"
                                                 value="{{ $item['pass_marks'] }}"
-                                                @blur="$wire.updateCriteriaMarks({{ $item['id'] }}, 'pass_marks', $event.target.value)"
-                                            >
+                                                @blur="$wire.updateCriteriaMarks({{ $item['id'] }}, 'pass_marks', $event.target.value)">
                                         </label>
+                                    </div>
+
+                                    <div class="sgw-domain-section" wire:click.stop @mousedown.stop>
+                                        <div class="sgw-domain-title">Domain Knowledge</div>
+                                        <div class="sgw-marks-row">
+                                            <label class="sgw-mark-field">
+                                                <span>Min</span>
+                                                <input type="number" min="0" step="1" class="sgw-mark-input"
+                                                    value="{{ $item['domain_min_marks'] }}"
+                                                    @blur="$wire.updateCriteriaDomainMarks({{ $item['id'] }}, 'min_marks', $event.target.value)">
+                                            </label>
+                                            <label class="sgw-mark-field">
+                                                <span>Max</span>
+                                                <input type="number" min="0" step="1" class="sgw-mark-input"
+                                                    value="{{ $item['domain_max_marks'] }}"
+                                                    @blur="$wire.updateCriteriaDomainMarks({{ $item['id'] }}, 'max_marks', $event.target.value)">
+                                            </label>
+                                            <label class="sgw-mark-field">
+                                                <span>Pass</span>
+                                                <input type="number" min="0" step="1" class="sgw-mark-input"
+                                                    value="{{ $item['domain_pass_marks'] }}"
+                                                    @blur="$wire.updateCriteriaDomainMarks({{ $item['id'] }}, 'pass_marks', $event.target.value)">
+                                            </label>
+                                        </div>
                                     </div>
                                 </article>
                             @empty

@@ -657,13 +657,16 @@ class SkillGapAssessmentForm extends Component
 
         $grouped = JobRoleCriteriaOrdering::buildGroupedCriteria($jobRole, function ($criteria, $rowIndex) {
             return [
-                'row_index'      => $rowIndex,
-                'criteria_id'    => $criteria->id,
-                'specific_skill' => $criteria->specificSkill?->name ?? '',
-                'description'    => $criteria->description,
-                'max_marks'      => $criteria->pivot->max_marks ?? $criteria->max_marks ?? 5,
-                'pass_marks'     => $criteria->pivot->pass_marks ?? $criteria->pass_marks ?? 2,
-                'min_marks'      => $criteria->pivot->min_marks ?? $criteria->min_marks ?? 0,
+                'row_index'         => $rowIndex,
+                'criteria_id'       => $criteria->id,
+                'specific_skill'    => $criteria->specificSkill?->name ?? '',
+                'description'       => $criteria->description,
+                'max_marks'         => $criteria->pivot->max_marks ?? $criteria->max_marks ?? 5,
+                'pass_marks'        => $criteria->pivot->pass_marks ?? $criteria->pass_marks ?? 2,
+                'min_marks'         => $criteria->pivot->min_marks ?? $criteria->min_marks ?? 0,
+                'domain_min_marks'  => (int) ($criteria->pivot->domain_min_marks ?? 0),
+                'domain_max_marks'  => (int) ($criteria->pivot->domain_max_marks ?? 0),
+                'domain_pass_marks' => (int) ($criteria->pivot->domain_pass_marks ?? 0),
             ];
         });
 
@@ -885,7 +888,7 @@ class SkillGapAssessmentForm extends Component
         return ['secured' => $secured, 'config' => $config];
     }
 
-    protected function hydrateDomainMarksAfterCriteriaLoad(SkillGapAssessment $assessment): void
+  protected function hydrateDomainMarksAfterCriteriaLoad(SkillGapAssessment $assessment): void
     {
         $this->refreshDomainMarksConfigFromMaster();
 
@@ -893,9 +896,11 @@ class SkillGapAssessmentForm extends Component
             ? $this->parseDomainMarksStorage($assessment->domain_marks_by_category)
             : ['secured' => [], 'config' => []];
 
-        // Prefer assessment snapshot for full/pass so historical reports stay stable.
+        // If no criteria domain marks are configured on the Job Role yet (legacy assessment), keep historical snapshot.
         foreach ($stored['config'] as $categoryName => $cfg) {
-            $this->domainMarksConfig[$categoryName] = $cfg;
+            if (($this->domainMarksConfig[$categoryName]['full_marks'] ?? 0) === 0 && ($cfg['full_marks'] ?? 0) > 0) {
+                $this->domainMarksConfig[$categoryName] = $cfg;
+            }
         }
 
         $this->syncDomainConfigInputsFromConfig();
@@ -927,46 +932,21 @@ class SkillGapAssessmentForm extends Component
             return;
         }
 
-        $masters = SkillCategory::query()
-            ->whereIn('name', $categoryNames)
-            ->get(['name', 'domain_full_marks', 'domain_pass_marks'])
-            ->keyBy('name');
+        foreach ($this->groupedCriteria as $name => $rows) {
+            $fullSum = 0;
+            $passSum = 0;
 
-        $autoIndexes = [];
-        foreach ($categoryNames as $index => $name) {
-            $master = $masters->get($name);
-            $full = $master?->domain_full_marks;
-            $pass = $master?->domain_pass_marks;
-
-            if ($full !== null && $full !== '') {
-                $fullInt = max(0, (int) $full);
-                $passInt = ($pass !== null && $pass !== '')
-                    ? max(0, min($fullInt, (int) $pass))
-                    : (int) round($fullInt * 0.6);
-                $this->domainMarksConfig[$name] = [
-                    'full_marks' => $fullInt,
-                    'pass_marks' => $passInt,
-                ];
-            } else {
-                $autoIndexes[] = $index;
+            foreach ($rows as $row) {
+                $fullSum += max(0, (int) ($row['domain_max_marks'] ?? 0));
+                $passSum += max(0, (int) ($row['domain_pass_marks'] ?? 0));
             }
-        }
 
-        $autoCount = count($autoIndexes);
-        if ($autoCount > 0) {
-            $assigned = collect($this->domainMarksConfig)->sum('full_marks');
-            $pool = max(0, 100 - (int) $assigned);
-            $base = intdiv($pool, $autoCount);
-            $remainder = $pool % $autoCount;
+            $passSum = min($passSum, $fullSum);
 
-            foreach ($autoIndexes as $i => $categoryIndex) {
-                $name = $categoryNames[$categoryIndex];
-                $fullInt = $base + ($i < $remainder ? 1 : 0);
-                $this->domainMarksConfig[$name] = [
-                    'full_marks' => $fullInt,
-                    'pass_marks' => (int) round($fullInt * 0.6),
-                ];
-            }
+            $this->domainMarksConfig[$name] = [
+                'full_marks' => $fullSum,
+                'pass_marks' => $passSum,
+            ];
         }
 
         $this->syncDomainConfigInputsFromConfig();

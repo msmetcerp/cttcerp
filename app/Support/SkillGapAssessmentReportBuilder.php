@@ -244,6 +244,8 @@ class SkillGapAssessmentReportBuilder
                         'description' => $criteria->description,
                         'max_marks' => $criteria->pivot->max_marks ?? $criteria->max_marks ?? 5,
                         'pass_marks' => $criteria->pivot->pass_marks ?? $criteria->pass_marks ?? 2,
+                        'domain_max_marks' => (int) ($criteria->pivot->domain_max_marks ?? 0),
+                        'domain_pass_marks' => (int) ($criteria->pivot->domain_pass_marks ?? 0),
                         'marks_secured' => $saved?->marks_secured,
                     ];
                 });
@@ -345,16 +347,26 @@ class SkillGapAssessmentReportBuilder
             }
 
             if ($full === null) {
-                $master = $masters->get($name);
-                if ($master?->domain_full_marks !== null && $master->domain_full_marks !== '') {
-                    $full = max(0, (int) $master->domain_full_marks);
-                    if ($pass === null && $master->domain_pass_marks !== null && $master->domain_pass_marks !== '') {
-                        $pass = max(0, (int) $master->domain_pass_marks);
+                $criteriaDomainFull = collect($groupedCriteria[$name] ?? [])->sum(fn ($r) => max(0, (int) ($r['domain_max_marks'] ?? 0)));
+                $criteriaDomainPass = collect($groupedCriteria[$name] ?? [])->sum(fn ($r) => max(0, (int) ($r['domain_pass_marks'] ?? 0)));
+
+                if ($criteriaDomainFull > 0) {
+                    $full = $criteriaDomainFull;
+                    if ($pass === null) {
+                        $pass = min($criteriaDomainPass, $full);
                     }
                 } else {
-                    $autoIndexes[] = $index;
-                    $byCategory[$name] = null; // fill later
-                    continue;
+                    $master = $masters->get($name);
+                    if ($master?->domain_full_marks !== null && $master->domain_full_marks !== '') {
+                        $full = max(0, (int) $master->domain_full_marks);
+                        if ($pass === null && $master->domain_pass_marks !== null && $master->domain_pass_marks !== '') {
+                            $pass = max(0, (int) $master->domain_pass_marks);
+                        }
+                    } else {
+                        $autoIndexes[] = $index;
+                        $byCategory[$name] = null; // fill later
+                        continue;
+                    }
                 }
             }
 

@@ -896,9 +896,9 @@ class SkillGapAssessmentForm extends Component
             ? $this->parseDomainMarksStorage($assessment->domain_marks_by_category)
             : ['secured' => [], 'config' => []];
 
-        // If no criteria domain marks are configured on the Job Role yet (legacy assessment), keep historical snapshot.
+        // Keep historical snapshot if assessment is already submitted, or if Job Role criteria have no domain marks set yet.
         foreach ($stored['config'] as $categoryName => $cfg) {
-            if (($this->domainMarksConfig[$categoryName]['full_marks'] ?? 0) === 0 && ($cfg['full_marks'] ?? 0) > 0) {
+            if ($assessment->isSubmitted() || (($this->domainMarksConfig[$categoryName]['full_marks'] ?? 0) === 0 && ($cfg['full_marks'] ?? 0) > 0)) {
                 $this->domainMarksConfig[$categoryName] = $cfg;
             }
         }

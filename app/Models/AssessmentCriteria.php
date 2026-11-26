@@ -19,7 +19,7 @@ class AssessmentCriteria extends Model
     public function jobRoles()
     {
         return $this->belongsToMany(JobRole::class, 'assessment_criteria_job_role')
-                    ->withPivot('max_marks', 'min_marks', 'pass_marks', 'sort_order')
+                    ->withPivot('max_marks', 'min_marks', 'pass_marks', 'domain_min_marks', 'domain_max_marks', 'domain_pass_marks', 'sort_order')
                     ->withTimestamps();
     }
 }

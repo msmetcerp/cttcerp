@@ -2217,50 +2217,11 @@
                     <td class="sga-num-cell" wire:key="sga-skill-gap-{{ $row['row_index'] }}">{{ $this->getSkillGap($row['row_index'], $row['pass_marks']) }}</td>
 
                     @if($rIdx === 0)
-                        @php $isDomainEdit = $this->isEditingDomainConfig($catIndex); @endphp
-                        <td class="sga-num-cell sga-domain-merged sga-domain-config-cell" rowspan="{{ $categoryRowSpan }}">
-                            <div class="sga-domain-config-stack">
-                                @if($isDomainEdit && empty($isFormLocked))
-                                    <input
-                                        type="number"
-                                        class="sga-domain-config-input"
-                                        min="0"
-                                        step="1"
-                                        wire:key="sga-domain-full-{{ $catIndex }}"
-                                        wire:model.live.debounce.300ms="domainFullInputs.{{ $catIndex }}"
-                                        title="Full marks for {{ $categoryName }}"
-                                    >
-                                @else
-                                    <span class="sga-domain-config-value">{{ $domainFullForCat }}</span>
-                                @endif
-                                @if(empty($isFormLocked))
-                                    <div class="sga-domain-config-actions">
-                                        @if($isDomainEdit)
-                                            <button type="button" class="sga-domain-config-btn" wire:click="finishEditDomainConfig({{ $catIndex }})">Done</button>
-                                            <button type="button" class="sga-domain-config-btn secondary" wire:click="resetDomainConfigToDefault({{ $catIndex }})">Default</button>
-                                        @else
-                                            <button type="button" class="sga-domain-config-btn secondary" wire:click="startEditDomainConfig({{ $catIndex }})">Edit</button>
-                                        @endif
-                                    </div>
-                                @endif
-                            </div>
+                        <td class="sga-num-cell sga-domain-merged" rowspan="{{ $categoryRowSpan }}">
+                            {{ $domainFullForCat }}
                         </td>
-                        <td class="sga-num-cell sga-domain-merged sga-domain-config-cell" rowspan="{{ $categoryRowSpan }}">
-                            <div class="sga-domain-config-stack">
-                                @if($isDomainEdit && empty($isFormLocked))
-                                    <input
-                                        type="number"
-                                        class="sga-domain-config-input"
-                                        min="0"
-                                        step="1"
-                                        wire:key="sga-domain-pass-{{ $catIndex }}"
-                                        wire:model.live.debounce.300ms="domainPassInputs.{{ $catIndex }}"
-                                        title="Pass marks for {{ $categoryName }}"
-                                    >
-                                @else
-                                    <span class="sga-domain-config-value">{{ $domainPassForCat }}</span>
-                                @endif
-                            </div>
+                        <td class="sga-num-cell sga-domain-merged" rowspan="{{ $categoryRowSpan }}">
+                            {{ $domainPassForCat }}
                         </td>
                         <td class="sga-num-cell sga-domain-merged" rowspan="{{ $categoryRowSpan }}">
                             <input

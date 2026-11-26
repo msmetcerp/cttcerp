@@ -36,7 +36,7 @@ class SkillGapAssessmentLookupController extends Controller
         $results = $query
             ->limit(self::LIMIT)
             ->get(['id', 'name'])
-            ->map(fn (Vendor $vendor): array => [
+            ->map(fn(Vendor $vendor): array => [
                 'value' => (string) $vendor->id,
                 'text' => $vendor->name,
             ])
@@ -46,7 +46,7 @@ class SkillGapAssessmentLookupController extends Controller
             $results = $this->ensureSelectedOption(
                 $results,
                 (string) $selectedId,
-                fn () => Vendor::query()->whereKey($selectedId)->value('name')
+                fn() => Vendor::query()->whereKey($selectedId)->value('name')
             );
         }
 
@@ -83,7 +83,7 @@ class SkillGapAssessmentLookupController extends Controller
         $results = $query
             ->limit(self::LIMIT)
             ->get(['id', 'name', 'employee_ref_no'])
-            ->map(fn (VendorEmployee $employee): array => [
+            ->map(fn(VendorEmployee $employee): array => [
                 'value' => (string) $employee->id,
                 'text' => $this->formatEmployeeLabel($employee),
             ])
@@ -122,7 +122,7 @@ class SkillGapAssessmentLookupController extends Controller
         $results = $query
             ->limit(self::LIMIT)
             ->get(['id', 'name'])
-            ->map(fn (JobRole $role): array => [
+            ->map(fn(JobRole $role): array => [
                 'value' => (string) $role->id,
                 'text' => $role->name,
             ])
@@ -132,12 +132,13 @@ class SkillGapAssessmentLookupController extends Controller
             $results = $this->ensureSelectedOption(
                 $results,
                 (string) $selectedId,
-                fn () => JobRole::query()->whereKey($selectedId)->value('name')
+                fn() => JobRole::query()->whereKey($selectedId)->value('name')
             );
         }
 
         return response()->json(['results' => $results]);
     }
+
 
     public function companyBpNames(Request $request): JsonResponse
     {
@@ -161,19 +162,19 @@ class SkillGapAssessmentLookupController extends Controller
 
         if ($search !== '') {
             $options = $options->filter(
-                fn (string $name): bool => str_contains(mb_strtolower($name), $search)
+                fn(string $name): bool => str_contains(mb_strtolower($name), $search)
             )->values();
         }
 
         $results = $options
             ->take(self::LIMIT)
-            ->map(fn (string $name): array => [
+            ->map(fn(string $name): array => [
                 'value' => $name,
                 'text' => $name,
             ])
             ->values();
 
-        if ($selected !== '' && !$results->contains(fn (array $row): bool => $row['value'] === $selected)) {
+        if ($selected !== '' && !$results->contains(fn(array $row): bool => $row['value'] === $selected)) {
             $results->prepend([
                 'value' => $selected,
                 'text' => $selected,
@@ -216,7 +217,7 @@ class SkillGapAssessmentLookupController extends Controller
      */
     private function ensureSelectedOption($results, string $selectedValue, callable $labelResolver)
     {
-        if ($results->contains(fn (array $row): bool => $row['value'] === $selectedValue)) {
+        if ($results->contains(fn(array $row): bool => $row['value'] === $selectedValue)) {
             return $results;
         }
 

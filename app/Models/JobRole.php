@@ -14,12 +14,13 @@ class JobRole extends Model
     protected $casts = [
         'wiring_category_order' => 'array',
         'wiring_skill_orders' => 'array',
+        'domain_marks_by_category' => 'array',
     ];
 
     public function assessmentCriterias()
     {
         return $this->belongsToMany(AssessmentCriteria::class, 'assessment_criteria_job_role')
-                    ->withPivot('id', 'max_marks', 'min_marks', 'pass_marks', 'sort_order')
+                    ->withPivot('id', 'max_marks', 'min_marks', 'pass_marks', 'domain_min_marks', 'domain_max_marks', 'domain_pass_marks', 'sort_order')
                     ->withTimestamps();
     }
 

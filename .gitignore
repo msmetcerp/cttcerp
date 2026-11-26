@@ -23,3 +23,10 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+
+# macOS metadata files
+._*
+.AppleDouble
+.LSOverride
+__MACOSX/

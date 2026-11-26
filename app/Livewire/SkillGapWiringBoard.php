@@ -487,6 +487,49 @@ class SkillGapWiringBoard extends Component
         $this->dispatch('sgw-pools-redraw');
     }
 
+   public function updateCriteriaDomainMarks(int $criteriaId, string $field, $value): void
+    {
+        $this->authorizeAccess();
+
+        if (!in_array($field, ['min_marks', 'max_marks', 'pass_marks'], true)) {
+            return;
+        }
+
+        $jobRole = JobRole::query()->findOrFail($this->jobRoleId);
+        $attached = $jobRole->assessmentCriterias()->whereKey($criteriaId)->first();
+
+        if (!$attached) {
+            session()->flash('wiring_error', 'Criteria is not attached to this job role.');
+
+            return;
+        }
+
+        $marks = [
+            'domain_min_marks' => (int) ($attached->pivot->domain_min_marks ?? 0),
+            'domain_max_marks' => (int) ($attached->pivot->domain_max_marks ?? 0),
+            'domain_pass_marks' => (int) ($attached->pivot->domain_pass_marks ?? 0),
+        ];
+
+        $marks['domain_' . $field] = max(0, (int) $value);
+
+        if ($marks['domain_min_marks'] > $marks['domain_max_marks'] && $marks['domain_max_marks'] > 0) {
+            session()->flash('wiring_error', 'Domain min marks cannot be greater than domain max marks.');
+
+            return;
+        }
+
+        if ($marks['domain_pass_marks'] > $marks['domain_max_marks'] && $marks['domain_max_marks'] > 0) {
+            session()->flash('wiring_error', 'Domain pass marks cannot be greater than domain max marks.');
+
+            return;
+        }
+
+        $jobRole->assessmentCriterias()->updateExistingPivot($criteriaId, $marks);
+
+        session()->flash('wiring_message', 'Domain Knowledge marks saved for this criteria on the job role.');
+        $this->dispatch('sgw-pools-redraw');
+    }
+
     /** @param list<int|string> $orderedIds */
     public function reorderCategories(array $orderedIds): void
     {
@@ -635,11 +678,16 @@ class SkillGapWiringBoard extends Component
 
                 $alignedSkillIds = $this->alignedSkillIdsForCategory($jobRole, $category->id);
 
+                $domainMarks = $jobRole->domain_marks_by_category[$category->id] ?? [];
+
                 return [
                     'id' => $category->id,
                     'label' => $category->name,
                     'criteria_count' => $criteriaCount,
                     'skill_count' => count($alignedSkillIds),
+                    'min_marks' => $domainMarks['min_marks'] ?? 0,
+                    'max_marks' => $domainMarks['max_marks'] ?? ($category->domain_full_marks ?? 0),
+                    'pass_marks' => $domainMarks['pass_marks'] ?? ($category->domain_pass_marks ?? 0),
                 ];
             })
             ->filter()
@@ -731,6 +779,9 @@ class SkillGapWiringBoard extends Component
                     'min_marks' => (int) ($criteria->pivot->min_marks ?? $criteria->min_marks ?? 0),
                     'max_marks' => (int) ($criteria->pivot->max_marks ?? $criteria->max_marks ?? 0),
                     'pass_marks' => (int) ($criteria->pivot->pass_marks ?? $criteria->pass_marks ?? 0),
+                    'domain_min_marks' => (int) ($criteria->pivot->domain_min_marks ?? 0),
+                    'domain_max_marks' => (int) ($criteria->pivot->domain_max_marks ?? 0),
+                    'domain_pass_marks' => (int) ($criteria->pivot->domain_pass_marks ?? 0),
                 ];
             })
             ->filter()

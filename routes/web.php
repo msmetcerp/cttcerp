@@ -7,6 +7,7 @@ use App\Http\Controllers\SiteController;
 use App\Http\Controllers\SkillGapAssessmentController;
 use App\Http\Controllers\SkillGapAssessmentLookupController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\VendorEmployeePdfController;
 
 Route::get('/', [SiteController::class, 'home'])->name('site.home');
 Route::get('/page/{slug}', [SiteController::class, 'page'])->name('site.page');
@@ -65,3 +66,18 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::get('/company-bp-names', [SkillGapAssessmentLookupController::class, 'companyBpNames'])->name('company-bp-names');
     });
 });
+
+Route::middleware(['auth'])->get(
+    '/vendor-employee-pdf-exports/{export}/download',
+    [VendorEmployeePdfController::class, 'download']
+)->name('vendor-employee-pdf-exports.download');
+
+Route::middleware(['auth'])->get(
+    '/vendor-employee-pdf-exports/{export}/status',
+    [VendorEmployeePdfController::class, 'status']
+)->name('vendor-employee-pdf-exports.status');
+
+Route::middleware(['auth'])->get(
+    '/vendor-employee-pdf-exports/{export}/progress',
+    [VendorEmployeePdfController::class, 'progress']
+)->name('vendor-employee-pdf-exports.progress');

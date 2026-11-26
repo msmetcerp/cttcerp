@@ -26,6 +26,7 @@ Thumbs.db
 
 
 # macOS metadata files
+start-queue.bat
 ._*
 .AppleDouble
 .LSOverride

@@ -17,7 +17,7 @@ class GenerateVendorEmployeePdf implements ShouldQueue
 
     public int $tries = 2;
 
-    public int $timeout = 300;
+    public int $timeout = 600;
 
     public function __construct(
         public int $exportId
@@ -25,6 +25,8 @@ class GenerateVendorEmployeePdf implements ShouldQueue
 
     public function handle(): void
     {
+        ini_set('memory_limit', '1024M');
+        set_time_limit(600);
         $export = VendorEmployeePdfExport::with('vendor')
             ->findOrFail($this->exportId);
 

@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('job_roles', function (Blueprint $table) {
-            $table->json('domain_marks_by_category')->nullable();
+            $table->longText('domain_marks_by_category')->nullable();
         });
     }
 

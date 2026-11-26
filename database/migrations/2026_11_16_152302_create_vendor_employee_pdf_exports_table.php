@@ -20,9 +20,9 @@ return new class extends Migration
                 ->constrained('vendors')
                 ->cascadeOnDelete();
 
-            $table->string('batch_id')->nullable()->index();
+            $table->string('batch_id', 100)->nullable()->index();
 
-            $table->string('status')->default('pending')->index();
+            $table->string('status', 50)->default('pending')->index();
 
             $table->unsignedInteger('total_employees')->default(0);
 

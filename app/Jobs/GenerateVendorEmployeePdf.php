@@ -26,7 +26,6 @@ class GenerateVendorEmployeePdf implements ShouldQueue
     public function handle(): void
     {
         ini_set('memory_limit', '1024M');
-        set_time_limit(600);
         $export = VendorEmployeePdfExport::with('vendor')
             ->findOrFail($this->exportId);
 

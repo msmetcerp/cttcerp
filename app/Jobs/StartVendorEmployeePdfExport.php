@@ -23,14 +23,16 @@ class StartVendorEmployeePdfExport implements ShouldQueue
         $export = VendorEmployeePdfExport::findOrFail($this->exportId);
 
         $employeeIds = VendorEmployee::query()
-            ->where('vendor_id', $export->vendor_id)
+            ->when($export->vendor_id, fn ($query) => $query->where('vendor_id', $export->vendor_id))
             ->orderBy('id')
             ->pluck('id');
 
         if ($employeeIds->isEmpty()) {
             $export->update([
                 'status' => 'failed',
-                'error_message' => 'No employees found for this vendor.',
+                'error_message' => $export->vendor_id
+                    ? 'No employees found for this vendor.'
+                    : 'No employees found.',
             ]);
 
             return;

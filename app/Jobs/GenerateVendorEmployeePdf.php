@@ -25,6 +25,8 @@ class GenerateVendorEmployeePdf implements ShouldQueue
 
     public function handle(): void
     {
+        ini_set('memory_limit', '2048M');
+
         $export = VendorEmployeePdfExport::with('vendor')
             ->findOrFail($this->exportId);
 
@@ -34,14 +36,34 @@ class GenerateVendorEmployeePdf implements ShouldQueue
         ]);
 
         $employees = VendorEmployee::query()
-            ->with('jobRole')
-            ->where('vendor_id', $export->vendor_id)
+            ->with(['jobRole:id,name'])
+            ->select([
+                'id',
+                'vendor_id',
+                'job_role_id',
+                'name',
+                'employee_ref_no',
+                'gate_pass_no',
+                'gender',
+                'basic_qualification',
+                'grade',
+                'department',
+                'designation',
+                'trade',
+                'phone_number',
+                'id_type',
+                'id_proof_no',
+                'plant_area_location',
+            ])
+            ->when($export->vendor_id, fn ($query) => $query->where('vendor_id', $export->vendor_id))
             ->orderBy('name')
             ->get();
 
         if ($employees->isEmpty()) {
             throw new \RuntimeException(
-                'No employees found for this vendor.'
+                $export->vendor_id
+                    ? 'No employees found for this vendor.'
+                    : 'No employees found.'
             );
         }
 
@@ -66,31 +88,59 @@ class GenerateVendorEmployeePdf implements ShouldQueue
             $photoPath = $data['photo_path'] ?? null;
 
             if ($photoPath && $disk->exists($photoPath)) {
-                $employee->pdf_photo = 'data:image/jpeg;base64,' .
-                    base64_encode($disk->get($photoPath));
+                $employee->pdf_photo = $disk->path($photoPath);
             }
         }
 
         $pdf = Pdf::loadView('pdf.vendor-employees', [
             'vendor' => $export->vendor,
             'employees' => $employees,
-        ])->setPaper('a4', 'portrait');
+        ])
+            ->setPaper('a4', 'portrait')
+            ->setOption('chroot', storage_path('app'));
+
+        $vendorSlug = $export->vendor
+            ? Str::slug($export->vendor->name)
+            : 'all-vendors';
 
         $fileName = 'vendor-employee-register-' .
-            Str::slug($export->vendor->name) . '-' .
+            $vendorSlug . '-' .
             $export->id . '.pdf';
 
         $filePath = 'vendor-employee-pdfs/' . $fileName;
 
         $disk->put($filePath, $pdf->output());
 
+        $totalCount = $employees->count();
+
+        unset($pdf, $employees);
+        gc_collect_cycles();
+
         $export->update([
             'status' => 'completed',
-            'processed_employees' => $employees->count(),
+            'processed_employees' => $totalCount,
             'file_path' => $filePath,
             'file_name' => $fileName,
             'error_message' => null,
         ]);
+
+        // Delete previous PDF files and records for the same vendor scope to prevent unnecessary storage usage.
+        $previousExports = VendorEmployeePdfExport::query()
+            ->where('id', '!=', $export->id)
+            ->when(
+                $export->vendor_id !== null,
+                fn ($query) => $query->where('vendor_id', $export->vendor_id),
+                fn ($query) => $query->whereNull('vendor_id')
+            )
+            ->get();
+
+        foreach ($previousExports as $oldExport) {
+            if ($oldExport->file_path && $disk->exists($oldExport->file_path)) {
+                $disk->delete($oldExport->file_path);
+            }
+
+            $oldExport->delete();
+        }
 
         $disk->deleteDirectory($tempDirectory);
     }

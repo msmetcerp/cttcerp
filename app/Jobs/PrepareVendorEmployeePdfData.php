@@ -36,8 +36,12 @@ class PrepareVendorEmployeePdfData implements ShouldQueue
         foreach ($this->employeeIds as $employeeId) {
 
             $employee = VendorEmployee::query()
-                ->where('vendor_id', $export->vendor_id)
-                ->findOrFail($employeeId);
+                ->when($export->vendor_id !== null, fn ($query) => $query->where('vendor_id', $export->vendor_id))
+                ->find($employeeId);
+
+            if (! $employee) {
+                continue;
+            }
 
             $photoPath = null;
             $sourcePath = $employee->photo_path;

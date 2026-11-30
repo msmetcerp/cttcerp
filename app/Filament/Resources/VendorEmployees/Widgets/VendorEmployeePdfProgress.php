@@ -2,7 +2,10 @@
 
 namespace App\Filament\Resources\VendorEmployees\Widgets;
 
+use App\Jobs\StartVendorEmployeePdfExport;
+use App\Models\Vendor;
 use App\Models\VendorEmployeePdfExport;
+use Filament\Notifications\Notification;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Storage;
 
@@ -14,6 +17,58 @@ class VendorEmployeePdfProgress extends Widget
 
     protected int | string | array $columnSpan = 'full';
 
+    public ?int $selectedVendorId = null;
+
+    public bool $isModal = false;
+
+    public static function startExport(?int $vendorId = null): VendorEmployeePdfExport
+    {
+        $export = VendorEmployeePdfExport::create([
+            'user_id' => auth()->id(),
+            'vendor_id' => $vendorId,
+            'status' => 'pending',
+            'total_employees' => 0,
+            'processed_employees' => 0,
+        ]);
+
+        session([
+            'vendor_employee_pdf_export_id' => $export->id,
+        ]);
+
+        StartVendorEmployeePdfExport::dispatch($export->id);
+
+        return $export;
+    }
+
+    public function triggerExport(): void
+    {
+        $existingExport = $this->getLatestExport();
+
+        if ($existingExport && in_array($existingExport->status, ['pending', 'processing'])) {
+            return;
+        }
+
+        $vendorId = filled($this->selectedVendorId)
+            ? (int) $this->selectedVendorId
+            : null;
+
+        if ($vendorId !== null && ! Vendor::whereKey($vendorId)->exists()) {
+            Notification::make()
+                ->title('Selected vendor not found.')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        self::startExport($vendorId);
+    }
+
+    public function getVendorsProperty()
+    {
+        return Vendor::query()->orderBy('name')->pluck('name', 'id');
+    }
+
     public function getLatestExport(): ?VendorEmployeePdfExport
     {
         $exportId = session('vendor_employee_pdf_export_id');
@@ -23,9 +78,9 @@ class VendorEmployeePdfProgress extends Widget
         }
 
         return VendorEmployeePdfExport::query()
+            ->with('vendor')
             ->whereKey($exportId)
             ->where('user_id', auth()->id())
-            ->where('vendor_id', session('sga.active_vendor_id'))
             ->first();
     }
 

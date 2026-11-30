@@ -6,15 +6,10 @@ use App\Exports\VendorEmployeeIdUpdateResultExport;
 use App\Exports\VendorEmployeeIdUpdateTemplateExport;
 use App\Exports\VendorEmployeesTemplateExport;
 use App\Filament\Resources\VendorEmployees\VendorEmployeeResource;
-use App\Filament\Resources\VendorEmployees\Widgets\VendorEmployeePdfProgress;
 use App\Imports\VendorEmployeeIdUpdateImport;
 use App\Imports\VendorEmployeesImport;
-use App\Jobs\StartVendorEmployeePdfExport;
 use App\Models\Vendor;
-use App\Models\VendorEmployee;
-use App\Models\VendorEmployeePdfExport;
 use App\Support\SkillGapAuthorization;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
@@ -23,137 +18,15 @@ use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
-use Livewire\Attributes\On;
 
 class ListVendorEmployees extends ListRecords
 {
-        public ?string $pdfExportStatus = null;
-
-        public ?string $pdfDownloadUrl = null;
-
-        #[On('vendor-pdf-export-status-updated')]
-        public function syncVendorPdfExportStatus(
-            string $status,
-            ?string $downloadUrl = null
-        ): void {
-            $this->pdfExportStatus = $status;
-            $this->pdfDownloadUrl = $downloadUrl;
-        }
-
-        protected function getCurrentVendorPdfExport(): ?VendorEmployeePdfExport
-        {
-            $exportId = session('vendor_employee_pdf_export_id');
-
-            if (! $exportId) {
-                return null;
-            }
-
-            return VendorEmployeePdfExport::query()
-                ->whereKey($exportId)
-                ->where('user_id', auth()->id())
-                ->where('vendor_id', session('sga.active_vendor_id'))
-                ->first();
-        }
-
-
     protected static string $resource = VendorEmployeeResource::class;
 
     protected function getHeaderActions(): array
     {
         return [
-            // Generate PDF button
-            Action::make('exportVendorEmployeesPdf')
-                ->label(function () {
-                    $export = $this->getCurrentVendorPdfExport();
-
-                    if ($export && in_array($export->status, ['pending', 'processing'])) {
-                        return 'Processing PDF...';
-                    }
-
-                    if ($export && $export->status === 'completed') {
-                        return 'Download PDF';
-                    }
-
-                    return 'Generate PDF';
-                })
-                ->icon(function () {
-                    $export = $this->getCurrentVendorPdfExport();
-
-                    return $export && $export->status === 'completed'
-                        ? 'heroicon-o-arrow-down-tray'
-                        : 'heroicon-o-document-arrow-down';
-                })
-                ->color('success')
-                ->disabled(fn () => in_array(
-                    $this->getCurrentVendorPdfExport()?->status,
-                    ['pending', 'processing']
-                ))
-                ->url(fn () => $this->getCurrentVendorPdfExport()?->status === 'completed'
-                    && $this->getCurrentVendorPdfExport()?->file_path
-                    && Storage::disk('local')->exists(
-                        $this->getCurrentVendorPdfExport()->file_path
-                    )
-                        ? route('vendor-employee-pdf-exports.download', [
-                            'export' => $this->getCurrentVendorPdfExport()->id,
-                        ])
-                        : null
-                )
-                ->action(function (): void {
-                    $existingExport = $this->getCurrentVendorPdfExport();
-
-                    if ($existingExport && in_array($existingExport->status, ['pending', 'processing'])) {
-                        return;
-                    }
-
-                    $vendorId = session('sga.active_vendor_id');
-
-                    if (! filled($vendorId)) {
-                        Notification::make()
-                            ->title('Please select a vendor first.')
-                            ->warning()
-                            ->send();
-
-                        return;
-                    }
-
-                    $vendor = Vendor::find($vendorId);
-
-                    if (! $vendor) {
-                        Notification::make()
-                            ->title('Selected vendor not found.')
-                            ->danger()
-                            ->send();
-
-                        return;
-                    }
-
-                    $export = VendorEmployeePdfExport::create([
-                        'user_id' => auth()->id(),
-                        'vendor_id' => $vendor->id,
-                        'status' => 'pending',
-                        'total_employees' => 0,
-                        'processed_employees' => 0,
-                    ]);
-
-                    session([
-                        'vendor_employee_pdf_export_id' => $export->id,
-                    ]);
-
-                    $this->pdfExportStatus = 'pending';
-                    $this->pdfDownloadUrl = null;
-
-                    StartVendorEmployeePdfExport::dispatch($export->id);
-
-                    // Notification::make()
-                    //     ->title('PDF generation started')
-                    //     ->body('You can continue working on this page.')
-                    //     ->success()
-                    //     ->send();
-                }),
-
-            // Existing Actions dropdown - unchanged
             ActionGroup::make([
                 CreateAction::make()
                     ->label('New vendor employee'),
@@ -350,6 +223,24 @@ class ListVendorEmployees extends ListRecords
                             'employee-id-update-result-' . now()->format('Y-m-d_His') . '.xlsx'
                         );
                     }),
+
+                Action::make('exportEmployeePdfModal')
+                    ->label('Export Employee PDF')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->modalHeading('Export Employee PDF')
+                    ->modalWidth('2xl')
+                    ->modalSubmitAction(false)
+                    ->modalCancelAction(false)
+                    ->mountUsing(function (): void {
+                        $exportId = session('vendor_employee_pdf_export_id');
+                        if ($exportId) {
+                            $export = \App\Models\VendorEmployeePdfExport::find($exportId);
+                            if (! $export || ! in_array($export->status, ['pending', 'processing'])) {
+                                session()->forget('vendor_employee_pdf_export_id');
+                            }
+                        }
+                    })
+                    ->modalContent(fn () => view('filament.resources.vendor-employees.pages.export-employee-pdf-modal')),
             ])
                 ->label('Actions')
                 ->icon('heroicon-m-chevron-down')
@@ -366,12 +257,5 @@ class ListVendorEmployees extends ListRecords
             'VendorEmployee',
             'create'
         );
-    }
-
-    protected function getHeaderWidgets(): array
-    {
-        return [
-            VendorEmployeePdfProgress::class,
-        ];
     }
 }

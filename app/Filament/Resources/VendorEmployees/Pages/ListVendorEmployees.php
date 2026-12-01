@@ -2,14 +2,17 @@
 
 namespace App\Filament\Resources\VendorEmployees\Pages;
 
+use App\Exports\VendorEmployeeDomainMarksTemplateExport;
 use App\Exports\VendorEmployeeIdUpdateResultExport;
 use App\Exports\VendorEmployeeIdUpdateTemplateExport;
 use App\Exports\VendorEmployeesTemplateExport;
 use App\Filament\Resources\VendorEmployees\VendorEmployeeResource;
+use App\Imports\VendorEmployeeDomainMarksImport;
 use App\Imports\VendorEmployeeIdUpdateImport;
 use App\Imports\VendorEmployeesImport;
 use App\Models\Vendor;
 use App\Support\SkillGapAuthorization;
+use App\Support\VendorDomainMarksHelper;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
@@ -17,7 +20,9 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Actions as SchemaActions;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ListVendorEmployees extends ListRecords
@@ -105,6 +110,169 @@ class ListVendorEmployees extends ListRecords
 
                         $notification = Notification::make()
                             ->title($import->duplicates !== [] ? 'Import completed — duplicates found' : 'Import completed')
+                            ->body($body);
+
+                        if ($hasIssues) {
+                            $notification->warning()->persistent();
+                        } else {
+                            $notification->success();
+                        }
+
+                        $notification->send();
+                    }),
+
+                Action::make('bulkUploadDomainMarks')
+                    ->label('Bulk Domain Marks Upload')
+                    ->icon('heroicon-o-clipboard-document-check')
+                    ->visible(fn () => $this->canImportEmployees())
+                    ->modalHeading('Bulk upload domain marks')
+                    ->modalDescription('Select a vendor and download the domain marks Excel template. Each Assessment Criteria has Full Mark, Pass Mark, and a blank Secured Mark column to fill in. Upload the completed sheet to update each employee\'s latest skill gap assessment.')
+                    ->modalSubmitActionLabel('Upload & Update Domain Marks')
+                    ->schema([
+                        Select::make('vendor_id')
+                            ->label('Vendor')
+                            ->options(fn () => Vendor::query()->orderBy('name')->pluck('name', 'id'))
+                            ->searchable()
+                            ->required()
+                            ->live()
+                            ->helperText(function ($get): string {
+                                $vendorId = $get('vendor_id');
+
+                                if (blank($vendorId)) {
+                                    return 'Choose a vendor to auto-detect its Job Role and download the template.';
+                                }
+
+                                $jobRole = VendorDomainMarksHelper::resolveJobRoleForVendor((int) $vendorId);
+
+                                if (! $jobRole) {
+                                    return 'No job role could be detected for this vendor\'s employees or assessments.';
+                                }
+
+                                $criteriaCount = VendorDomainMarksHelper::orderedCriteriaForJobRole($jobRole)->count();
+
+                                return "Detected Job Role: {$jobRole->name} ({$criteriaCount} assessment criteria).";
+                            }),
+
+                        SchemaActions::make([
+                            Action::make('downloadDomainMarksTemplate')
+                                ->label('Download Excel Template')
+                                ->icon('heroicon-o-document-arrow-down')
+                                ->color('info')
+                                ->disabled(fn ($get): bool => blank($get('vendor_id')))
+                                ->action(function ($get) {
+                                    $vendorId = $get('vendor_id');
+
+                                    if (blank($vendorId)) {
+                                        Notification::make()
+                                            ->title('Select a vendor first')
+                                            ->warning()
+                                            ->send();
+
+                                        return null;
+                                    }
+
+                                    $vendor = Vendor::query()->find((int) $vendorId);
+
+                                    if (! $vendor) {
+                                        Notification::make()
+                                            ->title('Selected vendor not found')
+                                            ->danger()
+                                            ->send();
+
+                                        return null;
+                                    }
+
+                                    $jobRole = VendorDomainMarksHelper::resolveJobRoleForVendor($vendor->id);
+
+                                    if (! $jobRole) {
+                                        Notification::make()
+                                            ->title('No Job Role detected')
+                                            ->body('Could not auto-detect a Job Role from this vendor\'s employees or assessments.')
+                                            ->warning()
+                                            ->send();
+
+                                        return null;
+                                    }
+
+                                    if (VendorDomainMarksHelper::orderedCriteriaForJobRole($jobRole)->isEmpty()) {
+                                        Notification::make()
+                                            ->title('No assessment criteria found')
+                                            ->body("The detected Job Role \"{$jobRole->name}\" has no assessment criteria attached.")
+                                            ->warning()
+                                            ->send();
+
+                                        return null;
+                                    }
+
+                                    return Excel::download(
+                                        new VendorEmployeeDomainMarksTemplateExport($vendor, $jobRole),
+                                        'domain-marks-template-' . Str::slug($vendor->name) . '.xlsx'
+                                    );
+                                }),
+                        ]),
+
+                        FileUpload::make('file')
+                            ->label('Completed Excel file')
+                            ->disk('local')
+                            ->directory('vendor-domain-marks-imports')
+                            ->acceptedFileTypes([
+                                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                                'application/vnd.ms-excel',
+                                'text/csv',
+                                'text/plain',
+                            ])
+                            ->required()
+                            ->maxSize(10240),
+                    ])
+                    ->action(function (array $data): void {
+                        $vendorId = (int) ($data['vendor_id'] ?? 0);
+                        $path = Storage::disk('local')->path($data['file']);
+
+                        $import = new VendorEmployeeDomainMarksImport(
+                            vendorId: $vendorId,
+                            actor: auth()->user(),
+                        );
+
+                        try {
+                            Excel::import($import, $path);
+                        } catch (\Throwable $exception) {
+                            Storage::disk('local')->delete($data['file']);
+
+                            Notification::make()
+                                ->title('Domain marks import failed')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        Storage::disk('local')->delete($data['file']);
+
+                        $body = "Updated: {$import->updated}, Unchanged: {$import->unchanged}, Skipped: {$import->skipped}.";
+
+                        $sections = [
+                            'Not found / No assessment' => $import->notFound,
+                            'Issues' => $import->errors,
+                        ];
+
+                        foreach ($sections as $heading => $items) {
+                            if ($items === []) {
+                                continue;
+                            }
+
+                            $count = count($items);
+                            $body .= "\n\n{$heading} ({$count}):\n" . implode("\n", array_slice($items, 0, 10));
+
+                            if ($count > 10) {
+                                $body .= "\n...and " . ($count - 10) . ' more.';
+                            }
+                        }
+
+                        $hasIssues = $import->notFound !== [] || $import->errors !== [];
+
+                        $notification = Notification::make()
+                            ->title($hasIssues ? 'Domain marks import completed with issues' : 'Domain marks updated')
                             ->body($body);
 
                         if ($hasIssues) {

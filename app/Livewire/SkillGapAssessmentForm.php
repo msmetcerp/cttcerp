@@ -2151,8 +2151,19 @@ class SkillGapAssessmentForm extends Component
                 $data['assessor_id'] = auth()->id();
             }
 
+            $existingDomainMarksByCriteriaId = [];
+
             if ($this->recordId) {
                 $assessment = SkillGapAssessment::with('assessor')->findOrFail($this->recordId);
+
+                if (! $this->jobRoleChanged) {
+                    $existingDomainMarksByCriteriaId = SkillGapAssessmentCriteria::query()
+                        ->where('skill_gap_assessment_id', $this->recordId)
+                        ->whereNotNull('domain_marks_secured')
+                        ->pluck('domain_marks_secured', 'assessment_criteria_id')
+                        ->all();
+                }
+
                 $assessment->update($data);
                 SkillGapAssessmentCriteria::where('skill_gap_assessment_id', $this->recordId)->delete();
             } else {
@@ -2168,6 +2179,7 @@ class SkillGapAssessmentForm extends Component
                     'skill_gap_assessment_id' => $assessment->id,
                     'assessment_criteria_id' => $row['criteria_id'],
                     'marks_secured' => $marks !== '' ? (int) $marks : 0,
+                    'domain_marks_secured' => $existingDomainMarksByCriteriaId[$row['criteria_id']] ?? null,
                 ]);
             }
 

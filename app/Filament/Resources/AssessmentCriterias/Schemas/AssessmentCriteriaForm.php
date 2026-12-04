@@ -20,13 +20,15 @@ class AssessmentCriteriaForm
                     ->columnSpanFull(),
                 TextInput::make('max_marks')
                     ->required()
-                    ->numeric(),
+                    ->numeric()
+                    ->default(0),
                 TextInput::make('min_marks')
                     ->numeric()
                     ->default(0),
                 TextInput::make('pass_marks')
                     ->required()
-                    ->numeric(),
+                    ->numeric()
+                    ->default(0),
             ]);
     }
 }

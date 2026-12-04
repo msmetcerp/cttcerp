@@ -43,9 +43,9 @@ class SkillGapWiringBoard extends Component
 
     public int $newCriteriaMinMarks = 0;
 
-    public int $newCriteriaMaxMarks = 5;
+    public int $newCriteriaMaxMarks = 0;
 
-    public int $newCriteriaPassMarks = 2;
+    public int $newCriteriaPassMarks = 0;
 
     public function mount(?int $jobRoleId = null): void
     {
@@ -244,7 +244,7 @@ class SkillGapWiringBoard extends Component
             'pass_marks' => max(0, $this->newCriteriaPassMarks),
         ]);
 
-        $this->attachCriteriaToJobRole($criteria->id);
+        $this->attachCriteriaToJobRole($criteria->id, useFormMarks: true);
         $this->closePicker();
 
         session()->flash('wiring_message', 'Criteria created and added to this job role.');
@@ -255,8 +255,8 @@ class SkillGapWiringBoard extends Component
         $this->newItemName = '';
         $this->newCriteriaDescription = '';
         $this->newCriteriaMinMarks = 0;
-        $this->newCriteriaMaxMarks = 5;
-        $this->newCriteriaPassMarks = 2;
+        $this->newCriteriaMaxMarks = 0;
+        $this->newCriteriaPassMarks = 0;
     }
 
     public function pickItem(int $id): void
@@ -333,7 +333,7 @@ class SkillGapWiringBoard extends Component
         $this->dispatch('sgw-pools-redraw');
     }
 
-    public function attachCriteriaToJobRole(int $criteriaId): void
+    public function attachCriteriaToJobRole(int $criteriaId, bool $useFormMarks = false): void
     {
         $this->authorizeAccess();
 
@@ -357,12 +357,12 @@ class SkillGapWiringBoard extends Component
         $nextSort = (int) ($jobRole->assessmentCriterias()->max('assessment_criteria_job_role.sort_order') ?? 0) + 1;
 
         $jobRole->assessmentCriterias()->attach($criteriaId, [
-            'max_marks' => $criteria->max_marks ?? 0,
-            'min_marks' => $criteria->min_marks ?? 0,
-            'pass_marks' => $criteria->pass_marks ?? 0,
+            'max_marks' => $useFormMarks ? max(0, $this->newCriteriaMaxMarks) : 0,
+            'min_marks' => $useFormMarks ? max(0, $this->newCriteriaMinMarks) : 0,
+            'pass_marks' => $useFormMarks ? max(0, $this->newCriteriaPassMarks) : 0,
             'domain_min_marks' => 0,
-            'domain_max_marks' => 5,
-            'domain_pass_marks' => 2,
+            'domain_max_marks' => 0,
+            'domain_pass_marks' => 0,
             'sort_order' => $nextSort,
         ]);
 
@@ -509,8 +509,8 @@ class SkillGapWiringBoard extends Component
 
         $marks = [
             'domain_min_marks' => (int) ($attached->pivot->domain_min_marks ?? 0),
-            'domain_max_marks' => (int) ($attached->pivot->domain_max_marks ?? 5),
-            'domain_pass_marks' => (int) ($attached->pivot->domain_pass_marks ?? 2),
+            'domain_max_marks' => (int) ($attached->pivot->domain_max_marks ?? 0),
+            'domain_pass_marks' => (int) ($attached->pivot->domain_pass_marks ?? 0),
         ];
 
         $marks['domain_' . $field] = max(0, (int) $value);
@@ -779,12 +779,12 @@ class SkillGapWiringBoard extends Component
                 return [
                     'id' => $criteria->id,
                     'label' => $criteria->description,
-                    'min_marks' => (int) ($criteria->pivot->min_marks ?? $criteria->min_marks ?? 0),
-                    'max_marks' => (int) ($criteria->pivot->max_marks ?? $criteria->max_marks ?? 0),
-                    'pass_marks' => (int) ($criteria->pivot->pass_marks ?? $criteria->pass_marks ?? 0),
+                    'min_marks' => (int) ($criteria->pivot->min_marks ?? 0),
+                    'max_marks' => (int) ($criteria->pivot->max_marks ?? 0),
+                    'pass_marks' => (int) ($criteria->pivot->pass_marks ?? 0),
                     'domain_min_marks' => (int) ($criteria->pivot->domain_min_marks ?? 0),
-                    'domain_max_marks' => (int) ($criteria->pivot->domain_max_marks ?? 5),
-                    'domain_pass_marks' => (int) ($criteria->pivot->domain_pass_marks ?? 2),
+                    'domain_max_marks' => (int) ($criteria->pivot->domain_max_marks ?? 0),
+                    'domain_pass_marks' => (int) ($criteria->pivot->domain_pass_marks ?? 0),
                 ];
             })
             ->filter()

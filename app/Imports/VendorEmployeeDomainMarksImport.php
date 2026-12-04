@@ -7,12 +7,13 @@ use App\Models\JobRole;
 use App\Models\SkillGapAssessment;
 use App\Models\User;
 use App\Models\VendorEmployee;
+use App\Support\JobRoleBulkMarksHelper;
 use App\Support\SkillGapAssessmentChangeLogger;
 use App\Support\VendorDomainMarksHelper;
 use Illuminate\Support\Collection;
-use Maatwebsite\Excel\Concerns\ToArray;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
-class VendorEmployeeDomainMarksImport implements ToArray
+class VendorEmployeeDomainMarksImport
 {
     public int $updated = 0;
 
@@ -26,70 +27,27 @@ class VendorEmployeeDomainMarksImport implements ToArray
     /** @var list<string> */
     public array $errors = [];
 
-    /**
-     * Per-row outcome for the downloadable report.
-     *
-     * @var list<array<string, string>>
-     */
-    public array $results = [];
-
-    /** @var array<int, array<string, string>> */
-    protected array $inputByLine = [];
-
-    /** @var array<int, array<string, string>> */
-    protected array $outcomeByLine = [];
-
-    protected ?JobRole $explicitDefaultJobRole = null;
+    /** @var array<int, string> */
+    protected array $seenEnteredEmployees = [];
 
     public function __construct(
         protected int $vendorId,
-        protected ?JobRole $defaultJobRole = null,
         protected ?User $actor = null,
-    ) {
-        $this->explicitDefaultJobRole = $defaultJobRole;
-    }
+    ) {}
 
-    public function array(array $rows): void
+    public function import(string $filePath): void
     {
-        if (count($rows) < 2) {
-            $this->errors[] = 'Invalid template: expected 2 header rows and employee data rows.';
+        $spreadsheet = IOFactory::load($filePath);
 
-            return;
-        }
+        $allRoles = JobRole::query()->with('assessmentCriterias')->get();
+        $rolesByNormName = [];
+        $rolesBySheetTitle = [];
+        $usedTitles = [];
 
-        $headerRow1 = $rows[0] ?? [];
-        $headerRow2 = $rows[1] ?? [];
-
-        $hasJobRoleColumn = VendorDomainMarksHelper::normalizeText((string) ($headerRow1[2] ?? '')) === 'job role';
-        $criteriaStartCol = $hasJobRoleColumn ? 3 : 2;
-
-        $columnMappings = $this->parseColumnMappings($headerRow1, $headerRow2, $criteriaStartCol);
-
-        if ($columnMappings === []) {
-            $this->errors[] = 'Could not find any "Secured Mark" assessment criteria columns in the uploaded file. Please use the downloaded template.';
-
-            return;
-        }
-
-        if (! $this->explicitDefaultJobRole) {
-            $sheetFullMarks = $this->extractSheetFullMarksByCriteriaId($rows, $columnMappings);
-            $inferredSheetRole = VendorDomainMarksHelper::inferJobRoleFromSheetCriteria(
-                array_values(array_filter(array_column($columnMappings, 'criteria_id'))),
-                $sheetFullMarks,
-            );
-
-            $this->defaultJobRole = $inferredSheetRole
-                ?? VendorDomainMarksHelper::resolveJobRoleForVendor($this->vendorId);
-
-            // Re-parse once with the resolved template role in case any header cell had a typo or blank title.
-            if ($this->defaultJobRole && in_array(null, array_column($columnMappings, 'criteria_id'), true)) {
-                $columnMappings = $this->parseColumnMappings($headerRow1, $headerRow2, $criteriaStartCol);
-            }
-        }
-
-        $jobRolesByNormName = [];
-        foreach (JobRole::query()->get() as $role) {
-            $jobRolesByNormName[VendorDomainMarksHelper::normalizeText((string) $role->name)] = $role;
+        foreach ($allRoles as $role) {
+            $rolesByNormName[VendorDomainMarksHelper::normalizeText((string) $role->name)] = $role;
+            $sheetKey = JobRoleBulkMarksHelper::uniqueSheetTitle((string) $role->name, (int) $role->id, $usedTitles);
+            $rolesBySheetTitle[mb_strtolower($sheetKey)] = $role;
         }
 
         $vendorEmployees = VendorEmployee::query()
@@ -112,56 +70,149 @@ class VendorEmployeeDomainMarksImport implements ToArray
             }
         }
 
+        $globalCriteriaByNormDesc = [];
+        foreach (AssessmentCriteria::query()->with('specificSkill.skillCategory')->get(['id', 'specific_skill_id', 'description']) as $criteria) {
+            $norm = VendorDomainMarksHelper::normalizeText((string) $criteria->description);
+            if ($norm !== '' && ! isset($globalCriteriaByNormDesc[$norm])) {
+                $globalCriteriaByNormDesc[$norm] = $criteria;
+            }
+        }
+
         $roleSlotCache = [];
-        $seenEmployeeIds = [];
+        $vendorFallbackRole = VendorDomainMarksHelper::resolveJobRoleForVendor($this->vendorId);
+        $processedSheets = 0;
+
+        foreach ($spreadsheet->getWorksheetIterator() as $worksheet) {
+            $sheetTitle = $worksheet->getTitle();
+            $rows = $worksheet->toArray(null, true, true, false);
+
+            if ($this->isSheetEmpty($rows)) {
+                continue;
+            }
+
+            $processedSheets++;
+
+            $this->processSheet(
+                sheetTitle: $sheetTitle,
+                rows: $rows,
+                rolesByNormName: $rolesByNormName,
+                rolesBySheetTitle: $rolesBySheetTitle,
+                byRef: $byRef,
+                byName: $byName,
+                globalCriteriaByNormDesc: $globalCriteriaByNormDesc,
+                roleSlotCache: $roleSlotCache,
+                vendorFallbackRole: $vendorFallbackRole,
+            );
+        }
+
+        if ($processedSheets === 0) {
+            $this->errors[] = 'The uploaded workbook contains no data rows.';
+        }
+    }
+
+    /**
+     * @param  array<int, array<int, mixed>>  $rows
+     * @param  array<string, JobRole>  $rolesByNormName
+     * @param  array<string, JobRole>  $rolesBySheetTitle
+     * @param  array<string, list<VendorEmployee>>  $byRef
+     * @param  array<string, list<VendorEmployee>>  $byName
+     * @param  array<string, AssessmentCriteria>  $globalCriteriaByNormDesc
+     * @param  array<int, array<string, mixed>>  $roleSlotCache
+     */
+    protected function processSheet(
+        string $sheetTitle,
+        array $rows,
+        array $rolesByNormName,
+        array $rolesBySheetTitle,
+        array $byRef,
+        array $byName,
+        array $globalCriteriaByNormDesc,
+        array &$roleSlotCache,
+        ?JobRole $vendorFallbackRole,
+    ): void {
+        $subHeaderRowIdx = $this->detectSubHeaderRowIndex($rows);
+
+        if ($subHeaderRowIdx === null) {
+            $this->errors[] = "Sheet \"{$sheetTitle}\": could not find Full Mark / Pass Mark / Secured Mark header row.";
+
+            return;
+        }
+
+        $categoryRow = $subHeaderRowIdx >= 2 ? ($rows[$subHeaderRowIdx - 2] ?? []) : [];
+        $criteriaRow = $rows[$subHeaderRowIdx - 1] ?? [];
+        $subHeaderRow = $rows[$subHeaderRowIdx] ?? [];
+        $dataStartIdx = $subHeaderRowIdx + 1;
+
+        $hasJobRoleColumn = $this->hasJobRoleHeaderColumn($rows, $subHeaderRowIdx);
+        $criteriaStartCol = $hasJobRoleColumn ? 3 : 2;
+
+        $sheetTitleKey = mb_strtolower(trim($sheetTitle));
+        $sheetRoleFromTitle = ($sheetTitleKey !== '' && $sheetTitleKey !== 'unassigned')
+            ? ($rolesByNormName[VendorDomainMarksHelper::normalizeText($sheetTitle)] ?? $rolesBySheetTitle[$sheetTitleKey] ?? null)
+            : null;
+
+        $columnMappings = $this->parseColumnMappings(
+            categoryRow: $categoryRow,
+            criteriaRow: $criteriaRow,
+            subHeaderRow: $subHeaderRow,
+            criteriaStartCol: $criteriaStartCol,
+            defaultRole: $sheetRoleFromTitle,
+            globalCriteriaByNormDesc: $globalCriteriaByNormDesc,
+            roleSlotCache: $roleSlotCache,
+        );
+
+        if ($columnMappings === []) {
+            $this->errors[] = "Sheet \"{$sheetTitle}\": could not find any \"Secured Mark\" columns.";
+
+            return;
+        }
+
+        $inferredSheetRole = $sheetRoleFromTitle;
+        if (! $inferredSheetRole) {
+            $sheetFullMarks = $this->extractSheetFullMarksByCriteriaId($rows, $dataStartIdx, $columnMappings);
+            $inferredSheetRole = VendorDomainMarksHelper::inferJobRoleFromSheetCriteria(
+                array_values(array_filter(array_column($columnMappings, 'criteria_id'))),
+                $sheetFullMarks,
+            );
+
+            if ($inferredSheetRole && in_array(null, array_column($columnMappings, 'criteria_id'), true)) {
+                $columnMappings = $this->parseColumnMappings(
+                    categoryRow: $categoryRow,
+                    criteriaRow: $criteriaRow,
+                    subHeaderRow: $subHeaderRow,
+                    criteriaStartCol: $criteriaStartCol,
+                    defaultRole: $inferredSheetRole,
+                    globalCriteriaByNormDesc: $globalCriteriaByNormDesc,
+                    roleSlotCache: $roleSlotCache,
+                );
+            }
+        }
+
+        $fallbackSheetRole = $sheetRoleFromTitle ?? $inferredSheetRole ?? $vendorFallbackRole;
 
         foreach ($rows as $rowIndex => $row) {
-            if ($rowIndex < 2) {
+            if ($rowIndex < $dataStartIdx || $this->isEmptyRow($row)) {
                 continue;
             }
 
             $line = $rowIndex + 1;
-
-            if ($this->isEmptyRow($row)) {
-                continue;
-            }
-
             $employeeIdInput = trim((string) ($row[0] ?? ''));
             $employeeNameInput = trim((string) ($row[1] ?? ''));
             $jobRoleInput = $hasJobRoleColumn ? trim((string) ($row[2] ?? '')) : '';
 
-            $this->inputByLine[$line] = [
-                'employee_id' => $employeeIdInput,
-                'employee_name' => $employeeNameInput,
-                'job_role' => $jobRoleInput,
-            ];
-
             if ($employeeIdInput === '' && $employeeNameInput === '') {
-                $reason = 'Employee ID or Employee Name is required.';
-                $this->errors[] = "Row {$line}: {$reason}";
-                $this->skip($line, $reason);
+                $this->errors[] = "[{$sheetTitle}] Row {$line}: Employee ID or Employee Name is required.";
+                $this->skipped++;
 
                 continue;
             }
 
-            $employee = $this->resolveVendorEmployee($employeeIdInput, $employeeNameInput, $byRef, $byName, $line);
+            $employee = $this->resolveVendorEmployee($sheetTitle, $employeeIdInput, $employeeNameInput, $byRef, $byName, $line);
 
             if (! $employee) {
                 continue;
             }
 
-            if (isset($seenEmployeeIds[$employee->id])) {
-                $reason = "Duplicate row for employee \"{$employee->name}\" (already processed at row {$seenEmployeeIds[$employee->id]}).";
-                $this->errors[] = "Row {$line}: {$reason}";
-                $this->skip($line, $reason, $employee);
-
-                continue;
-            }
-
-            $seenEmployeeIds[$employee->id] = $line;
-
-            // Check whether the assessor entered any Secured Mark on this row before requiring an assessment,
-            // so untouched rows in a large vendor sheet do not produce false "0 reports" warnings.
             $hasAnyEntered = false;
             foreach ($columnMappings as $mapping) {
                 if (trim((string) ($row[$mapping['secured_col']] ?? '')) !== '') {
@@ -170,49 +221,36 @@ class VendorEmployeeDomainMarksImport implements ToArray
                 }
             }
 
-            $assessment = VendorDomainMarksHelper::latestAssessmentForEmployee($employee->id);
-
             if (! $hasAnyEntered) {
                 $this->unchanged++;
-                $this->setOutcome(
-                    $line,
-                    'Unchanged',
-                    'No',
-                    'No secured marks entered on this row.',
-                    $employee,
-                    $assessment,
-                    $assessment?->competency_marks !== null
-                        ? VendorDomainMarksHelper::formatNumeric((float) $assessment->competency_marks)
-                        : '',
-                    $assessment?->competency_marks !== null
-                        ? VendorDomainMarksHelper::formatNumeric((float) $assessment->competency_marks)
-                        : '',
-                    (string) ($assessment?->competency_evaluation ?? ''),
-                );
 
                 continue;
             }
 
-            $sheetJobRole = $jobRoleInput !== ''
-                ? ($jobRolesByNormName[VendorDomainMarksHelper::normalizeText($jobRoleInput)] ?? null)
+            if (isset($this->seenEnteredEmployees[$employee->id])) {
+                $this->errors[] = "[{$sheetTitle}] Row {$line}: Duplicate marks entered for \"{$employee->name}\" (already processed at {$this->seenEnteredEmployees[$employee->id]}).";
+                $this->skipped++;
+
+                continue;
+            }
+
+            $this->seenEnteredEmployees[$employee->id] = "{$sheetTitle} row {$line}";
+
+            $assessment = VendorDomainMarksHelper::latestAssessmentForEmployee($employee->id);
+
+            $rowCellRole = $jobRoleInput !== ''
+                ? ($rolesByNormName[VendorDomainMarksHelper::normalizeText($jobRoleInput)] ?? null)
                 : null;
 
-            $fallbackRole = $sheetJobRole ?? $employee->jobRole ?? $this->defaultJobRole;
+            $fallbackRole = $rowCellRole ?? $employee->jobRole ?? $fallbackSheetRole;
 
             $jobRole = $assessment
                 ? VendorDomainMarksHelper::resolveJobRoleForAssessment($assessment, $fallbackRole)
-                : ($fallbackRole ?? VendorDomainMarksHelper::resolveJobRoleForVendor($this->vendorId));
-
-            if ($jobRole && $jobRoleInput === '') {
-                $this->inputByLine[$line]['job_role'] = (string) $jobRole->name;
-            }
+                : $fallbackRole;
 
             if (! $jobRole) {
-                $reason = $assessment
-                    ? "Could not determine Job Role for \"{$employee->name}\" (assessment #{$assessment->id})."
-                    : "Could not determine Job Role for \"{$employee->name}\".";
-                $this->errors[] = "Row {$line}: {$reason}";
-                $this->skip($line, $reason, $employee, $assessment);
+                $this->errors[] = "[{$sheetTitle}] Row {$line}: Could not determine Job Role for \"{$employee->name}\".";
+                $this->skipped++;
 
                 continue;
             }
@@ -222,6 +260,7 @@ class VendorEmployeeDomainMarksImport implements ToArray
 
             $enteredByCriteriaId = [];
             $rowError = null;
+            $sawUnchangedLegacyCategory = false;
 
             foreach ($columnMappings as $mapping) {
                 $rawValue = trim((string) ($row[$mapping['secured_col']] ?? ''));
@@ -235,7 +274,7 @@ class VendorEmployeeDomainMarksImport implements ToArray
                     break;
                 }
 
-                $numeric = (float) $rawValue;
+                $numeric = round((float) $rawValue, 2);
 
                 if ($numeric < 0) {
                     $rowError = "Secured mark ({$rawValue}) for \"{$mapping['label']}\" cannot be negative.";
@@ -257,21 +296,63 @@ class VendorEmployeeDomainMarksImport implements ToArray
                     break;
                 }
 
-                $maxMarks = $roleSlotIndex['by_id']->has($matchedCriteria->id)
+                $criterionMax = $roleSlotIndex['by_id']->has($matchedCriteria->id)
                     ? VendorDomainMarksHelper::domainMarksForCriterion($roleSlotIndex['by_id']->get($matchedCriteria->id))['full_marks']
                     : (is_numeric($row[$mapping['full_col']] ?? null) ? max(0, (int) $row[$mapping['full_col']]) : 0);
 
-                if ($numeric > $maxMarks) {
-                    $rowError = "Secured mark ({$rawValue}) exceeds Full Mark ({$maxMarks}) for \"{$matchedCriteria->description}\".";
-                    break;
+                if ($numeric <= $criterionMax) {
+                    $enteredByCriteriaId[(int) $matchedCriteria->id] = $numeric;
+
+                    continue;
                 }
 
-                $enteredByCriteriaId[(int) $matchedCriteria->id] = round($numeric, 2);
+                // Legacy category-fallback rows place the category's Full/Pass/Secured in slot 0 when slots 1..N are blank.
+                $sheetFullVal = ($mapping['full_col'] !== null && is_numeric($row[$mapping['full_col']] ?? null))
+                    ? max(0, (int) $row[$mapping['full_col']])
+                    : $criterionMax;
+
+                if ($mapping['slot_in_category'] === 0 && $sheetFullVal > $criterionMax) {
+                    $categoryCriteriaList = $this->categoryCriteriaListForMapping($roleSlotIndex, $mapping);
+                    $categoryFullMarks = 0;
+
+                    foreach ($categoryCriteriaList as $catCrit) {
+                        $categoryFullMarks += VendorDomainMarksHelper::domainMarksForCriterion($catCrit)['full_marks'];
+                    }
+
+                    $otherSlotsBlank = $this->areSiblingCategorySlotsBlank($row, $columnMappings, $mapping);
+
+                    if ($otherSlotsBlank && $categoryFullMarks > 0 && $sheetFullVal <= $categoryFullMarks && $numeric <= $categoryFullMarks) {
+                        if ($this->matchesUnchangedLegacyCategory($assessment, $matchedCriteria, $categoryCriteriaList, $numeric)) {
+                            $sawUnchangedLegacyCategory = true;
+
+                            continue;
+                        }
+
+                        $remaining = $numeric;
+                        foreach ($categoryCriteriaList as $catCrit) {
+                            $cFull = VendorDomainMarksHelper::domainMarksForCriterion($catCrit)['full_marks'];
+                            $portion = min($remaining, (float) $cFull);
+                            $enteredByCriteriaId[(int) $catCrit->id] = round($portion, 2);
+                            $remaining = max(0.0, round($remaining - $portion, 2));
+                        }
+
+                        continue;
+                    }
+                }
+
+                $rowError = "Secured mark ({$rawValue}) exceeds Full Mark ({$criterionMax}) for \"{$matchedCriteria->description}\".";
+                break;
             }
 
             if ($rowError !== null) {
-                $this->errors[] = "Row {$line}: {$rowError}";
-                $this->skip($line, $rowError, $employee, $assessment);
+                $this->errors[] = "[{$sheetTitle}] Row {$line}: {$rowError}";
+                $this->skipped++;
+
+                continue;
+            }
+
+            if ($enteredByCriteriaId === [] && $sawUnchangedLegacyCategory) {
+                $this->unchanged++;
 
                 continue;
             }
@@ -299,92 +380,109 @@ class VendorEmployeeDomainMarksImport implements ToArray
 
             if (! $outcome['changed'] && ! $createdDraft) {
                 $this->unchanged++;
-                $this->setOutcome(
-                    $line,
-                    'Unchanged',
-                    'No',
-                    'Domain marks are already up to date.',
-                    $employee,
-                    $assessment,
-                    $outcome['previous_marks'],
-                    $outcome['new_marks'],
-                    $outcome['evaluation'],
-                );
 
                 continue;
             }
 
             $this->updated++;
-            $this->setOutcome(
-                $line,
-                'Updated',
-                'Yes',
-                $createdDraft ? 'Domain marks saved (draft assessment created).' : 'Domain marks updated.',
-                $employee,
-                $assessment,
-                $outcome['previous_marks'],
-                $outcome['new_marks'],
-                $outcome['evaluation'],
-            );
         }
-
-        $this->buildResults();
     }
 
     /**
-     * @param  array<int, mixed>  $headerRow1
-     * @param  array<int, mixed>  $headerRow2
-     * @return list<array{
-     *   secured_col: int,
-     *   full_col: int|null,
-     *   criteria_id: int|null,
-     *   label: string,
-     *   norm_label: string,
-     *   norm_category: string,
-     *   category_index: int,
-     *   slot_in_category: int,
-     *   position: int
-     * }>
+     * @param  array<int, array<int, mixed>>  $rows
      */
-    protected function parseColumnMappings(array $headerRow1, array $headerRow2, int $criteriaStartCol = 3): array
+    protected function detectSubHeaderRowIndex(array $rows): ?int
     {
-        $defaultSlotIndex = $this->defaultJobRole
-            ? VendorDomainMarksHelper::buildRoleSlotIndex($this->defaultJobRole)
-            : null;
+        foreach ([2, 1] as $candidateIdx) {
+            if (! isset($rows[$candidateIdx]) || ! is_array($rows[$candidateIdx])) {
+                continue;
+            }
 
-        $roleCriteria = $defaultSlotIndex ? $defaultSlotIndex['ordered'] : collect();
-        $allCriteriaByNormDesc = $defaultSlotIndex ? $defaultSlotIndex['by_norm_desc'] : [];
-
-        // Also index global AssessmentCriteria with their category in case the header came from another role.
-        $globalCriteriaByNormDesc = [];
-        foreach (AssessmentCriteria::query()->with('specificSkill.skillCategory')->get(['id', 'specific_skill_id', 'description']) as $criteria) {
-            $norm = VendorDomainMarksHelper::normalizeText((string) $criteria->description);
-            if ($norm !== '' && ! isset($globalCriteriaByNormDesc[$norm])) {
-                $globalCriteriaByNormDesc[$norm] = $criteria;
+            foreach ($rows[$candidateIdx] as $cell) {
+                $norm = VendorDomainMarksHelper::normalizeText((string) $cell);
+                if (in_array($norm, ['secured mark', 'secured marks', 'sec', 'sec.', 'secured'], true)) {
+                    return $candidateIdx;
+                }
             }
         }
 
-        $maxCols = max(count($headerRow1), count($headerRow2));
+        return null;
+    }
+
+    /**
+     * @param  array<int, array<int, mixed>>  $rows
+     */
+    protected function hasJobRoleHeaderColumn(array $rows, int $subHeaderRowIdx): bool
+    {
+        for ($r = 0; $r <= $subHeaderRowIdx; $r++) {
+            if (VendorDomainMarksHelper::normalizeText((string) ($rows[$r][2] ?? '')) === 'job role') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<int, mixed>  $categoryRow
+     * @param  array<int, mixed>  $criteriaRow
+     * @param  array<int, mixed>  $subHeaderRow
+     * @param  array<string, AssessmentCriteria>  $globalCriteriaByNormDesc
+     * @param  array<int, array<string, mixed>>  $roleSlotCache
+     * @return list<array<string, mixed>>
+     */
+    protected function parseColumnMappings(
+        array $categoryRow,
+        array $criteriaRow,
+        array $subHeaderRow,
+        int $criteriaStartCol,
+        ?JobRole $defaultRole,
+        array $globalCriteriaByNormDesc,
+        array &$roleSlotCache,
+    ): array {
+        $defaultSlotIndex = null;
+        if ($defaultRole) {
+            $roleSlotCache[$defaultRole->id] ??= VendorDomainMarksHelper::buildRoleSlotIndex($defaultRole);
+            $defaultSlotIndex = $roleSlotCache[$defaultRole->id];
+        }
+
+        $roleCriteria = $defaultSlotIndex ? $defaultSlotIndex['ordered'] : collect();
+        $roleCriteriaByNormDesc = $defaultSlotIndex ? $defaultSlotIndex['by_norm_desc'] : [];
+
+        $maxCols = max(count($categoryRow), count($criteriaRow), count($subHeaderRow));
         $mappings = [];
         $questionIndex = 0;
+        $lastHeaderCategory = '';
+        $catIndexMap = [];
+        $slotCountsByCat = [];
 
         for ($col = $criteriaStartCol; $col < $maxCols; $col++) {
-            $subLabel = VendorDomainMarksHelper::normalizeText((string) ($headerRow2[$col] ?? ''));
+            $rawHeaderCat = trim((string) ($categoryRow[$col] ?? ''));
+            if ($rawHeaderCat !== '') {
+                $lastHeaderCategory = $rawHeaderCat;
+            }
 
+            $subLabel = VendorDomainMarksHelper::normalizeText((string) ($subHeaderRow[$col] ?? ''));
             if (! in_array($subLabel, ['secured mark', 'secured marks', 'sec', 'sec.', 'secured'], true)) {
                 continue;
             }
 
-            // Merged cells in Row 1 place the text in the leftmost column of the 3-column block.
+            // Merged cells place the label in the first column of the 3-column block.
             $criteriaLabel = '';
+            $headerCatForBlock = $lastHeaderCategory;
             for ($lookback = 0; $lookback <= 2; $lookback++) {
                 if ($col - $lookback < $criteriaStartCol) {
                     continue;
                 }
-                $candidate = trim((string) ($headerRow1[$col - $lookback] ?? ''));
-                if ($candidate !== '') {
+                if ($headerCatForBlock === '') {
+                    $catCandidate = trim((string) ($categoryRow[$col - $lookback] ?? ''));
+                    if ($catCandidate !== '') {
+                        $headerCatForBlock = $catCandidate;
+                    }
+                }
+                $candidate = trim((string) ($criteriaRow[$col - $lookback] ?? ''));
+                if ($candidate !== '' && $criteriaLabel === '') {
                     $criteriaLabel = $candidate;
-                    break;
                 }
             }
 
@@ -393,7 +491,7 @@ class VendorEmployeeDomainMarksImport implements ToArray
                 if ($col - $lookback < $criteriaStartCol) {
                     continue;
                 }
-                $siblingLabel = VendorDomainMarksHelper::normalizeText((string) ($headerRow2[$col - $lookback] ?? ''));
+                $siblingLabel = VendorDomainMarksHelper::normalizeText((string) ($subHeaderRow[$col - $lookback] ?? ''));
                 if (in_array($siblingLabel, ['full mark', 'full marks', 'marks', 'max marks'], true)) {
                     $fullCol = $col - $lookback;
                     break;
@@ -402,34 +500,49 @@ class VendorEmployeeDomainMarksImport implements ToArray
 
             $normLabel = VendorDomainMarksHelper::normalizeText($criteriaLabel);
             $criteriaId = null;
-            $normCategory = '';
+            $normCategory = VendorDomainMarksHelper::normalizeText($headerCatForBlock);
 
-            if ($normLabel !== '' && isset($allCriteriaByNormDesc[$normLabel])) {
-                $matched = $allCriteriaByNormDesc[$normLabel];
+            if ($normLabel !== '' && isset($roleCriteriaByNormDesc[$normLabel])) {
+                $matched = $roleCriteriaByNormDesc[$normLabel];
                 $criteriaId = (int) $matched->id;
-                $normCategory = VendorDomainMarksHelper::normalizeText((string) ($matched->specificSkill?->skillCategory?->name ?? ''));
+                $normCategory = $normCategory !== ''
+                    ? $normCategory
+                    : VendorDomainMarksHelper::normalizeText((string) ($matched->specificSkill?->skillCategory?->name ?? ''));
             } elseif ($normLabel !== '' && isset($globalCriteriaByNormDesc[$normLabel])) {
                 $matched = $globalCriteriaByNormDesc[$normLabel];
                 $criteriaId = (int) $matched->id;
-                $normCategory = VendorDomainMarksHelper::normalizeText((string) ($matched->specificSkill?->skillCategory?->name ?? ''));
+                $normCategory = $normCategory !== ''
+                    ? $normCategory
+                    : VendorDomainMarksHelper::normalizeText((string) ($matched->specificSkill?->skillCategory?->name ?? ''));
             } elseif ($roleCriteria->has($questionIndex)) {
                 $matched = $roleCriteria->get($questionIndex);
                 $criteriaId = (int) $matched->id;
-                $normCategory = VendorDomainMarksHelper::normalizeText((string) ($matched->specificSkill?->skillCategory?->name ?? ''));
+                $normCategory = $normCategory !== ''
+                    ? $normCategory
+                    : VendorDomainMarksHelper::normalizeText((string) ($matched->specificSkill?->skillCategory?->name ?? ''));
                 if ($criteriaLabel === '') {
                     $criteriaLabel = (string) $matched->description;
                     $normLabel = VendorDomainMarksHelper::normalizeText($criteriaLabel);
                 }
             }
 
-            $meta = ($criteriaId !== null && isset($defaultSlotIndex['meta_by_id'][$criteriaId]))
-                ? $defaultSlotIndex['meta_by_id'][$criteriaId]
-                : [
+            if ($defaultSlotIndex && $criteriaId !== null && isset($defaultSlotIndex['meta_by_id'][$criteriaId])) {
+                $meta = $defaultSlotIndex['meta_by_id'][$criteriaId];
+            } else {
+                $catKey = $normCategory !== '' ? $normCategory : ('cat_' . intdiv($questionIndex, 4));
+                if (! array_key_exists($catKey, $catIndexMap)) {
+                    $catIndexMap[$catKey] = count($catIndexMap);
+                }
+                $slotInCat = $slotCountsByCat[$catKey] ?? 0;
+                $slotCountsByCat[$catKey] = $slotInCat + 1;
+
+                $meta = [
                     'position' => $questionIndex,
                     'norm_category' => $normCategory,
-                    'category_index' => intdiv($questionIndex, 4),
-                    'slot_in_category' => $questionIndex % 4,
+                    'category_index' => $catIndexMap[$catKey],
+                    'slot_in_category' => $slotInCat,
                 ];
+            }
 
             $mappings[] = [
                 'secured_col' => $col,
@@ -450,17 +563,15 @@ class VendorEmployeeDomainMarksImport implements ToArray
     }
 
     /**
-     * Find the most frequent numeric Full Mark per mapped criterion ID across data rows.
-     *
      * @param  array<int, array<int, mixed>>  $rows
      * @param  list<array<string, mixed>>  $columnMappings
      * @return array<int, int>
      */
-    protected function extractSheetFullMarksByCriteriaId(array $rows, array $columnMappings): array
+    protected function extractSheetFullMarksByCriteriaId(array $rows, int $dataStartIdx, array $columnMappings): array
     {
         $counts = [];
 
-        foreach (array_slice($rows, 2) as $row) {
+        foreach (array_slice($rows, $dataStartIdx) as $row) {
             foreach ($columnMappings as $mapping) {
                 $cid = $mapping['criteria_id'] ?? null;
                 $fullCol = $mapping['full_col'] ?? null;
@@ -489,10 +600,90 @@ class VendorEmployeeDomainMarksImport implements ToArray
     }
 
     /**
+     * @param  array<string, mixed>  $roleSlotIndex
+     * @param  array<string, mixed>  $mapping
+     * @return list<AssessmentCriteria>
+     */
+    protected function categoryCriteriaListForMapping(array $roleSlotIndex, array $mapping): array
+    {
+        $normCat = $mapping['norm_category'] ?? '';
+        if ($normCat !== '' && ! empty($roleSlotIndex['by_category_slot'][$normCat])) {
+            return $roleSlotIndex['by_category_slot'][$normCat];
+        }
+
+        return $roleSlotIndex['by_category_index_slot'][$mapping['category_index']] ?? [];
+    }
+
+    /**
+     * @param  array<int, mixed>  $row
+     * @param  list<array<string, mixed>>  $columnMappings
+     * @param  array<string, mixed>  $slotZeroMapping
+     */
+    protected function areSiblingCategorySlotsBlank(array $row, array $columnMappings, array $slotZeroMapping): bool
+    {
+        foreach ($columnMappings as $candidate) {
+            if ($candidate['secured_col'] === $slotZeroMapping['secured_col']) {
+                continue;
+            }
+
+            $sameCat = ($slotZeroMapping['norm_category'] !== '' && $candidate['norm_category'] === $slotZeroMapping['norm_category'])
+                || $candidate['category_index'] === $slotZeroMapping['category_index'];
+
+            if ($sameCat && trim((string) ($row[$candidate['secured_col']] ?? '')) !== '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  list<AssessmentCriteria>  $categoryCriteriaList
+     */
+    protected function matchesUnchangedLegacyCategory(
+        ?SkillGapAssessment $assessment,
+        AssessmentCriteria $matchedCriteria,
+        array $categoryCriteriaList,
+        float $numeric,
+    ): bool {
+        if (! $assessment) {
+            return false;
+        }
+
+        $assessment->loadMissing('criteria');
+        $byId = $assessment->criteria->keyBy('assessment_criteria_id');
+
+        foreach ($categoryCriteriaList as $catCrit) {
+            $saved = $byId->get($catCrit->id)?->domain_marks_secured;
+            if ($saved !== null && $saved !== '') {
+                return false;
+            }
+        }
+
+        $categoryName = trim((string) ($matchedCriteria->specificSkill?->skillCategory?->name ?? 'Uncategorized'));
+        $normCat = VendorDomainMarksHelper::normalizeText($categoryName);
+
+        foreach ((array) ($assessment->domain_marks_by_category ?? []) as $key => $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+            if (VendorDomainMarksHelper::normalizeText((string) $key) === $normCat
+                && isset($entry['secured'])
+                && is_numeric($entry['secured'])
+            ) {
+                return abs((float) $entry['secured'] - $numeric) <= 0.001;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param  array<string, list<VendorEmployee>>  $byRef
      * @param  array<string, list<VendorEmployee>>  $byName
      */
     protected function resolveVendorEmployee(
+        string $sheetTitle,
         string $employeeIdInput,
         string $employeeNameInput,
         array $byRef,
@@ -520,16 +711,14 @@ class VendorEmployeeDomainMarksImport implements ToArray
                     }
                 }
 
-                $reason = "Employee ID \"{$employeeIdInput}\" matches multiple employees in this vendor.";
-                $this->errors[] = "Row {$line}: {$reason}";
-                $this->skip($line, $reason);
+                $this->errors[] = "[{$sheetTitle}] Row {$line}: Employee ID \"{$employeeIdInput}\" matches multiple employees in this vendor.";
+                $this->skipped++;
 
                 return null;
             }
 
-            $reason = "No employee with ID \"{$employeeIdInput}\" found in this vendor.";
-            $this->notFound[] = "Row {$line}: {$reason}";
-            $this->skip($line, $reason);
+            $this->notFound[] = "[{$sheetTitle}] Row {$line}: No employee with ID \"{$employeeIdInput}\" found in this vendor.";
+            $this->skipped++;
 
             return null;
         }
@@ -542,89 +731,30 @@ class VendorEmployeeDomainMarksImport implements ToArray
         }
 
         if (count($nameMatches) > 1) {
-            $reason = "Employee name \"{$employeeNameInput}\" matches multiple employees in this vendor (provide ID).";
-            $this->errors[] = "Row {$line}: {$reason}";
-            $this->skip($line, $reason);
+            $this->errors[] = "[{$sheetTitle}] Row {$line}: Employee name \"{$employeeNameInput}\" matches multiple employees in this vendor (provide ID).";
+            $this->skipped++;
 
             return null;
         }
 
-        $reason = "No employee named \"{$employeeNameInput}\" found in this vendor.";
-        $this->notFound[] = "Row {$line}: {$reason}";
-        $this->skip($line, $reason);
+        $this->notFound[] = "[{$sheetTitle}] Row {$line}: No employee named \"{$employeeNameInput}\" found in this vendor.";
+        $this->skipped++;
 
         return null;
     }
 
-    protected function buildResults(): void
+    /**
+     * @param  array<int, array<int, mixed>>  $rows
+     */
+    protected function isSheetEmpty(array $rows): bool
     {
-        $lines = array_keys($this->inputByLine);
-        sort($lines);
-
-        foreach ($lines as $line) {
-            $input = $this->inputByLine[$line];
-            $outcome = $this->outcomeByLine[$line] ?? [
-                'uploaded' => 'No',
-                'status' => 'Skipped',
-                'reason' => 'Not processed.',
-                'employee_name' => $input['employee_name'],
-                'assessment_id' => '',
-                'previous_domain_marks' => '',
-                'new_domain_marks' => '',
-                'competency_evaluation' => '',
-            ];
-
-            $this->results[] = [
-                'row' => (string) $line,
-                'employee_id' => $input['employee_id'],
-                'employee_name' => $outcome['employee_name'] ?: $input['employee_name'],
-                'job_role' => $input['job_role'] ?? '',
-                'uploaded' => $outcome['uploaded'],
-                'status' => $outcome['status'],
-                'reason' => $outcome['reason'],
-                'assessment_id' => $outcome['assessment_id'],
-                'previous_domain_marks' => $outcome['previous_domain_marks'],
-                'new_domain_marks' => $outcome['new_domain_marks'],
-                'competency_evaluation' => $outcome['competency_evaluation'],
-            ];
+        foreach ($rows as $row) {
+            if (! $this->isEmptyRow($row)) {
+                return false;
+            }
         }
-    }
 
-    protected function skip(
-        int $line,
-        string $reason,
-        ?VendorEmployee $employee = null,
-        ?\App\Models\SkillGapAssessment $assessment = null,
-    ): void {
-        $this->skipped++;
-        $this->setOutcome($line, 'Skipped', 'No', $reason, $employee, $assessment);
-    }
-
-    protected function setOutcome(
-        int $line,
-        string $status,
-        string $uploaded,
-        string $reason,
-        ?VendorEmployee $employee = null,
-        ?\App\Models\SkillGapAssessment $assessment = null,
-        ?string $previousDomainMarks = null,
-        ?string $newDomainMarks = null,
-        ?string $competencyEvaluation = null,
-    ): void {
-        $existingMarks = $assessment?->competency_marks !== null
-            ? VendorDomainMarksHelper::formatNumeric((float) $assessment->competency_marks)
-            : '';
-
-        $this->outcomeByLine[$line] = [
-            'uploaded' => $uploaded,
-            'status' => $status,
-            'reason' => $reason,
-            'employee_name' => $employee?->name ?? '',
-            'assessment_id' => $assessment ? (string) $assessment->id : '',
-            'previous_domain_marks' => $previousDomainMarks ?? $existingMarks,
-            'new_domain_marks' => $newDomainMarks ?? $existingMarks,
-            'competency_evaluation' => $competencyEvaluation ?? (string) ($assessment?->competency_evaluation ?? ''),
-        ];
+        return true;
     }
 
     /**
@@ -632,8 +762,12 @@ class VendorEmployeeDomainMarksImport implements ToArray
      */
     protected function isEmptyRow(array $row): bool
     {
-        return Collection::make($row)
-            ->filter(fn ($value): bool => trim((string) $value) !== '')
-            ->isEmpty();
+        foreach ($row as $cell) {
+            if (trim((string) $cell) !== '') {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

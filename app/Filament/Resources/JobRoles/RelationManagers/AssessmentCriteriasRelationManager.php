@@ -74,22 +74,14 @@ class AssessmentCriteriasRelationManager extends RelationManager
                                 if (!$skillId) return \App\Models\AssessmentCriteria::pluck('description', 'id');
                                 return \App\Models\AssessmentCriteria::where('specific_skill_id', $skillId)->pluck('description', 'id');
                             })
-                            ->live()
-                            ->afterStateUpdated(function (callable $set, $state) {
-                                if ($state) {
-                                    $criteria = \App\Models\AssessmentCriteria::find($state);
-                                    if ($criteria) {
-                                        $set('max_marks', $criteria->max_marks);
-                                        $set('min_marks', $criteria->min_marks);
-                                        $set('pass_marks', $criteria->pass_marks);
-                                    }
-                                }
-                            })
                             ->required(),
 
-                        TextInput::make('max_marks')->numeric()->required(),
+                        TextInput::make('max_marks')->numeric()->required()->default(0),
                         TextInput::make('min_marks')->numeric()->default(0),
-                        TextInput::make('pass_marks')->numeric()->required(),
+                        TextInput::make('pass_marks')->numeric()->required()->default(0),
+                        TextInput::make('domain_min_marks')->numeric()->default(0),
+                        TextInput::make('domain_max_marks')->numeric()->default(0),
+                        TextInput::make('domain_pass_marks')->numeric()->default(0),
                     ]),
             ])
             ->recordActions([

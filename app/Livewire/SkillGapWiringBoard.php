@@ -360,6 +360,9 @@ class SkillGapWiringBoard extends Component
             'max_marks' => $criteria->max_marks ?? 0,
             'min_marks' => $criteria->min_marks ?? 0,
             'pass_marks' => $criteria->pass_marks ?? 0,
+            'domain_min_marks' => 0,
+            'domain_max_marks' => 5,
+            'domain_pass_marks' => 2,
             'sort_order' => $nextSort,
         ]);
 
@@ -506,8 +509,8 @@ class SkillGapWiringBoard extends Component
 
         $marks = [
             'domain_min_marks' => (int) ($attached->pivot->domain_min_marks ?? 0),
-            'domain_max_marks' => (int) ($attached->pivot->domain_max_marks ?? 0),
-            'domain_pass_marks' => (int) ($attached->pivot->domain_pass_marks ?? 0),
+            'domain_max_marks' => (int) ($attached->pivot->domain_max_marks ?? 5),
+            'domain_pass_marks' => (int) ($attached->pivot->domain_pass_marks ?? 2),
         ];
 
         $marks['domain_' . $field] = max(0, (int) $value);
@@ -780,8 +783,8 @@ class SkillGapWiringBoard extends Component
                     'max_marks' => (int) ($criteria->pivot->max_marks ?? $criteria->max_marks ?? 0),
                     'pass_marks' => (int) ($criteria->pivot->pass_marks ?? $criteria->pass_marks ?? 0),
                     'domain_min_marks' => (int) ($criteria->pivot->domain_min_marks ?? 0),
-                    'domain_max_marks' => (int) ($criteria->pivot->domain_max_marks ?? 0),
-                    'domain_pass_marks' => (int) ($criteria->pivot->domain_pass_marks ?? 0),
+                    'domain_max_marks' => (int) ($criteria->pivot->domain_max_marks ?? 5),
+                    'domain_pass_marks' => (int) ($criteria->pivot->domain_pass_marks ?? 2),
                 ];
             })
             ->filter()

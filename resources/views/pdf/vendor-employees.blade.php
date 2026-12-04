@@ -128,7 +128,7 @@
 
         <p>
             <strong>Selected Vendor:</strong>
-            {{ $vendor->name }}
+            {{ $vendor?->name ?? 'All Vendors' }}
         </p>
 
         <p>
@@ -139,91 +139,18 @@
 
     @foreach ($employees as $index => $employee)
 
-        <table class="employee-card">
+        <table class="employee-card details-table">
             <tr>
-                <td colspan="3" class="employee-heading">
+                <td colspan="5" class="employee-heading" style="padding: 6px;">
                     {{ $index + 1 }}. {{ $employee->name ?? 'N/A' }}
                 </td>
             </tr>
-
             <tr>
-                <!-- LEFT COLUMN -->
-                <td width="36%">
-                    <table class="details-table">
-                        <tr>
-                            <td class="field-label">Employee ID</td>
-                            <td>{{ $employee->employee_ref_no ?: '—' }}</td>
-                        </tr>
-
-                        <tr>
-                            <td class="field-label">Gate Pass No</td>
-                            <td>{{ $employee->gate_pass_no ?: '—' }}</td>
-                        </tr>
-
-                        <tr>
-                            <td class="field-label">Gender</td>
-                            <td>{{ $employee->gender ?: '—' }}</td>
-                        </tr>
-
-                        <tr>
-                            <td class="field-label">Job Role</td>
-                            <td>{{ $employee->jobRole?->name ?? '—' }}</td>
-                        </tr>
-
-                        <tr>
-                            <td class="field-label">Qualification</td>
-                            <td>{{ $employee->basic_qualification ?: '—' }}</td>
-                        </tr>
-                    </table>
-                </td>
-
-                <!-- MIDDLE COLUMN -->
-                <td width="44%">
-                    <table class="details-table">
-                        <tr>
-                            <td class="field-label">Grade</td>
-                            <td>{{ $employee->grade ?: '—' }}</td>
-                        </tr>
-
-                        <tr>
-                            <td class="field-label">Department</td>
-                            <td>{{ $employee->department ?: '—' }}</td>
-                        </tr>
-
-                        <tr>
-                            <td class="field-label">Designation</td>
-                            <td>{{ $employee->designation ?: '—' }}</td>
-                        </tr>
-
-                        <tr>
-                            <td class="field-label">Trade</td>
-                            <td>{{ $employee->trade ?: '—' }}</td>
-                        </tr>
-
-                        <tr>
-                            <td class="field-label">Phone</td>
-                            <td>{{ $employee->phone_number ?: '—' }}</td>
-                        </tr>
-
-                        <tr>
-                            <td class="field-label">ID Type</td>
-                            <td>{{ $employee->id_type ?: '—' }}</td>
-                        </tr>
-
-                        <tr>
-                            <td class="field-label">ID Proof No</td>
-                            <td>{{ $employee->id_proof_no ?: '—' }}</td>
-                        </tr>
-
-                        <tr>
-                            <td class="field-label">Plant / Area</td>
-                            <td>{{ $employee->plant_area_location ?: '—' }}</td>
-                        </tr>
-                    </table>
-                </td>
-
-                <!-- RIGHT COLUMN: PHOTO -->
-                <td width="20%" class="photo-cell">
+                <td class="field-label" style="width: 15%;">Employee ID</td>
+                <td style="width: 21%;">{{ $employee->employee_ref_no ?: '—' }}</td>
+                <td class="field-label" style="width: 17%;">Grade</td>
+                <td style="width: 27%;">{{ $employee->grade ?: '—' }}</td>
+                <td rowspan="8" style="width: 20%;" class="photo-cell">
                     @if ($employee->pdf_photo)
                         <img src="{{ $employee->pdf_photo }}" class="employee-photo">
                     @else
@@ -232,6 +159,48 @@
                         </div>
                     @endif
                 </td>
+            </tr>
+            <tr>
+                <td class="field-label">Gate Pass No</td>
+                <td>{{ $employee->gate_pass_no ?: '—' }}</td>
+                <td class="field-label">Department</td>
+                <td>{{ $employee->department ?: '—' }}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Gender</td>
+                <td>{{ $employee->gender ?: '—' }}</td>
+                <td class="field-label">Designation</td>
+                <td>{{ $employee->designation ?: '—' }}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Job Role</td>
+                <td>{{ $employee->jobRole?->name ?? '—' }}</td>
+                <td class="field-label">Trade</td>
+                <td>{{ $employee->trade ?: '—' }}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Qualification</td>
+                <td>{{ $employee->basic_qualification ?: '—' }}</td>
+                <td class="field-label">Phone</td>
+                <td>{{ $employee->phone_number ?: '—' }}</td>
+            </tr>
+            <tr>
+                <td class="field-label"></td>
+                <td></td>
+                <td class="field-label">ID Type</td>
+                <td>{{ $employee->id_type ?: '—' }}</td>
+            </tr>
+            <tr>
+                <td class="field-label"></td>
+                <td></td>
+                <td class="field-label">ID Proof No</td>
+                <td>{{ $employee->id_proof_no ?: '—' }}</td>
+            </tr>
+            <tr>
+                <td class="field-label"></td>
+                <td></td>
+                <td class="field-label">Plant / Area</td>
+                <td>{{ $employee->plant_area_location ?: '—' }}</td>
             </tr>
         </table>
 

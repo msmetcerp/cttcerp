@@ -247,6 +247,7 @@ class SkillGapAssessmentReportBuilder
                         'domain_max_marks' => (int) ($criteria->pivot->domain_max_marks ?? 0),
                         'domain_pass_marks' => (int) ($criteria->pivot->domain_pass_marks ?? 0),
                         'marks_secured' => $saved?->marks_secured,
+                        'domain_marks_secured' => $saved?->domain_marks_secured,
                     ];
                 });
             }
@@ -271,6 +272,7 @@ class SkillGapAssessmentReportBuilder
                 'max_marks' => $criteria->max_marks ?? 5,
                 'pass_marks' => $criteria->pass_marks ?? 2,
                 'marks_secured' => $saved->marks_secured,
+                'domain_marks_secured' => $saved->domain_marks_secured,
             ];
 
             $rowIndex++;
@@ -344,6 +346,16 @@ class SkillGapAssessmentReportBuilder
             } elseif ($entry !== null && $entry !== '' && is_numeric($entry)) {
                 $secured = (float) $entry;
                 $hasSecured = true;
+            }
+
+            if ($secured === null) {
+                $criteriaSecuredValues = collect($groupedCriteria[$name] ?? [])
+                    ->filter(fn ($r) => isset($r['domain_marks_secured']) && is_numeric($r['domain_marks_secured']));
+
+                if ($criteriaSecuredValues->isNotEmpty()) {
+                    $secured = (float) $criteriaSecuredValues->sum(fn ($r) => (float) $r['domain_marks_secured']);
+                    $hasSecured = true;
+                }
             }
 
             if ($full === null) {

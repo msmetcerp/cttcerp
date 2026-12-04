@@ -219,3 +219,49 @@ it('puts New job role as 1st option and Bulk Job Role Marks Upload as 2nd option
     expect((int) $jeC1->pivot->domain_max_marks)->toBe(25);
     expect((int) $jeC1->pivot->domain_pass_marks)->toBe(10);
 });
+
+it('syncs updated JobRole full and pass marks to job_roles.domain_marks_by_category and existing assessments', function () {
+    $fixture = seedJobRoleBulkMarksFixture();
+
+    $emp = VendorEmployee::query()->where('vendor_id', $fixture['vendor']->id)->first();
+    $assessment = SkillGapAssessment::create([
+        'vendor_employee_id' => $emp->id,
+        'job_role_id' => $fixture['juniorEngineer']->id,
+        'assessment_date' => '2026-06-20',
+        'status' => SkillGapAssessment::STATUS_SUBMITTED,
+        'competency_marks' => 8,
+        'domain_marks_by_category' => [
+            'Safety & Compliance Competency' => [
+                'full_marks' => 10,
+                'pass_marks' => 4,
+                'secured' => 8,
+            ],
+        ],
+    ]);
+
+    $roles = collect([$fixture['juniorEngineer']]);
+    $binary = Excel::raw(new JobRoleMarksTemplateExport($roles), \Maatwebsite\Excel\Excel::XLSX);
+
+    $tempPath = tempnam(sys_get_temp_dir(), 'jr_sync_') . '.xlsx';
+    file_put_contents($tempPath, $binary);
+
+    $spreadsheet = IOFactory::load($tempPath);
+    $sheet = $spreadsheet->getSheetByName('Junior Engineer');
+    // Update both criteria in Safety & Compliance to Domain Full=10, Domain Pass=4 => category total 20 / 8.
+    $sheet->setCellValue('D3', 10)->setCellValue('E3', 4);
+    $sheet->setCellValue('D4', 10)->setCellValue('E4', 4);
+    IOFactory::createWriter($spreadsheet, 'Xlsx')->save($tempPath);
+
+    $import = new JobRoleMarksImport($fixture['vendor']->id, syncExistingAssessments: true);
+    $import->import($tempPath);
+    @unlink($tempPath);
+
+    expect($import->updated)->toBe(1);
+    expect($import->assessmentsSynced)->toBe(1);
+    expect($fixture['juniorEngineer']->fresh()->domain_marks_by_category)->not->toBeNull();
+
+    $freshAssessment = $assessment->fresh();
+    expect($freshAssessment->domain_marks_by_category['Safety & Compliance Competency']['full_marks'])->toBe(20);
+    expect($freshAssessment->domain_marks_by_category['Safety & Compliance Competency']['pass_marks'])->toBe(8);
+    expect($freshAssessment->domain_marks_by_category['Safety & Compliance Competency']['secured'])->toEqual(8);
+});

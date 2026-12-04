@@ -25,11 +25,16 @@ class VendorEmployeeDomainMarksTemplateExport implements FromArray, WithColumnWi
     /** @var Collection<int, \App\Models\AssessmentCriteria> */
     protected Collection $orderedCriteria;
 
+    /** @var array<string, mixed> */
+    protected array $templateSlotIndex;
+
     public function __construct(
         protected Vendor $vendor,
         protected JobRole $jobRole,
+        protected bool $filterByJobRole = false,
     ) {
-        $this->orderedCriteria = VendorDomainMarksHelper::orderedCriteriaForJobRole($this->jobRole);
+        $this->templateSlotIndex = VendorDomainMarksHelper::buildRoleSlotIndex($this->jobRole);
+        $this->orderedCriteria = $this->templateSlotIndex['ordered'];
     }
 
     public function array(): array
@@ -51,9 +56,9 @@ class VendorEmployeeDomainMarksTemplateExport implements FromArray, WithColumnWi
 
         $employees = VendorEmployee::query()
             ->with([
-                'jobRole.assessmentCriterias',
+                'jobRole',
                 'assessments' => fn ($query) => $query
-                    ->with(['jobRole.assessmentCriterias', 'criteria'])
+                    ->with(['jobRole', 'criteria'])
                     ->orderByDesc('updated_at')
                     ->orderByDesc('id'),
             ])
@@ -61,6 +66,8 @@ class VendorEmployeeDomainMarksTemplateExport implements FromArray, WithColumnWi
             ->orderBy('name')
             ->orderBy('id')
             ->get();
+
+        $roleSlotCache = [];
 
         foreach ($employees as $employee) {
             $latestAssessment = $employee->assessments->first();
@@ -73,9 +80,18 @@ class VendorEmployeeDomainMarksTemplateExport implements FromArray, WithColumnWi
                 : null;
 
             $displayJobRole = $completedJobRole ?? $employee->jobRole;
-            $overridePivotMap = $displayJobRole
-                ? $displayJobRole->loadMissing('assessmentCriterias')->assessmentCriterias->keyBy('id')
-                : null;
+            $effectiveRole = $displayJobRole
+                ?? ($latestAssessment ? ($latestAssessment->jobRole ?? VendorDomainMarksHelper::resolveJobRoleForAssessment($latestAssessment, $this->jobRole)) : null);
+
+            if ($this->filterByJobRole && (int) ($effectiveRole?->id ?? 0) !== (int) $this->jobRole->id) {
+                continue;
+            }
+
+            $targetSlotIndex = null;
+            if ($effectiveRole) {
+                $roleSlotCache[$effectiveRole->id] ??= VendorDomainMarksHelper::buildRoleSlotIndex($effectiveRole);
+                $targetSlotIndex = $roleSlotCache[$effectiveRole->id];
+            }
 
             $savedCriteriaById = $latestAssessment
                 ? $latestAssessment->criteria->keyBy('assessment_criteria_id')
@@ -88,8 +104,27 @@ class VendorEmployeeDomainMarksTemplateExport implements FromArray, WithColumnWi
             ];
 
             foreach ($this->orderedCriteria as $criteria) {
-                $marks = VendorDomainMarksHelper::domainMarksForCriterion($criteria, $overridePivotMap);
-                $savedRow = $savedCriteriaById?->get($criteria->id);
+                $meta = $this->templateSlotIndex['meta_by_id'][(int) $criteria->id] ?? [
+                    'position' => 0,
+                    'norm_category' => '',
+                    'category_index' => 0,
+                    'slot_in_category' => 0,
+                ];
+
+                $targetCriterion = $targetSlotIndex !== null
+                    ? (VendorDomainMarksHelper::matchTargetCriterion(
+                        $targetSlotIndex,
+                        (int) $criteria->id,
+                        VendorDomainMarksHelper::normalizeText((string) $criteria->description),
+                        $meta['norm_category'],
+                        $meta['category_index'],
+                        $meta['slot_in_category'],
+                        $meta['position'],
+                    ) ?? $criteria)
+                    : $criteria;
+
+                $marks = VendorDomainMarksHelper::domainMarksForCriterion($targetCriterion);
+                $savedRow = $savedCriteriaById?->get($targetCriterion->id);
                 $savedDomain = $savedRow?->domain_marks_secured;
 
                 $securedCell = '';

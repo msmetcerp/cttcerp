@@ -11,6 +11,7 @@ use App\Support\SkillGapAuthorization;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\CreateAction;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
@@ -103,6 +104,11 @@ class ListJobRoles extends ListRecords
                                 }),
                         ]),
 
+                        Checkbox::make('sync_existing_assessments')
+                            ->label('Also update Full & Pass marks on existing assessments for these job roles')
+                            ->default(true)
+                            ->helperText('Updates saved assessment snapshots and PDF reports to use the new Full & Pass marks while keeping entered secured marks.'),
+
                         FileUpload::make('file')
                             ->label('Completed Job Role Marks Excel')
                             ->disk('local')
@@ -116,9 +122,10 @@ class ListJobRoles extends ListRecords
                     ])
                     ->action(function (array $data): void {
                         $vendorId = filled($data['vendor_id'] ?? null) ? (int) $data['vendor_id'] : null;
+                        $syncAssessments = (bool) ($data['sync_existing_assessments'] ?? true);
                         $path = Storage::disk('local')->path($data['file']);
 
-                        $import = new JobRoleMarksImport($vendorId);
+                        $import = new JobRoleMarksImport($vendorId, $syncAssessments);
 
                         try {
                             $import->import($path);
@@ -136,7 +143,7 @@ class ListJobRoles extends ListRecords
 
                         Storage::disk('local')->delete($data['file']);
 
-                        $body = "Updated job roles: {$import->updated} ({$import->criteriaUpdated} criteria updated), Unchanged: {$import->unchanged}, Skipped: {$import->skipped}.";
+                        $body = "Updated job roles: {$import->updated} ({$import->criteriaUpdated} criteria updated, {$import->assessmentsSynced} assessments synced), Unchanged: {$import->unchanged}, Skipped: {$import->skipped}.";
 
                         if ($import->errors !== []) {
                             $count = count($import->errors);

@@ -348,3 +348,169 @@ it('places bulkUploadDomainMarks as the 4th option in ListVendorEmployees action
 
     expect((float) $fixture['latestAssessment']->fresh()->competency_marks)->toBe(15.0);
 });
+
+it('maps 4x4 category-slot domain marks across employees with differing Job Role technical criteria', function () {
+    $fixture = seedDomainMarksFixture();
+    $user = User::factory()->create();
+
+    // Create a second JobRole sharing categories 0 & 1, but with DIFFERENT criteria descriptions in categories 2 & 3.
+    $maintenanceRole = JobRole::create(['name' => 'Maintenance']);
+    $categories = SkillCategory::query()->orderBy('id')->get();
+    $maintTechCriteria = [];
+    $sortOrder = 1;
+
+    foreach ($categories as $catIdx => $category) {
+        if ($catIdx < 2) {
+            foreach (array_slice($fixture['criteriaList'], $catIdx * 4, 4) as $sharedCrit) {
+                $maintenanceRole->assessmentCriterias()->attach($sharedCrit->id, [
+                    'min_marks' => 0,
+                    'max_marks' => 5,
+                    'pass_marks' => 2,
+                    'domain_min_marks' => 0,
+                    'domain_max_marks' => 5,
+                    'domain_pass_marks' => 2,
+                    'sort_order' => $sortOrder++,
+                ]);
+            }
+        } else {
+            for ($i = 1; $i <= 4; $i++) {
+                $skill = SpecificSkill::create([
+                    'name' => "Maint Skill {$catIdx}-{$i}",
+                    'skill_category_id' => $category->id,
+                ]);
+                $crit = AssessmentCriteria::create([
+                    'specific_skill_id' => $skill->id,
+                    'description' => "Maintenance-specific criteria {$catIdx}-{$i}",
+                    'min_marks' => 0,
+                    'max_marks' => 5,
+                    'pass_marks' => 2,
+                ]);
+                $maintenanceRole->assessmentCriterias()->attach($crit->id, [
+                    'min_marks' => 0,
+                    'max_marks' => 5,
+                    'pass_marks' => 2,
+                    'domain_min_marks' => 0,
+                    'domain_max_marks' => $catIdx === 2 ? 10 : 5,
+                    'domain_pass_marks' => $catIdx === 2 ? 6 : 2,
+                    'sort_order' => $sortOrder++,
+                ]);
+                $maintTechCriteria[] = $crit;
+            }
+        }
+    }
+
+    $maintEmp = VendorEmployee::create([
+        'vendor_id' => $fixture['vendor']->id,
+        'job_role_id' => $maintenanceRole->id,
+        'employee_ref_no' => '90001',
+        'name' => 'Zafar Maintenance',
+    ]);
+
+    $maintAssessment = SkillGapAssessment::create([
+        'vendor_employee_id' => $maintEmp->id,
+        'job_role_id' => $maintenanceRole->id,
+        'assessment_date' => '2026-06-20',
+        'status' => SkillGapAssessment::STATUS_SUBMITTED,
+    ]);
+
+    // Export template using the vendor's primary JobRole (ASSOCIATE MANAGER (ALL)).
+    $binary = Excel::raw(
+        new VendorEmployeeDomainMarksTemplateExport($fixture['vendor'], $fixture['jobRole']),
+        \Maatwebsite\Excel\Excel::XLSX
+    );
+
+    $tempPath = tempnam(sys_get_temp_dir(), 'cross_role_') . '.xlsx';
+    file_put_contents($tempPath, $binary);
+
+    // Zafar Maintenance is the last alphabetical row (row 6). Fill Technical columns (indices 8..11) with 9, 8, 7, 6 => 30.
+    $spreadsheet = IOFactory::load($tempPath);
+    $sheet = $spreadsheet->getActiveSheet();
+    $techVals = [8 => 9, 9 => 8, 10 => 7, 11 => 6];
+    foreach ($techVals as $idx => $val) {
+        $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(6 + ($idx * 3));
+        $sheet->setCellValue("{$colLetter}6", $val);
+    }
+    IOFactory::createWriter($spreadsheet, 'Xlsx')->save($tempPath);
+
+    $import = new VendorEmployeeDomainMarksImport($fixture['vendor']->id, defaultJobRole: $fixture['jobRole'], actor: $user);
+    Excel::import($import, $tempPath);
+    @unlink($tempPath);
+
+    expect($import->errors)->toBe([]);
+    expect($import->updated)->toBe(1);
+
+    $fresh = $maintAssessment->fresh('criteria');
+    expect((float) $fresh->competency_marks)->toBe(30.0);
+    expect($fresh->domain_marks_by_category['Technical & Functional Competency']['secured'])->toEqual(30);
+    expect((float) $fresh->criteria->firstWhere('assessment_criteria_id', $maintTechCriteria[0]->id)->domain_marks_secured)->toBe(9.0);
+});
+
+it('creates a draft assessment and uploads safety/technical marks for an employee with no job role or prior reports, and overrides existing marks on re-upload', function () {
+    $fixture = seedDomainMarksFixture();
+    $user = User::factory()->create();
+
+    // Update category 0 slot 0 full mark to 5 so we can fill Safety slot 1 + Technical slot 1.
+    $fixture['jobRole']->assessmentCriterias()->updateExistingPivot($fixture['criteriaList'][0]->id, [
+        'domain_max_marks' => 5,
+        'domain_pass_marks' => 2,
+    ]);
+
+    // Aashima Jain (row 3 in export) has job_role_id = null and 0 assessments.
+    $binary = Excel::raw(
+        new VendorEmployeeDomainMarksTemplateExport($fixture['vendor'], $fixture['jobRole']),
+        \Maatwebsite\Excel\Excel::XLSX
+    );
+
+    $tempPath = tempnam(sys_get_temp_dir(), 'no_role_draft_') . '.xlsx';
+    file_put_contents($tempPath, $binary);
+
+    $spreadsheet = IOFactory::load($tempPath);
+    $sheet = $spreadsheet->getActiveSheet();
+    // Safety slot 0 (criteria idx 0) = 4, Technical slot 0 (criteria idx 8) = 15 on row 3 (Aashima Jain).
+    $safetyCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(6);
+    $techCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(6 + (8 * 3));
+    $sheet->setCellValue("{$safetyCol}3", 4);
+    $sheet->setCellValue("{$techCol}3", 15);
+    IOFactory::createWriter($spreadsheet, 'Xlsx')->save($tempPath);
+
+    // Import without passing defaultJobRole; role should be inferred from template headers.
+    $import = new VendorEmployeeDomainMarksImport($fixture['vendor']->id, actor: $user);
+    Excel::import($import, $tempPath);
+    @unlink($tempPath);
+
+    expect($import->errors)->toBe([]);
+    expect($import->notFound)->toBe([]);
+    expect($import->updated)->toBe(1);
+
+    $draft = SkillGapAssessment::where('vendor_employee_id', $fixture['empWithoutAssessment']->id)->first();
+    expect($draft)->not->toBeNull();
+    expect($draft->status)->toBe(SkillGapAssessment::STATUS_DRAFT);
+    expect((int) $draft->job_role_id)->toBe($fixture['jobRole']->id);
+    expect((float) $draft->competency_marks)->toBe(19.0);
+    expect((float) $draft->criteria()->firstWhere('assessment_criteria_id', $fixture['criteriaList'][0]->id)->domain_marks_secured)->toBe(4.0);
+
+    // Re-upload overriding Safety from 4 -> 3 while keeping Technical blank (should keep Technical = 15).
+    $reBinary = Excel::raw(
+        new VendorEmployeeDomainMarksTemplateExport($fixture['vendor'], $fixture['jobRole']),
+        \Maatwebsite\Excel\Excel::XLSX
+    );
+    $rePath = tempnam(sys_get_temp_dir(), 'override_mark_') . '.xlsx';
+    file_put_contents($rePath, $reBinary);
+
+    $reSheet = IOFactory::load($rePath);
+    $reSheet->getActiveSheet()->setCellValue("{$safetyCol}3", 3);
+    $reSheet->getActiveSheet()->setCellValue("{$techCol}3", '');
+    IOFactory::createWriter($reSheet, 'Xlsx')->save($rePath);
+
+    $reImport = new VendorEmployeeDomainMarksImport($fixture['vendor']->id, actor: $user);
+    Excel::import($reImport, $rePath);
+    @unlink($rePath);
+
+    expect($reImport->errors)->toBe([]);
+    expect($reImport->updated)->toBe(1);
+
+    $freshDraft = $draft->fresh('criteria');
+    expect((float) $freshDraft->criteria->firstWhere('assessment_criteria_id', $fixture['criteriaList'][0]->id)->domain_marks_secured)->toBe(3.0);
+    expect((float) $freshDraft->criteria->firstWhere('assessment_criteria_id', $fixture['criteriaList'][8]->id)->domain_marks_secured)->toBe(15.0);
+    expect((float) $freshDraft->competency_marks)->toBe(18.0);
+});

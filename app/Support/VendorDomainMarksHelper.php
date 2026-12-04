@@ -134,11 +134,158 @@ class VendorDomainMarksHelper
     }
 
     /**
+     * Infer the best-matching JobRole from criteria IDs (and optional Full Mark values)
+     * extracted from an uploaded Excel template header and data rows.
+     *
+     * @param  list<int>  $criteriaIds
+     * @param  array<int, int>  $sheetFullMarksByCriteriaId
+     */
+    public static function inferJobRoleFromSheetCriteria(array $criteriaIds, array $sheetFullMarksByCriteriaId = []): ?JobRole
+    {
+        $criteriaIds = array_values(array_unique(array_filter(array_map('intval', $criteriaIds), fn (int $id): bool => $id > 0)));
+
+        if ($criteriaIds === []) {
+            return null;
+        }
+
+        $bestRole = null;
+        $bestScore = 0;
+
+        foreach (JobRole::with('assessmentCriterias')->get() as $jobRole) {
+            $roleCriteriaById = $jobRole->assessmentCriterias->keyBy('id');
+            $roleIds = $roleCriteriaById->keys()->map(fn ($id): int => (int) $id)->all();
+            $overlapIds = array_values(array_intersect($criteriaIds, $roleIds));
+
+            if ($overlapIds === []) {
+                continue;
+            }
+
+            $score = count($overlapIds) * 100;
+
+            foreach ($overlapIds as $cid) {
+                if (! isset($sheetFullMarksByCriteriaId[$cid])) {
+                    continue;
+                }
+
+                $dbFull = (int) ($roleCriteriaById->get($cid)?->pivot?->domain_max_marks ?? 0);
+                if ($dbFull === $sheetFullMarksByCriteriaId[$cid]) {
+                    $score += 10;
+                }
+            }
+
+            if (count($overlapIds) === count($criteriaIds) && count($roleIds) === count($criteriaIds)) {
+                $score += 50;
+            }
+
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $bestRole = $jobRole;
+            }
+        }
+
+        return $bestRole;
+    }
+
+    /**
      * @return Collection<int, AssessmentCriteria>
      */
     public static function orderedCriteriaForJobRole(JobRole $jobRole): Collection
     {
         return JobRoleCriteriaOrdering::orderedCriteria($jobRole);
+    }
+
+    /**
+     * Build ordered, category-slot, and description indexes for a JobRole's criteria.
+     *
+     * @return array{
+     *   ordered: Collection<int, AssessmentCriteria>,
+     *   by_id: Collection<int, AssessmentCriteria>,
+     *   by_norm_desc: array<string, AssessmentCriteria>,
+     *   by_category_slot: array<string, list<AssessmentCriteria>>,
+     *   by_category_index_slot: array<int, list<AssessmentCriteria>>,
+     *   meta_by_id: array<int, array{position: int, norm_category: string, category_index: int, slot_in_category: int}>
+     * }
+     */
+    public static function buildRoleSlotIndex(JobRole $jobRole): array
+    {
+        $ordered = self::orderedCriteriaForJobRole($jobRole)->values();
+        $byId = $ordered->keyBy('id');
+        $byNormDesc = [];
+        $byCategorySlot = [];
+        $byCategoryIndexSlot = [];
+        $categoryIndexMap = [];
+        $metaById = [];
+
+        foreach ($ordered as $position => $criteria) {
+            $normDesc = self::normalizeText((string) $criteria->description);
+            if ($normDesc !== '' && ! isset($byNormDesc[$normDesc])) {
+                $byNormDesc[$normDesc] = $criteria;
+            }
+
+            $categoryName = trim((string) ($criteria->specificSkill?->skillCategory?->name ?? 'Uncategorized'));
+            $normCat = self::normalizeText($categoryName);
+
+            if (! array_key_exists($normCat, $categoryIndexMap)) {
+                $categoryIndexMap[$normCat] = count($categoryIndexMap);
+            }
+
+            $catIdx = $categoryIndexMap[$normCat];
+            $slotInCat = count($byCategorySlot[$normCat] ?? []);
+
+            $byCategorySlot[$normCat][] = $criteria;
+            $byCategoryIndexSlot[$catIdx][] = $criteria;
+
+            $metaById[(int) $criteria->id] = [
+                'position' => $position,
+                'norm_category' => $normCat,
+                'category_index' => $catIdx,
+                'slot_in_category' => $slotInCat,
+            ];
+        }
+
+        return [
+            'ordered' => $ordered,
+            'by_id' => $byId,
+            'by_norm_desc' => $byNormDesc,
+            'by_category_slot' => $byCategorySlot,
+            'by_category_index_slot' => $byCategoryIndexSlot,
+            'meta_by_id' => $metaById,
+        ];
+    }
+
+    /**
+     * Resolve the target criterion on an employee's JobRole from a template column.
+     * Falls back to matching SkillCategory + within-category slot (1..4) and overall 0..15 position
+     * when criteria descriptions differ across JobRoles.
+     *
+     * @param  array<string, mixed>  $targetSlotIndex  Output of buildRoleSlotIndex()
+     */
+    public static function matchTargetCriterion(
+        array $targetSlotIndex,
+        ?int $templateCriteriaId,
+        string $normDescription,
+        string $normCategory,
+        int $categoryIndex,
+        int $slotInCategory,
+        int $overallPosition,
+    ): ?AssessmentCriteria {
+        if ($templateCriteriaId !== null && $targetSlotIndex['by_id']->has($templateCriteriaId)) {
+            return $targetSlotIndex['by_id']->get($templateCriteriaId);
+        }
+
+        if ($normDescription !== '' && isset($targetSlotIndex['by_norm_desc'][$normDescription])) {
+            return $targetSlotIndex['by_norm_desc'][$normDescription];
+        }
+
+        if ($normCategory !== '' && isset($targetSlotIndex['by_category_slot'][$normCategory][$slotInCategory])) {
+            return $targetSlotIndex['by_category_slot'][$normCategory][$slotInCategory];
+        }
+
+        if (isset($targetSlotIndex['by_category_index_slot'][$categoryIndex][$slotInCategory])) {
+            return $targetSlotIndex['by_category_index_slot'][$categoryIndex][$slotInCategory];
+        }
+
+        return $targetSlotIndex['ordered']->get($overallPosition);
     }
 
     /**

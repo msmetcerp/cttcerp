@@ -31,3 +31,12 @@ start-queue.bat
 .AppleDouble
 .LSOverride
 __MACOSX/
+
+# AI Microservice & Scratch Artifacts
+/ai-service/.env
+/ai-service/data/
+/ai-service/models/*.onnx
+/ai-service/models/*.task
+__pycache__/
+*.py[cod]
+/scratch/

@@ -236,6 +236,31 @@ return [
         'ViewPdf:SkillGapAssessment' => 'Print / PDF',
         'SaveDraft:SkillGapAssessment' => 'Save Draft',
         'FinalSubmit:SkillGapAssessment' => 'Final Submit',
+
+        // Hostel & Gate Pass Workflow Actions
+        'Approve:HostelGatePass' => 'Approve Gate Pass',
+        'Reject:HostelGatePass' => 'Reject Gate Pass',
+        'RecordExit:HostelGatePass' => 'Record Gate Exit',
+        'RecordEntry:HostelGatePass' => 'Record Gate Entry',
+        'ScanQr:HostelGatePass' => 'Scan QR Code Gate Pass',
+
+        // Bed Allocation Operations
+        'Vacate:BedAllocation' => 'Vacate Bed Allocation',
+        'Transfer:BedAllocation' => 'Transfer Bed Allocation',
+
+        // Attendance Actions
+        'BulkMark:HostelAttendance' => 'Take Daily Bulk Attendance',
+        'Export:HostelAttendance' => 'Export Hostel Attendance',
+
+        // Financial & Clearance Actions
+        'CollectPayment:HostelPayment' => 'Collect Cash / Offline Payment',
+        'WaiveFee:HostelInvoice' => 'Waive Hostel Invoice Fee',
+        'ApproveConcession:HostelConcession' => 'Approve Student Concession',
+        'InspectRoom:HostelNoDuesCertificate' => 'Sign Off Room Asset Inspection',
+        'ClearMessDues:HostelNoDuesCertificate' => 'Sign Off Mess Clearance',
+        'IssueClearance:HostelNoDuesCertificate' => 'Issue No Dues Certificate',
+        'DownloadPdf:HostelInvoice' => 'Download Invoice PDF',
+        'DownloadPdf:HostelPayment' => 'Download Payment Receipt PDF',
     ],
 
     /*

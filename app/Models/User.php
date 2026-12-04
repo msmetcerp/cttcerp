@@ -12,6 +12,7 @@ use Illuminate\Notifications\Notifiable;
 
 use Spatie\Permission\Traits\HasRoles;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use App\Support\SkillGapAuthorization;
 use BezhanSalleh\FilamentShield\Support\Utils;
@@ -30,6 +31,41 @@ class User extends Authenticatable
         return $this->belongsToMany(Course::class, 'course_coordinator');
     }
 
+    public function student(): HasOne
+    {
+        return $this->hasOne(Student::class);
+    }
+
+    public function parentStudents(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ParentStudent::class, 'parent_user_id');
+    }
+
+    public function wards(): BelongsToMany
+    {
+        return $this->belongsToMany(Student::class, 'parent_students', 'parent_user_id', 'student_id')
+            ->withPivot(['relationship', 'is_primary_contact', 'emergency_phone', 'is_verified'])
+            ->withTimestamps();
+    }
+
+    public function isParentOf(int|Student $student): bool
+    {
+        $studentId = $student instanceof Student ? $student->id : $student;
+
+        return $this->parentStudents()
+            ->where('student_id', $studentId)
+            ->where('is_verified', true)
+            ->exists();
+    }
+
+    public function getVerifiedWardIds(): array
+    {
+        return $this->parentStudents()
+            ->where('is_verified', true)
+            ->pluck('student_id')
+            ->toArray();
+    }
+
     public function employee(): HasOne
     {
         return $this->hasOne(Employee::class);
@@ -40,24 +76,64 @@ class User extends Authenticatable
         return $this->hasMany(VendorSkillGapAssignment::class, 'assessor_id');
     }
 
+    public function mobileApiTokens(): HasMany
+    {
+        return $this->hasMany(MobileApiToken::class);
+    }
+
+    public function attendanceDevices(): HasMany
+    {
+        return $this->hasMany(AttendanceDevice::class);
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
-        if ($this->hasRole(Utils::getSuperAdminName()) || $this->hasRole(['Super Admin', 'Admin', 'super_admin'])) {
-            return true;
-        }
-
-        // Skill-gap assessors / setup users may access without an HR employee row.
-        if (SkillGapAuthorization::canAccessSkillGapPanel($this)) {
-            return true;
-        }
-
-        // Block orphan accounts created mid-fail (user row without employee profile).
-        // HasPanelShield auto-assigns panel_user on User::create, which alone must not grant access.
-        if (! $this->employee()->exists()) {
+        if (isset($this->is_active) && ! $this->is_active) {
             return false;
         }
 
-        return $this->hasRole(Utils::getPanelUserRoleName()) || $this->roles()->exists();
+        $panelId = $panel->getId();
+
+        if ($panelId === 'student') {
+            return $this->hasRole('student') && $this->student()->exists();
+        }
+
+        if ($panelId === 'parent') {
+            return $this->hasRole('parent')
+                && $this->parentStudents()->where('is_verified', true)->exists();
+        }
+
+        if ($panelId === 'admin') {
+            if ($this->hasRole([
+                Utils::getSuperAdminName(),
+                'Super Admin',
+                'Admin',
+                'super_admin',
+                'director',
+                'Director',
+                'hostel_warden',
+                'assistant_warden',
+                'security_guard',
+                'attendance_admin',
+                'management_principal',
+            ])) {
+                return true;
+            }
+
+            // Skill-gap assessors / setup users may access without an HR employee row.
+            if (SkillGapAuthorization::canAccessSkillGapPanel($this)) {
+                return true;
+            }
+
+            // Block orphan accounts or student/parent-only accounts from admin panel.
+            if (! $this->employee()->exists()) {
+                return false;
+            }
+
+            return $this->hasRole(Utils::getPanelUserRoleName()) || $this->roles()->exists();
+        }
+
+        return false;
     }
 
     /**

@@ -1,0 +1,30 @@
+name: cttc_hostel_attendance
+description: CTTC Smart Student In-Out Attendance & Face Authentication Mobile App (100% OSS Plugins)
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  camera: ^0.11.0+2
+  geolocator: ^13.0.1
+  flutter_map: ^7.0.2
+  latlong2: ^0.9.1
+  flutter_secure_storage: ^9.2.2
+  dio: ^5.7.0
+  cryptography: ^2.7.0
+  uuid: ^4.5.1
+  local_auth: ^2.3.0
+  permission_handler: ^11.3.1
+  mobile_scanner: ^6.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true

@@ -109,11 +109,26 @@ class GenerateVendorEmployeePdf implements ShouldQueue
 
         $filePath = 'vendor-employee-pdfs/' . $fileName;
 
-        $disk->put($filePath, $pdf->output());
+        $disk->makeDirectory('vendor-employee-pdfs');
+        @chmod($disk->path('vendor-employee-pdfs'), 0775);
+
+        $pdfBinary = $pdf->output();
+
+        if (! is_string($pdfBinary) || $pdfBinary === '') {
+            throw new \RuntimeException('DomPDF produced an empty PDF.');
+        }
+
+        $written = $disk->put($filePath, $pdfBinary);
+
+        if (! $written || ! $disk->exists($filePath) || $disk->size($filePath) <= 0) {
+            throw new \RuntimeException("Failed to write PDF file to storage ({$filePath}). Check storage permissions.");
+        }
+
+        @chmod($disk->path($filePath), 0664);
 
         $totalCount = $employees->count();
 
-        unset($pdf, $employees);
+        unset($pdf, $pdfBinary, $employees);
         gc_collect_cycles();
 
         $export->update([

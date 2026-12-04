@@ -56,7 +56,7 @@
     @endif
 
     {{-- Completed Card with Download PDF Button --}}
-    @if ($export && $export->status === 'completed')
+    @if ($export && $export->status === 'completed' && $downloadUrl)
         <div style="border: 1px solid #86efac; border-radius: 0.75rem; padding: 1rem; background-color: #f0fdf4; margin-bottom: 1.25rem;">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
                 <div>
@@ -68,19 +68,26 @@
                     </div>
                 </div>
 
-                @if ($downloadUrl)
-                    <a
-                        href="{{ $downloadUrl }}"
-                        style="display: inline-flex; align-items: center; gap: 0.45rem; background-color: #16a34a; color: #ffffff; font-size: 0.875rem; font-weight: 600; padding: 0.5rem 1rem; border-radius: 0.5rem; text-decoration: none;"
-                    >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                            <polyline points="7 10 12 15 17 10"/>
-                            <line x1="12" y1="15" x2="12" y2="3"/>
-                        </svg>
-                        <span>Download PDF</span>
-                    </a>
-                @endif
+                <a
+                    href="{{ $downloadUrl }}"
+                    style="display: inline-flex; align-items: center; gap: 0.45rem; background-color: #16a34a; color: #ffffff; font-size: 0.875rem; font-weight: 600; padding: 0.5rem 1rem; border-radius: 0.5rem; text-decoration: none;"
+                >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                        <polyline points="7 10 12 15 17 10"/>
+                        <line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    <span>Download PDF</span>
+                </a>
+            </div>
+        </div>
+    @elseif ($export && $export->status === 'completed' && ! $downloadUrl)
+        <div style="border: 1px solid #fcd34d; border-radius: 0.75rem; padding: 1rem; background-color: #fffbeb; margin-bottom: 1.25rem;">
+            <div style="font-size: 0.9rem; font-weight: 600; color: #b45309;">
+                PDF File Not Accessible on Server ({{ $scopeLabel }})
+            </div>
+            <div style="font-size: 0.8rem; color: #92400e; margin-top: 0.25rem;">
+                The export finished, but the generated PDF could not be read from storage ({{ $export->file_path ?: 'missing path' }}). Ensure the web server and queue worker share writable access to <code>storage/app/private</code>, then click <strong>Generate PDF</strong> again.
             </div>
         </div>
     @endif

@@ -132,4 +132,15 @@ class VendorEmployeePdfProgress extends Widget
             'export' => $export->id,
         ]);
     }
+
+    public function isFileMissing(): bool
+    {
+        $export = $this->getLatestExport();
+
+        if (! $export || $export->status !== 'completed') {
+            return false;
+        }
+
+        return ! $export->file_path || ! Storage::disk('local')->exists($export->file_path);
+    }
 }

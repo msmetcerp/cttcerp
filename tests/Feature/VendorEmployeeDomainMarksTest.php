@@ -513,4 +513,10 @@ it('creates a draft assessment and uploads safety/technical marks for an employe
     expect((float) $freshDraft->criteria->firstWhere('assessment_criteria_id', $fixture['criteriaList'][0]->id)->domain_marks_secured)->toBe(3.0);
     expect((float) $freshDraft->criteria->firstWhere('assessment_criteria_id', $fixture['criteriaList'][8]->id)->domain_marks_secured)->toBe(15.0);
     expect((float) $freshDraft->competency_marks)->toBe(18.0);
+
+    // Re-downloading template after draft creation should now show the employee's assigned assessment Job Role and updated marks.
+    $afterExport = (new VendorEmployeeDomainMarksTemplateExport($fixture['vendor'], $fixture['jobRole']))->array();
+    $aashimaRow = collect(array_slice($afterExport, 2))->firstWhere(0, '16082');
+    expect($aashimaRow[2])->toBe('ASSOCIATE MANAGER (ALL)');
+    expect($aashimaRow[5])->toBe(3);
 });

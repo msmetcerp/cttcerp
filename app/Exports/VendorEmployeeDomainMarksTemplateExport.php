@@ -3,7 +3,6 @@
 namespace App\Exports;
 
 use App\Models\JobRole;
-use App\Models\SkillGapAssessment;
 use App\Models\Vendor;
 use App\Models\VendorEmployee;
 use App\Support\VendorDomainMarksHelper;
@@ -71,15 +70,21 @@ class VendorEmployeeDomainMarksTemplateExport implements FromArray, WithColumnWi
 
         foreach ($employees as $employee) {
             $latestAssessment = $employee->assessments->first();
-            $completedAssessment = $employee->assessments->firstWhere('status', SkillGapAssessment::STATUS_SUBMITTED);
 
-            $completedJobRole = $completedAssessment
-                ? ($completedAssessment->jobRole
-                    ?? $employee->jobRole
-                    ?? VendorDomainMarksHelper::resolveJobRoleForAssessment($completedAssessment, $employee->jobRole))
-                : null;
+            $assignedAssessmentRole = null;
+            if (! $employee->jobRole) {
+                foreach ($employee->assessments as $assessmentItem) {
+                    $resolvedRole = $assessmentItem->jobRole
+                        ?? VendorDomainMarksHelper::inferJobRoleFromCriteria($assessmentItem);
+                    if ($resolvedRole) {
+                        $assignedAssessmentRole = $resolvedRole;
+                        break;
+                    }
+                }
+            }
 
-            $displayJobRole = $completedJobRole ?? $employee->jobRole;
+            // Show whichever Job Role is currently assigned on the employee or their latest assessment (submitted or draft).
+            $displayJobRole = $employee->jobRole ?? $assignedAssessmentRole;
             $effectiveRole = $displayJobRole
                 ?? ($latestAssessment ? ($latestAssessment->jobRole ?? VendorDomainMarksHelper::resolveJobRoleForAssessment($latestAssessment, $this->jobRole)) : null);
 

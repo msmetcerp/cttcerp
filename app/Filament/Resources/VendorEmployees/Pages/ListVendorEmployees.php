@@ -236,6 +236,9 @@ class ListVendorEmployees extends ListRecords
                         Storage::disk('local')->delete($data['file']);
 
                         $body = "Updated: {$import->updated}, Unchanged: {$import->unchanged}, Skipped: {$import->skipped}.";
+                        if ($import->rolesUpdated > 0) {
+                            $body .= "\nJob Role Full/Pass marks updated on {$import->rolesUpdated} sheet(s).";
+                        }
 
                         $sections = [
                             'Not found / No assessment' => $import->notFound,
@@ -330,6 +333,9 @@ class ListVendorEmployees extends ListRecords
                         Storage::disk('local')->delete($data['file']);
 
                         $body = "Updated: {$import->updated}, Unchanged: {$import->unchanged}, Skipped: {$import->skipped}.";
+                        if ($import->rolesUpdated > 0) {
+                            $body .= "\nJob Role Full/Pass marks updated on {$import->rolesUpdated} sheet(s).";
+                        }
 
                         if ($import->vendorReassigned > 0) {
                             $body .= " Reassigned to chosen vendor: {$import->vendorReassigned}.";

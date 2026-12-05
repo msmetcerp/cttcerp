@@ -2,10 +2,8 @@
 
 namespace App\Imports;
 
-use App\Livewire\SkillGapAssessmentForm;
 use App\Models\AssessmentCriteria;
 use App\Models\JobRole;
-use App\Models\SkillGapAssessment;
 use App\Support\JobRoleBulkMarksHelper;
 use App\Support\JobRoleCriteriaOrdering;
 use App\Support\VendorDomainMarksHelper;
@@ -40,12 +38,21 @@ class JobRoleMarksImport
     {
         $spreadsheet = IOFactory::load($filePath);
 
-        $allRoles = JobRole::query()->get();
+        $allRoles = JobRole::query()->with('assessmentCriterias')->get();
+        $rolesByExactName = [];
         $rolesByNormName = [];
 
         foreach ($allRoles as $role) {
-            $rolesByNormName[VendorDomainMarksHelper::normalizeText((string) $role->name)] = $role;
+            $rolesByExactName[(string) $role->name][] = $role;
+            $rolesByNormName[VendorDomainMarksHelper::normalizeText((string) $role->name)][] = $role;
         }
+
+        $vendorRoleIdMap = $this->vendorId !== null
+            ? array_fill_keys(
+                JobRoleBulkMarksHelper::resolveJobRolesForVendor($this->vendorId)->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+                true
+            )
+            : [];
 
         foreach ($spreadsheet->getWorksheetIterator() as $worksheet) {
             $sheetTitle = $worksheet->getTitle();
@@ -62,8 +69,25 @@ class JobRoleMarksImport
                 continue;
             }
 
-            $jobRoleHeader = trim((string) ($rows[0][0] ?? ''));
-            $jobRole = $this->resolveJobRole($jobRoleHeader, $sheetTitle, $allRoles, $rolesByNormName);
+            $rawJobRoleHeader = (string) ($rows[0][0] ?? '');
+            $jobRoleHeader = trim($rawJobRoleHeader);
+            $sheetNormDescs = [];
+            foreach (array_slice($rows, 2) as $dataRow) {
+                $norm = VendorDomainMarksHelper::normalizeText((string) ($dataRow[0] ?? ''));
+                if ($norm !== '') {
+                    $sheetNormDescs[] = $norm;
+                }
+            }
+
+            $jobRole = $this->resolveJobRole(
+                $rawJobRoleHeader,
+                $sheetTitle,
+                $allRoles,
+                $rolesByExactName,
+                $rolesByNormName,
+                $sheetNormDescs,
+                $vendorRoleIdMap,
+            );
 
             if (! $jobRole) {
                 $label = $jobRoleHeader !== '' ? $jobRoleHeader : $sheetTitle;
@@ -185,7 +209,17 @@ class JobRoleMarksImport
             }
 
             if ($criteriaUpdates === []) {
-                $this->unchanged++;
+                $synced = $this->syncExistingAssessments
+                    ? VendorDomainMarksHelper::syncJobRoleDomainTotalsAndAssessments($jobRole, $this->vendorId)
+                    : 0;
+
+                $this->assessmentsSynced += $synced;
+                if ($synced > 0) {
+                    $this->updated++;
+                    $this->updatedRoleNames[] = (string) $jobRole->name;
+                } else {
+                    $this->unchanged++;
+                }
 
                 continue;
             }
@@ -195,11 +229,9 @@ class JobRoleMarksImport
                     $jobRole->assessmentCriterias()->updateExistingPivot($criteriaId, $payload);
                 }
 
-                $this->syncJobRoleCategoryTotals($jobRole);
-
-                if ($this->syncExistingAssessments) {
-                    $this->assessmentsSynced += $this->syncAssessmentsForJobRole($jobRole);
-                }
+                $this->assessmentsSynced += $this->syncExistingAssessments
+                    ? VendorDomainMarksHelper::syncJobRoleDomainTotalsAndAssessments($jobRole, $this->vendorId)
+                    : $this->syncJobRoleCategoryTotalsOnly($jobRole);
             });
 
             $this->updated++;
@@ -208,7 +240,7 @@ class JobRoleMarksImport
         }
     }
 
-    protected function syncJobRoleCategoryTotals(JobRole $jobRole): void
+    protected function syncJobRoleCategoryTotalsOnly(JobRole $jobRole): int
     {
         $orderedCriteria = JobRoleCriteriaOrdering::orderedCriteria($jobRole->fresh());
         $byCategoryId = [];
@@ -232,136 +264,26 @@ class JobRoleMarksImport
         $jobRole->update([
             'domain_marks_by_category' => $byCategoryId ?: null,
         ]);
-    }
 
-    protected function syncAssessmentsForJobRole(JobRole $jobRole): int
-    {
-        $orderedCriteria = JobRoleCriteriaOrdering::orderedCriteria($jobRole->fresh());
-
-        $categories = [];
-        $totalDomainFull = 0;
-        $totalOpFull = 0;
-
-        foreach ($orderedCriteria as $criteria) {
-            $categoryName = $criteria->specificSkill?->skillCategory?->name ?? 'Uncategorized';
-            $categories[$categoryName] ??= ['full_marks' => 0, 'pass_marks' => 0, 'criteria_ids' => []];
-            $categories[$categoryName]['full_marks'] += max(0, (int) ($criteria->pivot->domain_max_marks ?? 0));
-            $categories[$categoryName]['pass_marks'] += max(0, (int) ($criteria->pivot->domain_pass_marks ?? 0));
-            $categories[$categoryName]['criteria_ids'][] = (int) $criteria->id;
-            $totalOpFull += max(0, (int) ($criteria->pivot->max_marks ?? $criteria->max_marks ?? 5));
-        }
-
-        foreach ($categories as $name => $cfg) {
-            $categories[$name]['pass_marks'] = min($cfg['pass_marks'], $cfg['full_marks']);
-            $totalDomainFull += $cfg['full_marks'];
-        }
-
-        $assessments = SkillGapAssessment::query()
-            ->with(['criteria', 'vendorEmployee'])
-            ->where(function ($query) use ($jobRole): void {
-                $query->where('job_role_id', $jobRole->id)
-                    ->orWhere(function ($inner) use ($jobRole): void {
-                        $inner->whereNull('job_role_id')
-                            ->whereHas('vendorEmployee', fn ($eq) => $eq->where('job_role_id', $jobRole->id));
-                    });
-            })
-            ->when(
-                $this->vendorId !== null,
-                fn ($query) => $query->whereHas('vendorEmployee', fn ($eq) => $eq->where('vendor_id', $this->vendorId))
-            )
-            ->get();
-
-        $synced = 0;
-
-        foreach ($assessments as $assessment) {
-            $existingMap = is_array($assessment->domain_marks_by_category) ? $assessment->domain_marks_by_category : [];
-            $savedCriteriaById = $assessment->criteria->keyBy('assessment_criteria_id');
-
-            $newMap = [];
-            $domainObtained = 0.0;
-            $hasAnyDomainSecured = false;
-
-            foreach ($categories as $categoryName => $cfg) {
-                $criteriaSecuredVals = collect($cfg['criteria_ids'])
-                    ->map(fn (int $id) => $savedCriteriaById->get($id)?->domain_marks_secured)
-                    ->filter(fn ($v): bool => $v !== null && $v !== '' && is_numeric($v));
-
-                $secured = null;
-                if ($criteriaSecuredVals->isNotEmpty()) {
-                    $secured = round(max(0.0, min((float) $cfg['full_marks'], (float) $criteriaSecuredVals->sum(fn ($v) => (float) $v))), 2);
-                    $hasAnyDomainSecured = true;
-                } else {
-                    $entry = $existingMap[$categoryName] ?? null;
-                    $raw = is_array($entry) ? ($entry['secured'] ?? $entry['marks'] ?? null) : (is_numeric($entry) ? $entry : null);
-                    if ($raw !== null && $raw !== '' && is_numeric($raw)) {
-                        $secured = round(max(0.0, min((float) $cfg['full_marks'], (float) $raw)), 2);
-                        $hasAnyDomainSecured = true;
-                    }
-                }
-
-                $newMap[$categoryName] = [
-                    'full_marks' => $cfg['full_marks'],
-                    'pass_marks' => $cfg['pass_marks'],
-                    'secured' => $secured,
-                ];
-
-                if ($secured !== null) {
-                    $domainObtained += $secured;
-                }
-            }
-
-            $opObtained = (int) $assessment->criteria->sum(fn ($c) => (int) ($c->marks_secured ?? 0));
-            $overallFull = $totalOpFull + ($totalDomainFull > 0 ? $totalDomainFull : 100);
-            $effectiveDomainObtained = $hasAnyDomainSecured ? $domainObtained : (float) ($assessment->competency_marks ?? 0);
-            $overallObtained = $opObtained + $effectiveDomainObtained;
-
-            $evaluation = ($overallFull > 0 && $overallObtained > 0)
-                ? SkillGapAssessmentForm::competencyRatingForScoreOutOf200(($overallObtained / $overallFull) * 200)
-                : ($assessment->competency_evaluation ?: 'NA');
-
-            $payload = [
-                'domain_marks_by_category' => $newMap ?: null,
-                'competency_evaluation' => $evaluation,
-            ];
-
-            if ($hasAnyDomainSecured) {
-                $payload['competency_marks'] = round($domainObtained, 2);
-            }
-
-            $currentOverall = trim((string) ($assessment->overall_competency ?? ''));
-            if ($currentOverall === '' || in_array($currentOverall, SkillGapAssessmentForm::performanceLevelHierarchy(), true)) {
-                $payload['overall_competency'] = $evaluation;
-            }
-
-            $assessment->update($payload);
-            $synced++;
-        }
-
-        return $synced;
+        return 0;
     }
 
     /**
      * @param  Collection<int, JobRole>  $allRoles
-     * @param  array<string, JobRole>  $rolesByNormName
+     * @param  array<string, list<JobRole>>  $rolesByExactName
+     * @param  array<string, list<JobRole>>  $rolesByNormName
+     * @param  list<string>  $sheetNormDescs
+     * @param  array<int, true>  $vendorRoleIdMap
      */
     protected function resolveJobRole(
-        string $jobRoleHeader,
+        string $rawJobRoleHeader,
         string $sheetTitle,
         Collection $allRoles,
+        array $rolesByExactName,
         array $rolesByNormName,
+        array $sheetNormDescs = [],
+        array $vendorRoleIdMap = [],
     ): ?JobRole {
-        if ($jobRoleHeader !== '') {
-            $norm = VendorDomainMarksHelper::normalizeText($jobRoleHeader);
-            if (isset($rolesByNormName[$norm])) {
-                return $rolesByNormName[$norm];
-            }
-        }
-
-        $normTitle = VendorDomainMarksHelper::normalizeText($sheetTitle);
-        if ($normTitle !== '' && isset($rolesByNormName[$normTitle])) {
-            return $rolesByNormName[$normTitle];
-        }
-
         if (preg_match('/\((\d+)\)\s*$/', $sheetTitle, $matches) === 1) {
             $found = $allRoles->firstWhere('id', (int) $matches[1]);
             if ($found) {
@@ -369,13 +291,46 @@ class JobRoleMarksImport
             }
         }
 
+        if ($rawJobRoleHeader !== '' && isset($rolesByExactName[$rawJobRoleHeader])) {
+            return VendorDomainMarksHelper::pickBestMatchingJobRole(
+                $rolesByExactName[$rawJobRoleHeader],
+                $sheetNormDescs,
+                $vendorRoleIdMap,
+            );
+        }
+
+        $jobRoleHeader = trim($rawJobRoleHeader);
+        if ($jobRoleHeader !== '') {
+            $norm = VendorDomainMarksHelper::normalizeText($jobRoleHeader);
+            if (isset($rolesByNormName[$norm])) {
+                return VendorDomainMarksHelper::pickBestMatchingJobRole(
+                    $rolesByNormName[$norm],
+                    $sheetNormDescs,
+                    $vendorRoleIdMap,
+                );
+            }
+        }
+
+        $normTitle = VendorDomainMarksHelper::normalizeText($sheetTitle);
+        if ($normTitle !== '' && isset($rolesByNormName[$normTitle])) {
+            return VendorDomainMarksHelper::pickBestMatchingJobRole(
+                $rolesByNormName[$normTitle],
+                $sheetNormDescs,
+                $vendorRoleIdMap,
+            );
+        }
+
         if ($normTitle !== '') {
             $prefixMatches = $allRoles->filter(function (JobRole $role) use ($normTitle): bool {
                 return str_starts_with(VendorDomainMarksHelper::normalizeText((string) $role->name), $normTitle);
-            })->values();
+            })->values()->all();
 
-            if ($prefixMatches->count() === 1) {
-                return $prefixMatches->first();
+            if ($prefixMatches !== []) {
+                return VendorDomainMarksHelper::pickBestMatchingJobRole(
+                    $prefixMatches,
+                    $sheetNormDescs,
+                    $vendorRoleIdMap,
+                );
             }
         }
 

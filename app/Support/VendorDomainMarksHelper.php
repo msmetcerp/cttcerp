@@ -187,6 +187,52 @@ class VendorDomainMarksHelper
     }
 
     /**
+     * Disambiguate when multiple JobRoles share a normalized name (e.g. leading/trailing space duplicates).
+     *
+     * @param  list<JobRole>  $candidates
+     * @param  list<string>  $sheetNormDescriptions
+     * @param  array<int, true>  $vendorRoleIdMap
+     */
+    public static function pickBestMatchingJobRole(
+        array $candidates,
+        array $sheetNormDescriptions = [],
+        array $vendorRoleIdMap = [],
+    ): ?JobRole {
+        if ($candidates === []) {
+            return null;
+        }
+
+        if (count($candidates) === 1) {
+            return $candidates[0];
+        }
+
+        $descSet = array_values(array_unique(array_filter($sheetNormDescriptions, fn (string $d): bool => $d !== '')));
+        $bestRole = $candidates[0];
+        $bestScore = -1;
+
+        foreach ($candidates as $role) {
+            $role->loadMissing('assessmentCriterias');
+            $roleDescs = $role->assessmentCriterias
+                ->map(fn (AssessmentCriteria $c): string => self::normalizeText((string) $c->description))
+                ->filter(fn (string $d): bool => $d !== '')
+                ->all();
+
+            $score = count(array_intersect($descSet, $roleDescs)) * 100;
+
+            if (isset($vendorRoleIdMap[(int) $role->id])) {
+                $score += 50;
+            }
+
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $bestRole = $role;
+            }
+        }
+
+        return $bestRole;
+    }
+
+    /**
      * @return Collection<int, AssessmentCriteria>
      */
     public static function orderedCriteriaForJobRole(JobRole $jobRole): Collection
@@ -549,6 +595,137 @@ class VendorDomainMarksHelper
             'evaluation' => $evaluation,
             'changed' => true,
         ];
+    }
+
+    public static function syncJobRoleDomainTotalsAndAssessments(JobRole $jobRole, ?int $vendorId = null): int
+    {
+        $orderedCriteria = JobRoleCriteriaOrdering::orderedCriteria($jobRole->fresh());
+        $byCategoryId = [];
+        $categories = [];
+        $totalDomainFull = 0;
+        $totalOpFull = 0;
+
+        foreach ($orderedCriteria as $criteria) {
+            $categoryId = (int) ($criteria->specificSkill?->skill_category_id ?? 0);
+            if ($categoryId > 0) {
+                $byCategoryId[$categoryId] ??= ['min_marks' => 0, 'max_marks' => 0, 'pass_marks' => 0];
+                $byCategoryId[$categoryId]['min_marks'] += max(0, (int) ($criteria->pivot->domain_min_marks ?? 0));
+                $byCategoryId[$categoryId]['max_marks'] += max(0, (int) ($criteria->pivot->domain_max_marks ?? 0));
+                $byCategoryId[$categoryId]['pass_marks'] += max(0, (int) ($criteria->pivot->domain_pass_marks ?? 0));
+            }
+
+            $categoryName = $criteria->specificSkill?->skillCategory?->name ?? 'Uncategorized';
+            $categories[$categoryName] ??= ['full_marks' => 0, 'pass_marks' => 0, 'criteria_ids' => []];
+            $categories[$categoryName]['full_marks'] += max(0, (int) ($criteria->pivot->domain_max_marks ?? 0));
+            $categories[$categoryName]['pass_marks'] += max(0, (int) ($criteria->pivot->domain_pass_marks ?? 0));
+            $categories[$categoryName]['criteria_ids'][] = (int) $criteria->id;
+            $totalOpFull += max(0, (int) ($criteria->pivot->max_marks ?? $criteria->max_marks ?? 5));
+        }
+
+        foreach ($byCategoryId as $catId => $totals) {
+            $byCategoryId[$catId]['pass_marks'] = min($totals['pass_marks'], $totals['max_marks']);
+        }
+
+        foreach ($categories as $name => $cfg) {
+            $categories[$name]['pass_marks'] = min($cfg['pass_marks'], $cfg['full_marks']);
+            $totalDomainFull += $cfg['full_marks'];
+        }
+
+        $jobRole->update([
+            'domain_marks_by_category' => $byCategoryId ?: null,
+        ]);
+
+        $assessments = SkillGapAssessment::query()
+            ->with(['criteria', 'vendorEmployee'])
+            ->where(function ($query) use ($jobRole): void {
+                $query->where('job_role_id', $jobRole->id)
+                    ->orWhere(function ($inner) use ($jobRole): void {
+                        $inner->whereNull('job_role_id')
+                            ->whereHas('vendorEmployee', fn ($eq) => $eq->where('job_role_id', $jobRole->id));
+                    });
+            })
+            ->when(
+                $vendorId !== null,
+                fn ($query) => $query->whereHas('vendorEmployee', fn ($eq) => $eq->where('vendor_id', $vendorId))
+            )
+            ->get();
+
+        $synced = 0;
+
+        foreach ($assessments as $assessment) {
+            $existingMap = is_array($assessment->domain_marks_by_category) ? $assessment->domain_marks_by_category : [];
+            $savedCriteriaById = $assessment->criteria->keyBy('assessment_criteria_id');
+
+            $newMap = [];
+            $domainObtained = 0.0;
+            $hasAnyDomainSecured = false;
+
+            foreach ($categories as $categoryName => $cfg) {
+                $criteriaSecuredVals = collect($cfg['criteria_ids'])
+                    ->map(fn (int $id) => $savedCriteriaById->get($id)?->domain_marks_secured)
+                    ->filter(fn ($v): bool => $v !== null && $v !== '' && is_numeric($v));
+
+                $secured = null;
+                if ($criteriaSecuredVals->isNotEmpty()) {
+                    $secured = round(max(0.0, min((float) $cfg['full_marks'], (float) $criteriaSecuredVals->sum(fn ($v) => (float) $v))), 2);
+                    $hasAnyDomainSecured = true;
+                } else {
+                    $entry = $existingMap[$categoryName] ?? null;
+                    $raw = is_array($entry) ? ($entry['secured'] ?? $entry['marks'] ?? null) : (is_numeric($entry) ? $entry : null);
+                    if ($raw !== null && $raw !== '' && is_numeric($raw)) {
+                        $secured = round(max(0.0, min((float) $cfg['full_marks'], (float) $raw)), 2);
+                        $hasAnyDomainSecured = true;
+                    }
+                }
+
+                $newMap[$categoryName] = [
+                    'full_marks' => $cfg['full_marks'],
+                    'pass_marks' => $cfg['pass_marks'],
+                    'secured' => $secured,
+                ];
+
+                if ($secured !== null) {
+                    $domainObtained += $secured;
+                }
+            }
+
+            $opObtained = (int) $assessment->criteria->sum(fn ($c) => (int) ($c->marks_secured ?? 0));
+            $overallFull = $totalOpFull + ($totalDomainFull > 0 ? $totalDomainFull : 100);
+            $effectiveDomainObtained = $hasAnyDomainSecured ? $domainObtained : (float) ($assessment->competency_marks ?? 0);
+            $overallObtained = $opObtained + $effectiveDomainObtained;
+
+            $evaluation = ($overallFull > 0 && $overallObtained > 0)
+                ? SkillGapAssessmentForm::competencyRatingForScoreOutOf200(($overallObtained / $overallFull) * 200)
+                : ($assessment->competency_evaluation ?: 'NA');
+
+            $payload = [
+                'domain_marks_by_category' => $newMap ?: null,
+                'competency_evaluation' => $evaluation,
+            ];
+
+            if ($hasAnyDomainSecured) {
+                $payload['competency_marks'] = round($domainObtained, 2);
+            }
+
+            $currentOverall = trim((string) ($assessment->overall_competency ?? ''));
+            if ($currentOverall === '' || in_array($currentOverall, SkillGapAssessmentForm::performanceLevelHierarchy(), true)) {
+                $payload['overall_competency'] = $evaluation;
+            }
+
+            $changed = json_encode($assessment->domain_marks_by_category) !== json_encode($payload['domain_marks_by_category'])
+                || (string) $assessment->competency_evaluation !== (string) $payload['competency_evaluation']
+                || (isset($payload['competency_marks']) && round((float) $assessment->competency_marks, 2) !== round((float) $payload['competency_marks'], 2))
+                || (isset($payload['overall_competency']) && (string) $assessment->overall_competency !== (string) $payload['overall_competency']);
+
+            if (! $changed) {
+                continue;
+            }
+
+            $assessment->update($payload);
+            $synced++;
+        }
+
+        return $synced;
     }
 
     public static function normalizeText(string $value): string

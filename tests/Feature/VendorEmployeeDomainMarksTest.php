@@ -530,3 +530,34 @@ it('attaches criteria to a new job role with 0 default competency and domain mar
     expect((int) $oldAttached->pivot->domain_max_marks)->toBe(5);
     expect((int) $oldAttached->pivot->domain_pass_marks)->toBe(2);
 });
+
+it('updates Job Role Full Mark and Pass Mark when edited in bulk domain marks upload and keeps draft form in sync', function () {
+    $fixture = seedDomainMarksFixture();
+    $user = User::factory()->create();
+
+    $binary = Excel::raw(new VendorEmployeeDomainMarksTemplateExport($fixture['vendor']), \Maatwebsite\Excel\Excel::XLSX);
+    $tempPath = tempnam(sys_get_temp_dir(), 'domain_fp_sync_') . '.xlsx';
+    file_put_contents($tempPath, $binary);
+
+    // Edit Safety slot 0 Full=10, Pass=4 and Secured=8 on Bikash Das (sheet 0 row 4).
+    $spreadsheet = IOFactory::load($tempPath);
+    $sheet = $spreadsheet->getSheet(0);
+    $sheet->setCellValue('D4', 10)->setCellValue('E4', 4)->setCellValue('F4', 8);
+    IOFactory::createWriter($spreadsheet, 'Xlsx')->save($tempPath);
+
+    $import = new VendorEmployeeDomainMarksImport($fixture['vendor']->id, actor: $user);
+    $import->import($tempPath);
+    @unlink($tempPath);
+
+    expect($import->errors)->toBe([]);
+    expect($import->rolesUpdated)->toBe(1);
+    expect($import->updated)->toBe(1);
+
+    $pivot = $fixture['jobRole']->assessmentCriterias()->whereKey($fixture['criteriaList'][0]->id)->first()->pivot;
+    expect((int) $pivot->domain_max_marks)->toBe(10);
+    expect((int) $pivot->domain_pass_marks)->toBe(4);
+
+    $freshDraft = $fixture['draftAssessment']->fresh();
+    expect($freshDraft->domain_marks_by_category['Safety & Compliance Competency']['full_marks'])->toBe(25); // 10+5+5+5
+    expect($freshDraft->domain_marks_by_category['Safety & Compliance Competency']['secured'])->toEqual(8);
+});

@@ -11,11 +11,14 @@ use App\Support\JobRoleBulkMarksHelper;
 use App\Support\SkillGapAssessmentChangeLogger;
 use App\Support\VendorDomainMarksHelper;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class VendorEmployeeDomainMarksImport
 {
     public int $updated = 0;
+
+    public int $rolesUpdated = 0;
 
     public int $unchanged = 0;
 
@@ -40,15 +43,22 @@ class VendorEmployeeDomainMarksImport
         $spreadsheet = IOFactory::load($filePath);
 
         $allRoles = JobRole::query()->with('assessmentCriterias')->get();
+        $rolesByExactName = [];
         $rolesByNormName = [];
         $rolesBySheetTitle = [];
         $usedTitles = [];
 
         foreach ($allRoles as $role) {
-            $rolesByNormName[VendorDomainMarksHelper::normalizeText((string) $role->name)] = $role;
+            $rolesByExactName[(string) $role->name][] = $role;
+            $rolesByNormName[VendorDomainMarksHelper::normalizeText((string) $role->name)][] = $role;
             $sheetKey = JobRoleBulkMarksHelper::uniqueSheetTitle((string) $role->name, (int) $role->id, $usedTitles);
             $rolesBySheetTitle[mb_strtolower($sheetKey)] = $role;
         }
+
+        $vendorRoleIdMap = array_fill_keys(
+            JobRoleBulkMarksHelper::resolveJobRolesForVendor($this->vendorId)->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+            true
+        );
 
         $vendorEmployees = VendorEmployee::query()
             ->with(['jobRole', 'vendor'])
@@ -95,8 +105,10 @@ class VendorEmployeeDomainMarksImport
             $this->processSheet(
                 sheetTitle: $sheetTitle,
                 rows: $rows,
+                rolesByExactName: $rolesByExactName,
                 rolesByNormName: $rolesByNormName,
                 rolesBySheetTitle: $rolesBySheetTitle,
+                vendorRoleIdMap: $vendorRoleIdMap,
                 byRef: $byRef,
                 byName: $byName,
                 globalCriteriaByNormDesc: $globalCriteriaByNormDesc,
@@ -112,8 +124,10 @@ class VendorEmployeeDomainMarksImport
 
     /**
      * @param  array<int, array<int, mixed>>  $rows
-     * @param  array<string, JobRole>  $rolesByNormName
+     * @param  array<string, list<JobRole>>  $rolesByExactName
+     * @param  array<string, list<JobRole>>  $rolesByNormName
      * @param  array<string, JobRole>  $rolesBySheetTitle
+     * @param  array<int, true>  $vendorRoleIdMap
      * @param  array<string, list<VendorEmployee>>  $byRef
      * @param  array<string, list<VendorEmployee>>  $byName
      * @param  array<string, AssessmentCriteria>  $globalCriteriaByNormDesc
@@ -122,8 +136,10 @@ class VendorEmployeeDomainMarksImport
     protected function processSheet(
         string $sheetTitle,
         array $rows,
+        array $rolesByExactName,
         array $rolesByNormName,
         array $rolesBySheetTitle,
+        array $vendorRoleIdMap,
         array $byRef,
         array $byName,
         array $globalCriteriaByNormDesc,
@@ -147,9 +163,45 @@ class VendorEmployeeDomainMarksImport
         $criteriaStartCol = $hasJobRoleColumn ? 3 : 2;
 
         $sheetTitleKey = mb_strtolower(trim($sheetTitle));
-        $sheetRoleFromTitle = ($sheetTitleKey !== '' && $sheetTitleKey !== 'unassigned')
-            ? ($rolesByNormName[VendorDomainMarksHelper::normalizeText($sheetTitle)] ?? $rolesBySheetTitle[$sheetTitleKey] ?? null)
-            : null;
+        $sheetRoleFromTitle = null;
+        if ($sheetTitleKey !== '' && $sheetTitleKey !== 'unassigned') {
+            $sheetNormDescs = [];
+            $maxC = count($criteriaRow);
+            for ($c = $criteriaStartCol; $c < $maxC; $c += 3) {
+                $normD = VendorDomainMarksHelper::normalizeText((string) ($criteriaRow[$c] ?? ''));
+                if ($normD !== '') {
+                    $sheetNormDescs[] = $normD;
+                }
+            }
+
+            // Check exact raw role names seen in Col C of data rows first (distinguishes leading-space duplicates).
+            if ($hasJobRoleColumn) {
+                foreach (array_slice($rows, $dataStartIdx) as $r) {
+                    $rawCellRole = (string) ($r[2] ?? '');
+                    if ($rawCellRole !== '' && isset($rolesByExactName[$rawCellRole])) {
+                        $sheetRoleFromTitle = VendorDomainMarksHelper::pickBestMatchingJobRole(
+                            $rolesByExactName[$rawCellRole],
+                            $sheetNormDescs,
+                            $vendorRoleIdMap,
+                        );
+                        break;
+                    }
+                }
+            }
+
+            if (! $sheetRoleFromTitle) {
+                $normTitle = VendorDomainMarksHelper::normalizeText($sheetTitle);
+                if (isset($rolesByNormName[$normTitle])) {
+                    $sheetRoleFromTitle = VendorDomainMarksHelper::pickBestMatchingJobRole(
+                        $rolesByNormName[$normTitle],
+                        $sheetNormDescs,
+                        $vendorRoleIdMap,
+                    );
+                } elseif (isset($rolesBySheetTitle[$sheetTitleKey])) {
+                    $sheetRoleFromTitle = $rolesBySheetTitle[$sheetTitleKey];
+                }
+            }
+        }
 
         $columnMappings = $this->parseColumnMappings(
             categoryRow: $categoryRow,
@@ -189,6 +241,18 @@ class VendorEmployeeDomainMarksImport
         }
 
         $fallbackSheetRole = $sheetRoleFromTitle ?? $inferredSheetRole ?? $vendorFallbackRole;
+
+        $roleForConfigSync = $sheetRoleFromTitle ?? ($sheetTitleKey !== 'unassigned' ? $inferredSheetRole : null);
+        if ($roleForConfigSync) {
+            $this->syncRoleFullPassMarksFromSheet(
+                sheetTitle: $sheetTitle,
+                jobRole: $roleForConfigSync,
+                rows: $rows,
+                dataStartIdx: $dataStartIdx,
+                columnMappings: $columnMappings,
+                roleSlotCache: $roleSlotCache,
+            );
+        }
 
         foreach ($rows as $rowIndex => $row) {
             if ($rowIndex < $dataStartIdx || $this->isEmptyRow($row)) {
@@ -238,9 +302,23 @@ class VendorEmployeeDomainMarksImport
 
             $assessment = VendorDomainMarksHelper::latestAssessmentForEmployee($employee->id);
 
-            $rowCellRole = $jobRoleInput !== ''
-                ? ($rolesByNormName[VendorDomainMarksHelper::normalizeText($jobRoleInput)] ?? null)
-                : null;
+            $rawJobRoleCell = $hasJobRoleColumn ? (string) ($row[2] ?? '') : '';
+            $rowCellRole = null;
+            if (trim($rawJobRoleCell) !== '') {
+                if (isset($rolesByExactName[$rawJobRoleCell])) {
+                    $rowCellRole = VendorDomainMarksHelper::pickBestMatchingJobRole(
+                        $rolesByExactName[$rawJobRoleCell],
+                        [],
+                        $vendorRoleIdMap,
+                    );
+                } elseif (isset($rolesByNormName[VendorDomainMarksHelper::normalizeText($rawJobRoleCell)])) {
+                    $rowCellRole = VendorDomainMarksHelper::pickBestMatchingJobRole(
+                        $rolesByNormName[VendorDomainMarksHelper::normalizeText($rawJobRoleCell)],
+                        [],
+                        $vendorRoleIdMap,
+                    );
+                }
+            }
 
             $fallbackRole = $rowCellRole ?? $employee->jobRole ?? $fallbackSheetRole;
 
@@ -336,6 +414,16 @@ class VendorEmployeeDomainMarksImport
                             $remaining = max(0.0, round($remaining - $portion, 2));
                         }
 
+                        continue;
+                    }
+                }
+
+                // If an existing assessment already has this exact saved per-criterion mark from before
+                // a role's Full Mark was lowered, preserve it unchanged rather than failing unrelated updates.
+                if ($assessment) {
+                    $assessment->loadMissing('criteria');
+                    $existingCritVal = $assessment->criteria->firstWhere('assessment_criteria_id', $matchedCriteria->id)?->domain_marks_secured;
+                    if ($existingCritVal !== null && $existingCritVal !== '' && abs((float) $existingCritVal - $numeric) <= 0.001) {
                         continue;
                     }
                 }
@@ -487,14 +575,16 @@ class VendorEmployeeDomainMarksImport
             }
 
             $fullCol = null;
+            $passCol = null;
             for ($lookback = 1; $lookback <= 2; $lookback++) {
                 if ($col - $lookback < $criteriaStartCol) {
                     continue;
                 }
                 $siblingLabel = VendorDomainMarksHelper::normalizeText((string) ($subHeaderRow[$col - $lookback] ?? ''));
-                if (in_array($siblingLabel, ['full mark', 'full marks', 'marks', 'max marks'], true)) {
+                if ($fullCol === null && in_array($siblingLabel, ['full mark', 'full marks', 'marks', 'max marks'], true)) {
                     $fullCol = $col - $lookback;
-                    break;
+                } elseif ($passCol === null && str_contains($siblingLabel, 'pass')) {
+                    $passCol = $col - $lookback;
                 }
             }
 
@@ -547,6 +637,7 @@ class VendorEmployeeDomainMarksImport
             $mappings[] = [
                 'secured_col' => $col,
                 'full_col' => $fullCol,
+                'pass_col' => $passCol,
                 'criteria_id' => $criteriaId,
                 'label' => $criteriaLabel !== '' ? $criteriaLabel : 'Criteria #' . ($questionIndex + 1),
                 'norm_label' => $normLabel,
@@ -597,6 +688,219 @@ class VendorEmployeeDomainMarksImport
         }
 
         return $result;
+    }
+
+    /**
+     * Detect edited Full Mark / Pass Mark columns on a Job Role sheet and sync them
+     * to the Job Role pivot and existing assessments before validating Secured Marks.
+     *
+     * @param  array<int, array<int, mixed>>  $rows
+     * @param  list<array<string, mixed>>  $columnMappings
+     * @param  array<int, array<string, mixed>>  $roleSlotCache
+     */
+    protected function syncRoleFullPassMarksFromSheet(
+        string $sheetTitle,
+        JobRole $jobRole,
+        array $rows,
+        int $dataStartIdx,
+        array $columnMappings,
+        array &$roleSlotCache,
+    ): void {
+        $roleSlotCache[$jobRole->id] ??= VendorDomainMarksHelper::buildRoleSlotIndex($jobRole);
+        $roleSlotIndex = $roleSlotCache[$jobRole->id];
+
+        // Map each column mapping to its matched DB criterion & category slot info.
+        $resolvedByPos = [];
+        $catGroups = [];
+
+        foreach ($columnMappings as $pos => $mapping) {
+            $crit = VendorDomainMarksHelper::matchTargetCriterion(
+                $roleSlotIndex,
+                $mapping['criteria_id'],
+                $mapping['norm_label'],
+                $mapping['norm_category'],
+                $mapping['category_index'],
+                $mapping['slot_in_category'],
+                $mapping['position'],
+            );
+
+            if (! $crit || $mapping['full_col'] === null) {
+                continue;
+            }
+
+            $catKey = ($mapping['norm_category'] ?? '') !== ''
+                ? $mapping['norm_category']
+                : ('idx_' . ($mapping['category_index'] ?? 0));
+
+            $marks = VendorDomainMarksHelper::domainMarksForCriterion($crit);
+            $item = [
+                'pos' => $pos,
+                'mapping' => $mapping,
+                'criteria' => $crit,
+                'db_min' => max(0, (int) ($crit->pivot->domain_min_marks ?? 0)),
+                'db_full' => $marks['full_marks'],
+                'db_pass' => $marks['pass_marks'],
+                'cat_key' => $catKey,
+                'slot' => (int) ($mapping['slot_in_category'] ?? 0),
+            ];
+
+            $resolvedByPos[$pos] = $item;
+            $catGroups[$catKey][] = $item;
+        }
+
+        if ($resolvedByPos === []) {
+            return;
+        }
+
+        // Identify (rowIndex, catKey) cells belonging to legacy collapsed category-total rows so they don't overwrite role config.
+        $legacyCollapsedRows = [];
+        foreach ($rows as $rowIndex => $row) {
+            if ($rowIndex < $dataStartIdx || $this->isEmptyRow($row)) {
+                continue;
+            }
+
+            foreach ($catGroups as $catKey => $items) {
+                if (count($items) < 2) {
+                    continue;
+                }
+
+                $slotZero = null;
+                $siblings = [];
+                $siblingsHaveDbMarks = false;
+                $catDbFull = 0;
+
+                foreach ($items as $item) {
+                    $catDbFull += $item['db_full'];
+                    if ($item['slot'] === 0) {
+                        $slotZero = $item;
+                    } else {
+                        $siblings[] = $item;
+                        if ($item['db_full'] > 0) {
+                            $siblingsHaveDbMarks = true;
+                        }
+                    }
+                }
+
+                if (! $slotZero || ! $siblingsHaveDbMarks) {
+                    continue;
+                }
+
+                $zeroFull = trim((string) ($row[$slotZero['mapping']['full_col']] ?? ''));
+                $zeroSecured = trim((string) ($row[$slotZero['mapping']['secured_col']] ?? ''));
+
+                if (! is_numeric($zeroFull) || $zeroSecured === '' || (int) $zeroFull <= $slotZero['db_full'] || (int) $zeroFull > $catDbFull) {
+                    continue;
+                }
+
+                $allSiblingsCollapsed = true;
+                foreach ($siblings as $sib) {
+                    $sFull = trim((string) ($row[$sib['mapping']['full_col']] ?? ''));
+                    $sPass = $sib['mapping']['pass_col'] !== null ? trim((string) ($row[$sib['mapping']['pass_col']] ?? '')) : '0';
+                    $sSecured = trim((string) ($row[$sib['mapping']['secured_col']] ?? ''));
+
+                    if ($sFull !== '0' || ($sPass !== '0' && $sPass !== '') || $sSecured !== '') {
+                        $allSiblingsCollapsed = false;
+                        break;
+                    }
+                }
+
+                if ($allSiblingsCollapsed) {
+                    $legacyCollapsedRows[$rowIndex][$catKey] = true;
+                }
+            }
+        }
+
+        $pivotUpdates = [];
+        $hasError = false;
+
+        foreach ($resolvedByPos as $item) {
+            $crit = $item['criteria'];
+            $mapping = $item['mapping'];
+            $catKey = $item['cat_key'];
+            $dbMin = $item['db_min'];
+            $dbFull = $item['db_full'];
+            $dbPass = $item['db_pass'];
+
+            $changedPairs = [];
+
+            foreach ($rows as $rowIndex => $row) {
+                if ($rowIndex < $dataStartIdx || $this->isEmptyRow($row) || isset($legacyCollapsedRows[$rowIndex][$catKey])) {
+                    continue;
+                }
+
+                $line = $rowIndex + 1;
+                $rawFull = trim((string) ($row[$mapping['full_col']] ?? ''));
+                $rawPass = $mapping['pass_col'] !== null ? trim((string) ($row[$mapping['pass_col']] ?? '')) : '';
+
+                if ($rawFull === '' && $rawPass === '') {
+                    continue;
+                }
+
+                $nextFull = $dbFull;
+                if ($rawFull !== '') {
+                    if (! is_numeric($rawFull) || (float) $rawFull < 0 || (float) $rawFull != (int) $rawFull) {
+                        $this->errors[] = "[{$sheetTitle}] Row {$line}: Full Mark \"{$rawFull}\" for \"{$crit->description}\" must be a non-negative whole number.";
+                        $hasError = true;
+                        break 2;
+                    }
+                    $nextFull = (int) $rawFull;
+                }
+
+                $nextPass = $dbPass;
+                if ($rawPass !== '') {
+                    if (! is_numeric($rawPass) || (float) $rawPass < 0 || (float) $rawPass != (int) $rawPass) {
+                        $this->errors[] = "[{$sheetTitle}] Row {$line}: Pass Mark \"{$rawPass}\" for \"{$crit->description}\" must be a non-negative whole number.";
+                        $hasError = true;
+                        break 2;
+                    }
+                    $nextPass = (int) $rawPass;
+                }
+
+                if ($nextFull === 0 && $rawFull !== '' && $rawPass === '') {
+                    $nextPass = 0;
+                }
+
+                if ($nextPass > $nextFull) {
+                    $this->errors[] = "[{$sheetTitle}] Row {$line}: Pass Mark ({$nextPass}) cannot exceed Full Mark ({$nextFull}) for \"{$crit->description}\".";
+                    $hasError = true;
+                    break 2;
+                }
+
+                if ($nextFull !== $dbFull || $nextPass !== $dbPass) {
+                    $changedPairs["{$nextFull}|{$nextPass}"] = [$nextFull, $nextPass];
+                }
+            }
+
+            if (count($changedPairs) > 1) {
+                $this->errors[] = "[{$sheetTitle}] Conflicting Full/Pass marks entered for \"{$crit->description}\" across rows.";
+                $hasError = true;
+                break;
+            }
+
+            if (count($changedPairs) === 1) {
+                [$newFull, $newPass] = reset($changedPairs);
+                $pivotUpdates[(int) $crit->id] = [
+                    'domain_min_marks' => min($dbMin, $newFull),
+                    'domain_max_marks' => $newFull,
+                    'domain_pass_marks' => $newFull === 0 ? 0 : $newPass,
+                ];
+            }
+        }
+
+        if ($hasError || $pivotUpdates === []) {
+            return;
+        }
+
+        DB::transaction(function () use ($jobRole, $pivotUpdates): void {
+            foreach ($pivotUpdates as $criteriaId => $payload) {
+                $jobRole->assessmentCriterias()->updateExistingPivot($criteriaId, $payload);
+            }
+
+            VendorDomainMarksHelper::syncJobRoleDomainTotalsAndAssessments($jobRole, $this->vendorId);
+        });
+
+        unset($roleSlotCache[$jobRole->id]);
+        $this->rolesUpdated++;
     }
 
     /**

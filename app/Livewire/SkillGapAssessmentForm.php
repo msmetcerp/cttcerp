@@ -896,9 +896,13 @@ class SkillGapAssessmentForm extends Component
             ? $this->parseDomainMarksStorage($assessment->domain_marks_by_category)
             : ['secured' => [], 'config' => []];
 
-        // Keep historical snapshot if assessment is already submitted, or if Job Role criteria have no domain marks set yet.
-        foreach ($stored['config'] as $categoryName => $cfg) {
-            if ($assessment->isSubmitted() || (($this->domainMarksConfig[$categoryName]['full_marks'] ?? 0) === 0 && ($cfg['full_marks'] ?? 0) > 0)) {
+        $roleHasDomainConfig = collect($this->domainMarksConfig)
+            ->contains(fn (array $cfg): bool => ($cfg['full_marks'] ?? 0) > 0);
+
+        // Keep snapshot config for submitted assessments, or drafts whose Job Role has no domain marks configured yet.
+        // Never revive stale >0 marks over 0/0 categories on a draft once the Job Role has domain marks set.
+        if ($assessment->isSubmitted() || ! $roleHasDomainConfig) {
+            foreach ($stored['config'] as $categoryName => $cfg) {
                 $this->domainMarksConfig[$categoryName] = $cfg;
             }
         }
@@ -912,6 +916,7 @@ class SkillGapAssessmentForm extends Component
             }
         }
 
+        $this->clampAllDomainSecuredMarks();
         $this->recomputeCompetencyMarksFromDomain();
     }
 

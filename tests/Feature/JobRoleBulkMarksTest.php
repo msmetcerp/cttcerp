@@ -265,3 +265,44 @@ it('syncs updated JobRole full and pass marks to job_roles.domain_marks_by_categ
     expect($freshAssessment->domain_marks_by_category['Safety & Compliance Competency']['pass_marks'])->toBe(8);
     expect($freshAssessment->domain_marks_by_category['Safety & Compliance Competency']['secured'])->toEqual(8);
 });
+
+it('syncs existing draft assessments even when job role pivot marks already match uploaded excel values', function () {
+    $fixture = seedJobRoleBulkFixture();
+
+    $emp = VendorEmployee::create([
+        'vendor_id' => $fixture['vendor']->id,
+        'job_role_id' => $fixture['juniorEngineer']->id,
+        'employee_ref_no' => 'EMP-D1',
+        'name' => 'Draft Sync Emp',
+    ]);
+
+    // Stale draft assessment snapshot that still has 0/0 instead of current 10/4.
+    $draft = SkillGapAssessment::create([
+        'vendor_employee_id' => $emp->id,
+        'job_role_id' => $fixture['juniorEngineer']->id,
+        'assessment_date' => '2026-06-20',
+        'status' => SkillGapAssessment::STATUS_DRAFT,
+        'domain_marks_by_category' => [
+            'Safety & Compliance Competency' => [
+                'full_marks' => 0,
+                'pass_marks' => 0,
+                'secured' => null,
+            ],
+        ],
+    ]);
+
+    // Re-upload template unchanged (pivot marks unchanged on JobRole).
+    $roles = collect([$fixture['juniorEngineer']]);
+    $binary = Excel::raw(new JobRoleMarksTemplateExport($roles), \Maatwebsite\Excel\Excel::XLSX);
+
+    $tempPath = tempnam(sys_get_temp_dir(), 'jr_draft_sync_') . '.xlsx';
+    file_put_contents($tempPath, $binary);
+
+    $import = new JobRoleMarksImport($fixture['vendor']->id, syncExistingAssessments: true);
+    $import->import($tempPath);
+    @unlink($tempPath);
+
+    expect($import->assessmentsSynced)->toBe(1);
+    expect($draft->fresh()->domain_marks_by_category['Safety & Compliance Competency']['full_marks'])->toBe(10);
+    expect($draft->fresh()->domain_marks_by_category['Safety & Compliance Competency']['pass_marks'])->toBe(4);
+});

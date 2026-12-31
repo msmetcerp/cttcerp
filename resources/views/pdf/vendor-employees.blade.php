@@ -174,7 +174,7 @@
             </tr>
             <tr>
                 <td class="field-label">Job Role</td>
-                <td>{{ $employee->jobRole?->name ?? '—' }}</td>
+                <td>{{ $employee->pdf_job_role ?? $employee->jobRole?->name ?? '—' }}</td>
                 <td class="field-label">Trade</td>
                 <td>{{ $employee->trade ?: '—' }}</td>
             </tr>

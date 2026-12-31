@@ -36,7 +36,15 @@ class GenerateVendorEmployeePdf implements ShouldQueue
         ]);
 
         $employees = VendorEmployee::query()
-            ->with(['jobRole:id,name'])
+            ->with([
+                'jobRole:id,name',
+                'assessments' => fn ($query) => $query
+                    ->select(['id', 'vendor_employee_id', 'job_role_id', 'updated_at'])
+                    ->whereNotNull('job_role_id')
+                    ->with('jobRole:id,name')
+                    ->orderByDesc('updated_at')
+                    ->orderByDesc('id'),
+            ])
             ->select([
                 'id',
                 'vendor_id',
@@ -72,6 +80,20 @@ class GenerateVendorEmployeePdf implements ShouldQueue
         $tempDirectory = 'vendor-employee-pdf-temp/' . $export->id;
 
         foreach ($employees as $employee) {
+            $jobRoleName = $employee->jobRole?->name;
+
+            if (blank($jobRoleName)) {
+                foreach ($employee->assessments as $assessment) {
+                    if (filled($assessment->jobRole?->name)) {
+                        $jobRoleName = $assessment->jobRole->name;
+                        break;
+                    }
+                }
+            }
+
+            $employee->pdf_job_role = $jobRoleName;
+            $employee->unsetRelation('assessments');
+
             $jsonPath = $tempDirectory . '/' . $employee->id . '.json';
 
             $employee->pdf_photo = null;

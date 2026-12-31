@@ -35,7 +35,7 @@ class SkillGapAssessmentReportBuilder
         $view = match (self::resolveVendorTemplateKey($vendor)) {
             'facor' => 'pdf.facor-skill-gap-template',
             'balco' => 'pdf.balco-skill-gap-template',
-            default => 'pdf.skill-gap-assessment',
+            default => 'pdf.demo-skill-gap-template',
         };
 
         return view()->exists($view) ? $view : 'pdf.skill-gap-assessment';
@@ -46,7 +46,7 @@ class SkillGapAssessmentReportBuilder
         $view = match (self::resolveVendorTemplateKey($vendor)) {
             'facor' => 'livewire.facor-skill-gap-form-template',
             'balco' => 'livewire.balco-skill-gap-form-template',
-            default => 'livewire.skill-gap-assessment-form',
+            default => 'livewire.demo-skill-gap-form-template',
         };
 
         return view()->exists($view) ? $view : 'livewire.skill-gap-assessment-form';

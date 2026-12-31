@@ -259,6 +259,28 @@ class SkillGapBulkPdfExportController extends Controller
         ]);
     }
 
+    protected function normalizeGroupSlug(string $raw, string $fallback): string
+    {
+        $slug = Str::slug($raw);
+
+        if ($slug === '') {
+            return $fallback;
+        }
+
+        if (preg_match('/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i', $slug)) {
+            $slug .= '-group';
+        }
+
+        if (strlen($slug) <= 45) {
+            return $slug;
+        }
+
+        $hash = substr(md5($slug), 0, 6);
+        $prefix = rtrim(substr($slug, 0, 38), '-');
+
+        return ($prefix !== '' ? $prefix : $fallback) . '-' . $hash;
+    }
+
     /**
      * Process a single step / chunk of assessments.
      */
@@ -318,9 +340,11 @@ class SkillGapBulkPdfExportController extends Controller
                 
                 $groupName = 'all';
                 if ($groupBy === 'job_role') {
-                    $groupName = Str::slug($assessment->jobRole?->name ?? $assessment->vendorEmployee?->jobRole?->name ?? 'Unknown-Job-Role');
+                    $rawGroup = trim((string) ($assessment->jobRole?->name ?? $assessment->vendorEmployee?->jobRole?->name ?? ''));
+                    $groupName = $this->normalizeGroupSlug($rawGroup, 'unknown-job-role');
                 } elseif ($groupBy === 'department') {
-                    $groupName = Str::slug($assessment->vendorEmployee?->department ?? 'Unknown-Department');
+                    $rawGroup = trim((string) ($assessment->vendorEmployee?->department ?? ''));
+                    $groupName = $this->normalizeGroupSlug($rawGroup, 'unknown-department');
                 }
                 
                 if (!isset($fpdis[$groupName])) {
@@ -405,6 +429,7 @@ class SkillGapBulkPdfExportController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized job access.'], 403);
         }
 
+        $groupBy = $meta['group_by'] ?? 'none';
         $chunkFiles = glob($jobDir . '/chunk_*.pdf');
         sort($chunkFiles);
 
@@ -413,7 +438,12 @@ class SkillGapBulkPdfExportController extends Controller
             $basename = basename($chunkFile, '.pdf');
             // chunk_00000_groupName -> chunks[0], [1], [2]
             $parts = explode('_', $basename, 3);
-            $groupName = $parts[2] ?? 'all';
+            $groupName = trim((string) ($parts[2] ?? ''));
+            if ($groupName === '') {
+                $groupName = $groupBy === 'job_role'
+                    ? 'unknown-job-role'
+                    : ($groupBy === 'department' ? 'unknown-department' : 'all');
+            }
             $chunksByGroup[$groupName][] = $chunkFile;
         }
 
@@ -465,20 +495,96 @@ class SkillGapBulkPdfExportController extends Controller
         $scope = $meta['status_scope'] ?? 'submitted';
         $vendorIds = $meta['vendor_ids'] ?? [];
         $vendorSuffix = $vendorIds === [] ? 'all-vendors' : 'vendors-' . implode('-', $vendorIds);
-        $groupBy = $meta['group_by'] ?? 'none';
-        
+
         if ($groupBy !== 'none' && count($finalFiles) > 0) {
-            $zipPath = $jobDir . '/combined.zip';
-            $zip = new \ZipArchive();
-            if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true) {
-                foreach ($finalFiles as $groupName => $path) {
-                    $pdfName = "{$groupName}.pdf";
-                    $zip->addFile($path, $pdfName);
-                }
-                $zip->close();
+            if (!class_exists(\ZipArchive::class)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'ZIP extension is not enabled on the server.',
+                ], 500);
             }
-            
-            $filename = "skill-gap-reports-{$scope}-{$vendorSuffix}-" . count($finalFiles) . "groups-" . now()->format('Y-m-d_His') . '.zip';
+
+            $zipPath = $jobDir . '/combined.zip';
+            if (is_file($zipPath)) {
+                @unlink($zipPath);
+            }
+
+            $zip = new \ZipArchive();
+            $openResult = $zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+
+            if ($openResult !== true) {
+                Log::error("Failed to create bulk export ZIP ({$zipPath}), ZipArchive code: {$openResult}");
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to create ZIP archive. Please try again.',
+                ], 500);
+            }
+
+            $usedZipNames = [];
+            $addedCount = 0;
+
+            foreach ($finalFiles as $groupName => $path) {
+                if (!is_file($path) || filesize($path) === 0) {
+                    Log::warning("Skipping missing or empty group PDF during ZIP creation: {$path}");
+                    continue;
+                }
+
+                $baseName = trim((string) $groupName);
+                if ($baseName === '' || $baseName === 'all') {
+                    $baseName = 'skill-gap-reports';
+                }
+
+                $pdfName = "{$baseName}.pdf";
+                $suffix = 2;
+                while (isset($usedZipNames[strtolower($pdfName)])) {
+                    $pdfName = "{$baseName}-{$suffix}.pdf";
+                    $suffix++;
+                }
+                $usedZipNames[strtolower($pdfName)] = true;
+
+                if (!$zip->addFile($path, $pdfName)) {
+                    $zip->close();
+                    @unlink($zipPath);
+
+                    return response()->json([
+                        'success' => false,
+                        'message' => "Failed to add {$pdfName} to the ZIP archive.",
+                    ], 500);
+                }
+
+                // PDFs are already compressed; store uncompressed with DOS attributes
+                // for fast archive creation and maximum Windows Explorer compatibility.
+                $zip->setCompressionName($pdfName, \ZipArchive::CM_STORE);
+                $zip->setExternalAttributesName($pdfName, \ZipArchive::OPSYS_DOS, 0x20);
+                $addedCount++;
+            }
+
+            $closed = $zip->close();
+
+            if (!$closed || $addedCount === 0 || !is_file($zipPath) || filesize($zipPath) === 0) {
+                @unlink($zipPath);
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to finalize ZIP archive cleanly. Please try again.',
+                ], 500);
+            }
+
+            $verifyZip = new \ZipArchive();
+            $verifyResult = $verifyZip->open($zipPath, \ZipArchive::CHECKCONS);
+            if ($verifyResult !== true) {
+                @unlink($zipPath);
+                Log::error("Bulk export ZIP failed integrity check ({$zipPath}), code: {$verifyResult}");
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Generated ZIP archive failed integrity verification.',
+                ], 500);
+            }
+            $verifyZip->close();
+
+            $filename = "skill-gap-{$scope}-{$vendorSuffix}-" . $addedCount . "g-" . now()->format('Ymd_His') . '.zip';
             $downloadFile = 'combined.zip';
         } else {
             $path = array_values($finalFiles)[0];
@@ -527,11 +633,45 @@ class SkillGapBulkPdfExportController extends Controller
         }
 
         $cleanFilename = preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $filename);
+        $isZip = str_ends_with(strtolower($file), '.zip');
 
-        $contentType = str_ends_with($file, '.zip') ? 'application/zip' : 'application/pdf';
+        if ($isZip && !str_ends_with(strtolower($cleanFilename), '.zip')) {
+            $cleanFilename .= '.zip';
+        }
+
+        $fileSize = filesize($finalPath);
+        if ($fileSize === false || $fileSize === 0) {
+            abort(404, 'The generated file is empty. Please run the export again.');
+        }
+
+        $fh = @fopen($finalPath, 'rb');
+        $magic = $fh ? fread($fh, 5) : '';
+        if ($fh) {
+            fclose($fh);
+        }
+
+        if ($isZip && !str_starts_with($magic, "PK\x03\x04")) {
+            Log::error("Refusing to serve invalid ZIP file: {$finalPath}");
+            abort(500, 'The generated ZIP archive is invalid. Please run the export again.');
+        }
+
+        if (!$isZip && !str_starts_with($magic, '%PDF-')) {
+            Log::error("Refusing to serve invalid PDF file: {$finalPath}");
+            abort(500, 'The generated PDF file is invalid. Please run the export again.');
+        }
+
+        while (ob_get_level() > 0) {
+            @ob_end_clean();
+        }
+
+        $contentType = $isZip ? 'application/zip' : 'application/pdf';
 
         return response()->download($finalPath, $cleanFilename, [
             'Content-Type' => $contentType,
+            'Content-Length' => (string) $fileSize,
+            'Content-Transfer-Encoding' => 'binary',
+            'Cache-Control' => 'private, no-transform, must-revalidate',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

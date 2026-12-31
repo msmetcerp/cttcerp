@@ -5,11 +5,53 @@ namespace App\Support;
 use App\Models\JobRole;
 use App\Models\SkillCategory;
 use App\Models\SkillGapAssessment;
+use App\Models\Vendor;
 use App\Support\JobRoleCriteriaOrdering;
 use Illuminate\Support\Facades\Storage;
 
 class SkillGapAssessmentReportBuilder
 {
+    public static function resolveVendorTemplateKey(?Vendor $vendor): ?string
+    {
+        if (! $vendor) {
+            return null;
+        }
+
+        $name = mb_strtolower(trim((string) $vendor->name));
+
+        if (str_contains($name, 'facor') || str_contains($name, 'ferro alloys')) {
+            return 'facor';
+        }
+
+        if (str_contains($name, 'balco') || str_contains($name, 'bharat aluminium')) {
+            return 'balco';
+        }
+
+        return null;
+    }
+
+    public static function resolvePdfView(?Vendor $vendor): string
+    {
+        $view = match (self::resolveVendorTemplateKey($vendor)) {
+            'facor' => 'pdf.facor-skill-gap-template',
+            'balco' => 'pdf.balco-skill-gap-template',
+            default => 'pdf.skill-gap-assessment',
+        };
+
+        return view()->exists($view) ? $view : 'pdf.skill-gap-assessment';
+    }
+
+    public static function resolveFormView(?Vendor $vendor): string
+    {
+        $view = match (self::resolveVendorTemplateKey($vendor)) {
+            'facor' => 'livewire.facor-skill-gap-form-template',
+            'balco' => 'livewire.balco-skill-gap-form-template',
+            default => 'livewire.skill-gap-assessment-form',
+        };
+
+        return view()->exists($view) ? $view : 'livewire.skill-gap-assessment-form';
+    }
+
     public static function build(SkillGapAssessment $assessment): array
     {
         $assessment->load([

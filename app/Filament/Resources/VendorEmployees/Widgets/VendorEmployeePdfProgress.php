@@ -5,6 +5,7 @@ namespace App\Filament\Resources\VendorEmployees\Widgets;
 use App\Jobs\StartVendorEmployeePdfExport;
 use App\Models\Vendor;
 use App\Models\VendorEmployeePdfExport;
+use App\Support\BackgroundQueueRunner;
 use Filament\Notifications\Notification;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Storage;
@@ -36,6 +37,7 @@ class VendorEmployeePdfProgress extends Widget
         ]);
 
         StartVendorEmployeePdfExport::dispatch($export->id);
+        BackgroundQueueRunner::ensureQueueProcessed();
 
         return $export;
     }
@@ -87,6 +89,11 @@ class VendorEmployeePdfProgress extends Widget
     public function refreshExportStatus(): void
     {
         $export = $this->getLatestExport();
+
+        if ($export && in_array($export->status, ['pending', 'processing'], true)) {
+            BackgroundQueueRunner::ensureQueueProcessed();
+            $export->refresh();
+        }
 
         $this->dispatch(
             'vendor-pdf-export-status-updated',

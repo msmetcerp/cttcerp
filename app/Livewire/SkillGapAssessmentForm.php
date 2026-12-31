@@ -2251,10 +2251,12 @@ class SkillGapAssessmentForm extends Component
         $companyBpVendorId = $this->employee?->vendor_id ?? $this->vendorId;
 
         $assessment = $this->recordId
-            ? SkillGapAssessment::with('assessor')->find($this->recordId)
+            ? SkillGapAssessment::with(['assessor', 'vendorEmployee.vendor'])->find($this->recordId)
             : null;
 
-        return view('livewire.skill-gap-assessment-form', [
+        $activeVendor = $this->vendor ?? $this->employee?->vendor ?? $assessment?->vendorEmployee?->vendor;
+
+        return view(SkillGapAssessmentReportBuilder::resolveFormView($activeVendor), [
             'selectedJobRoleName'      => $selectedJobRoleName,
             'companyBpVendorId'        => $companyBpVendorId,
             'canEditEmployeeDetails'   => $this->canEditEmployeeDetails,

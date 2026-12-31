@@ -111,7 +111,7 @@ class SkillGapAssessmentController extends Controller
     {
         $data['type'] = SkillGapAssessmentReportBuilder::typographyForRowCount($rowCount, $scale);
 
-        $pdf = Pdf::loadView('pdf.skill-gap-assessment', $data)
+        $pdf = Pdf::loadView(SkillGapAssessmentReportBuilder::resolvePdfView($data['vendor'] ?? null), $data)
             ->setPaper('a4', 'portrait')
             ->setOption('defaultFont', 'DejaVu Sans')
             ->setOption('isHtml5ParserEnabled', true)

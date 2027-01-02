@@ -1670,7 +1670,8 @@
         word-break: break-word !important;
         field-sizing: content;
     }
-    .sga-wrapper .sga-marks-input {
+    .sga-wrapper .sga-marks-input,
+    .sga-wrapper .sga-domain-config-input {
         border: none !important;
         background: transparent !important;
         font-size: 9px !important;
@@ -2207,39 +2208,67 @@
                             max="{{ $row['max_marks'] }}"
                             step="1"
                             wire:key="sga-marks-input-{{ $row['row_index'] }}"
-                            wire:model.blur="marksSecured.{{ $row['row_index'] }}"
-                            oninput="if(this.value !== '' && !isNaN(this.value)){ const max = Number({{ $row['max_marks'] }}); if(Number(this.value) > max) this.value = max; else if(Number(this.value) < 0) this.value = 0; }"
+                            wire:model.live.debounce.300ms="marksSecured.{{ $row['row_index'] }}"
+                            oninput="const max = Number({{ $row['max_marks'] }}); const pass = Number({{ $row['pass_marks'] }}); const gapEl = document.getElementById('sga-op-gap-{{ $row['row_index'] }}'); if (this.value !== '' && !isNaN(this.value)) { let num = Number(this.value); if (num > max) { num = max; this.value = max; } else if (num < 0) { num = 0; this.value = 0; } if (gapEl) gapEl.textContent = String(Math.max(0, Math.trunc(pass) - Math.trunc(num))); } else if (gapEl) { gapEl.textContent = '0'; }"
                             placeholder="0"
                             title="Enter 0 to {{ $row['max_marks'] }} marks"
                             @disabled(!empty($isFormLocked))
                         >
                     </td>
-                    <td class="sga-num-cell" wire:key="sga-skill-gap-{{ $row['row_index'] }}">{{ $this->getSkillGap($row['row_index'], $row['pass_marks']) }}</td>
+                    @php $opGapVal = $this->getSkillGap($row['row_index'], $row['pass_marks']); @endphp
+                    <td class="sga-num-cell" id="sga-op-gap-{{ $row['row_index'] }}" wire:key="sga-skill-gap-{{ $row['row_index'] }}-{{ $opGapVal }}">{{ $opGapVal }}</td>
 
                     @if($rIdx === 0)
-                        <td class="sga-num-cell sga-domain-merged" rowspan="{{ $categoryRowSpan }}">
-                            {{ $domainFullForCat }}
+                        <td class="sga-num-cell sga-domain-merged sga-domain-config-cell" rowspan="{{ $categoryRowSpan }}">
+                            <input
+                                type="number"
+                                id="sga-domain-full-input-{{ $catIndex }}"
+                                class="sga-marks-input sga-domain-config-input"
+                                min="0"
+                                step="1"
+                                wire:key="sga-domain-full-{{ $catIndex }}"
+                                wire:model.live.debounce.400ms="domainFullInputs.{{ $catIndex }}"
+                                oninput="if(this.value !== '' && !isNaN(this.value) && Number(this.value) < 0){ this.value = 0; }"
+                                placeholder="0"
+                                title="Domain Knowledge Full Marks for {{ $categoryName }}"
+                                @disabled(!empty($isFormLocked))
+                            >
                         </td>
-                        <td class="sga-num-cell sga-domain-merged" rowspan="{{ $categoryRowSpan }}">
-                            {{ $domainPassForCat }}
+                        <td class="sga-num-cell sga-domain-merged sga-domain-config-cell" rowspan="{{ $categoryRowSpan }}">
+                            <input
+                                type="number"
+                                id="sga-domain-pass-input-{{ $catIndex }}"
+                                class="sga-marks-input sga-domain-config-input"
+                                min="0"
+                                max="{{ $domainFullForCat }}"
+                                step="1"
+                                wire:key="sga-domain-pass-{{ $catIndex }}"
+                                wire:model.live.debounce.400ms="domainPassInputs.{{ $catIndex }}"
+                                oninput="if(this.value !== '' && !isNaN(this.value)){ const fullEl = document.getElementById('sga-domain-full-input-{{ $catIndex }}'); const max = fullEl && fullEl.value !== '' && !isNaN(fullEl.value) ? Number(fullEl.value) : Number({{ $domainFullForCat }}); let num = Number(this.value); if(num > max){ num = max; this.value = max; } else if(num < 0){ num = 0; this.value = 0; } const secEl = document.getElementById('sga-domain-sec-input-{{ $catIndex }}'); const gapEl = document.getElementById('sga-domain-gap-{{ $catIndex }}'); if(gapEl && secEl && secEl.value !== '' && !isNaN(secEl.value)){ gapEl.textContent = String(Math.max(0, Math.trunc(num) - Math.trunc(Number(secEl.value)))); } else if(gapEl){ gapEl.textContent = '0'; } }"
+                                placeholder="0"
+                                title="Domain Knowledge Pass Marks for {{ $categoryName }}"
+                                @disabled(!empty($isFormLocked))
+                            >
                         </td>
                         <td class="sga-num-cell sga-domain-merged" rowspan="{{ $categoryRowSpan }}">
                             <input
                                 type="number"
+                                id="sga-domain-sec-input-{{ $catIndex }}"
                                 class="sga-marks-input sga-domain-marks-input"
                                 min="0"
                                 max="{{ $domainFullForCat }}"
                                 step="any"
                                 wire:key="sga-domain-marks-{{ $catIndex }}"
                                 wire:model.live.debounce.400ms="domainMarks.{{ $catIndex }}"
-                                oninput="if(this.value !== '' && !isNaN(this.value)){ const max = Number({{ $domainFullForCat }}); if(Number(this.value) > max) this.value = max; else if(Number(this.value) < 0) this.value = 0; }"
+                                oninput="const gapEl = document.getElementById('sga-domain-gap-{{ $catIndex }}'); if(this.value !== '' && !isNaN(this.value)){ const fullEl = document.getElementById('sga-domain-full-input-{{ $catIndex }}'); const passEl = document.getElementById('sga-domain-pass-input-{{ $catIndex }}'); const max = fullEl && fullEl.value !== '' && !isNaN(fullEl.value) ? Number(fullEl.value) : Number({{ $domainFullForCat }}); const pass = passEl && passEl.value !== '' && !isNaN(passEl.value) ? Number(passEl.value) : Number({{ $domainPassForCat }}); let num = Number(this.value); if(num > max){ num = max; this.value = max; } else if(num < 0){ num = 0; this.value = 0; } if(gapEl){ gapEl.textContent = String(Math.max(0, Math.trunc(pass) - Math.trunc(num))); } } else if(gapEl){ gapEl.textContent = '0'; }"
                                 placeholder="0-{{ $domainFullForCat }}"
                                 title="Domain Knowledge for {{ $categoryName }} (0–{{ $domainFullForCat }})"
                                 @disabled(!empty($isFormLocked))
                             >
                         </td>
-                        <td class="sga-num-cell sga-domain-merged" rowspan="{{ $categoryRowSpan }}" wire:key="sga-domain-gap-{{ $catIndex }}">
-                            {{ $this->getDomainSkillGapForCategory($categoryName) }}
+                        @php $domainGapVal = $this->getDomainSkillGapForCategory($categoryName); @endphp
+                        <td class="sga-num-cell sga-domain-merged" id="sga-domain-gap-{{ $catIndex }}" rowspan="{{ $categoryRowSpan }}" wire:key="sga-domain-gap-{{ $catIndex }}-{{ $domainGapVal }}">
+                            {{ $domainGapVal }}
                         </td>
                     @endif
                 </tr>
@@ -2363,7 +2392,7 @@
 
     {{-- Training needs --}}
     @php
-        $trainingNeedsEnabled = $trainingRecommended === 'yes';
+        $trainingNeedsEnabled = empty($isFormLocked) && ($trainingRecommended === 'yes' || !empty($canEditTrainingNeeds));
         $showSecondTrainingNeed = $this->hasSecondTrainingNeed();
     @endphp
     <div class="sga-training-section{{ $trainingNeedsEnabled ? '' : ' is-disabled' }}{{ $showSecondTrainingNeed ? '' : ' sga-training-single' }}">

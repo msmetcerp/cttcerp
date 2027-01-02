@@ -706,7 +706,7 @@ class SkillGapAssessmentForm extends Component
             return;
         }
 
-        $this->normalizeDomainConfigInput((int) $key);
+        $this->normalizeDomainConfigInput((int) $key, markCustom: true);
         $this->clampAllDomainSecuredMarks();
         $this->recomputeCompetencyMarksFromDomain();
         $this->syncCompetencyEvaluationFromCombinedMarks();
@@ -719,7 +719,7 @@ class SkillGapAssessmentForm extends Component
             return;
         }
 
-        $this->normalizeDomainConfigInput((int) $key);
+        $this->normalizeDomainConfigInput((int) $key, markCustom: true);
         $this->clampAllDomainSecuredMarks();
         $this->recomputeCompetencyMarksFromDomain();
         $this->syncCompetencyEvaluationFromCombinedMarks();
@@ -788,7 +788,7 @@ class SkillGapAssessmentForm extends Component
         $this->syncOverallCompetencyFromPerformance();
     }
 
-    protected function normalizeDomainConfigInput(int $categoryIndex): void
+    protected function normalizeDomainConfigInput(int $categoryIndex, bool $markCustom = false): void
     {
         $categories = array_keys($this->groupedCriteria);
         $categoryName = $categories[$categoryIndex] ?? null;
@@ -804,11 +804,14 @@ class SkillGapAssessmentForm extends Component
         $pass = is_numeric($passRaw) ? max(0, (int) $passRaw) : 0;
         $pass = min($pass, $full);
 
+        $isCustom = $markCustom || ! empty($this->domainMarksConfig[$categoryName]['custom']);
+
         $this->domainFullInputs[$categoryIndex] = (string) $full;
         $this->domainPassInputs[$categoryIndex] = (string) $pass;
         $this->domainMarksConfig[$categoryName] = [
             'full_marks' => $full,
             'pass_marks' => $pass,
+            'custom' => $isCustom,
         ];
     }
 
@@ -860,7 +863,11 @@ class SkillGapAssessmentForm extends Component
                         $pass = (int) round($full * 0.6);
                     }
                     $pass = min($pass, $full);
-                    $config[$name] = ['full_marks' => $full, 'pass_marks' => $pass];
+                    $config[$name] = [
+                        'full_marks' => $full,
+                        'pass_marks' => $pass,
+                        'custom' => ! empty($value['custom']),
+                    ];
                 }
 
                 $securedValue = $value['secured'] ?? $value['marks'] ?? null;
@@ -899,10 +906,10 @@ class SkillGapAssessmentForm extends Component
         $roleHasDomainConfig = collect($this->domainMarksConfig)
             ->contains(fn (array $cfg): bool => ($cfg['full_marks'] ?? 0) > 0);
 
-        // Keep snapshot config for submitted assessments, or drafts whose Job Role has no domain marks configured yet.
-        // Never revive stale >0 marks over 0/0 categories on a draft once the Job Role has domain marks set.
-        if ($assessment->isSubmitted() || ! $roleHasDomainConfig) {
-            foreach ($stored['config'] as $categoryName => $cfg) {
+        // Keep snapshot config for submitted assessments, drafts whose Job Role has no domain marks configured yet,
+        // or categories explicitly customized directly on the assessment form.
+        foreach ($stored['config'] as $categoryName => $cfg) {
+            if ($assessment->isSubmitted() || ! $roleHasDomainConfig || ! empty($cfg['custom'])) {
                 $this->domainMarksConfig[$categoryName] = $cfg;
             }
         }
@@ -1133,11 +1140,17 @@ class SkillGapAssessmentForm extends Component
                 $secured = max(0, min($full, (float) $raw));
             }
 
-            $out[$categoryName] = [
+            $entry = [
                 'full_marks' => $full,
                 'pass_marks' => $pass,
                 'secured' => $secured,
             ];
+
+            if (! empty($this->domainMarksConfig[$categoryName]['custom'])) {
+                $entry['custom'] = true;
+            }
+
+            $out[$categoryName] = $entry;
         }
 
         return $out;
@@ -1151,6 +1164,15 @@ class SkillGapAssessmentForm extends Component
     public function getCanEditEmployeePhotoProperty(): bool
     {
         return SkillGapAuthorization::canEditVendorEmployeePhoto(auth()->user());
+    }
+
+    public function getCanEditTrainingNeedsProperty(): bool
+    {
+        $assessment = $this->recordId
+            ? SkillGapAssessment::find($this->recordId)
+            : null;
+
+        return SkillGapAuthorization::canEditTrainingNeeds(auth()->user(), $assessment);
     }
 
     public function getCanViewPdfProperty(): bool
@@ -1528,7 +1550,7 @@ class SkillGapAssessmentForm extends Component
         $this->trainingRecommendedCustomized = true;
         $this->trainingRecommended = $value;
 
-        if ($value !== 'yes') {
+        if ($value !== 'yes' && ! $this->canEditTrainingNeeds) {
             $this->trainingNeeds = '';
             $this->secondTrainingNeed = '';
         }
@@ -2261,6 +2283,7 @@ class SkillGapAssessmentForm extends Component
             'companyBpVendorId'        => $companyBpVendorId,
             'canEditEmployeeDetails'   => $this->canEditEmployeeDetails,
             'canEditEmployeePhoto'     => $this->canEditEmployeePhoto,
+            'canEditTrainingNeeds'     => $this->canEditTrainingNeeds,
             'canViewPdf'               => $this->canViewPdf,
             'canSaveDraft'             => $this->canSaveDraft,
             'canFinalSubmit'           => $this->canFinalSubmit,

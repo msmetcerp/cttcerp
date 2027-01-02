@@ -338,6 +338,19 @@ class SkillGapAuthorization
         return $user->hasRole(['Skill Gap Assessor', 'Skill Gap Faculty']);
     }
 
+    public static function canEditTrainingNeeds(?User $user, ?SkillGapAssessment $assessment = null): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        if (self::isSuperAdmin($user)) {
+            return true;
+        }
+
+        return self::hasShieldPermission($user, 'EditTrainingNeeds:SkillGapAssessment');
+    }
+
     public static function assessorUserOptions(): array
     {
         return User::query()

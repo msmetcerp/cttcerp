@@ -236,6 +236,7 @@ return [
         'ViewPdf:SkillGapAssessment' => 'Print / PDF',
         'SaveDraft:SkillGapAssessment' => 'Save Draft',
         'FinalSubmit:SkillGapAssessment' => 'Final Submit',
+        'EditTrainingNeeds:SkillGapAssessment' => 'Edit Training Recommended / Needs',
 
         // Hostel & Gate Pass Workflow Actions
         'Approve:HostelGatePass' => 'Approve Gate Pass',
